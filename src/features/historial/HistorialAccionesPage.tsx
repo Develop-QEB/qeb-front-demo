@@ -131,7 +131,7 @@ function NotaModal({
           <div>
             <label className={`text-xs font-medium mb-1 block ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>ID de referencia (opcional)</label>
             <input type="number" value={refId} onChange={(e) => setRefId(e.target.value)}
-              placeholder="Ej: ID de propuesta o solicitud"
+              placeholder="Ej: ID de propuesta o cotización"
               className={`w-full rounded-lg border px-3 py-2 text-sm ${isDark ? 'bg-zinc-800 border-zinc-700 text-white placeholder:text-zinc-600' : 'bg-white border-gray-300 text-gray-900 placeholder:text-gray-400'}`} />
           </div>
           <div>
@@ -281,7 +281,7 @@ const TIPOS_NOTA: { label: string; value: string }[] = [
   { label: 'Nota', value: 'Nota' },
   { label: 'Campaña', value: 'Campaña' },
   { label: 'Propuesta', value: 'Propuesta' },
-  { label: 'Solicitud', value: 'Solicitud' },
+  { label: 'Cotización', value: 'Solicitud' },
   { label: 'Tarea', value: 'Tarea' },
   { label: 'Inventario', value: 'Inventario' },
 ];

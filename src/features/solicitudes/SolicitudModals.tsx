@@ -526,7 +526,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
           doc.setTextColor(...white);
           doc.setFontSize(7);
           doc.setFont('helvetica', 'bold');
-          doc.text(`Solicitud ${data.solicitud.id}`, marginX, 7);
+          doc.text(`Cotización ${data.solicitud.id}`, marginX, 7);
           yPos = 18;
         }
 
@@ -561,7 +561,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
             doc.setTextColor(...white);
             doc.setFontSize(7);
             doc.setFont('helvetica', 'bold');
-            doc.text(`Solicitud ${data.solicitud.id}`, marginX, 7);
+            doc.text(`Cotización ${data.solicitud.id}`, marginX, 7);
             yPos = 18;
           }
 
@@ -864,7 +864,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Solicitud</h2>
+                  <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Cotización</h2>
                   {data && (
                     <span className="text-violet-300 font-semibold">#{data.solicitud.id}</span>
                   )}
@@ -882,7 +882,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
                   onClick={() => { onClose(); onEdit(); }}
                   disabled={!canEdit}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl ${isDark ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border-zinc-700' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border-gray-200'} text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all border`}
-                  title={canEdit ? 'Editar solicitud' : 'No editable en este estatus'}
+                  title={canEdit ? 'Editar cotización' : 'No editable en este estatus'}
                 >
                   <Edit2 className="h-3.5 w-3.5" />
                   Editar
@@ -893,7 +893,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
                   onClick={() => { onClose(); onAtender(); }}
                   disabled={!canAtender}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl ${isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'} text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-all border`}
-                  title={canAtender ? 'Atender solicitud' : 'Solo disponible para solicitudes aprobadas'}
+                  title={canAtender ? 'Atender cotización' : 'Solo disponible para cotizaciones aprobadas'}
                 >
                   <PlayCircle className="h-3.5 w-3.5" />
                   Atender
@@ -1526,7 +1526,7 @@ export function StatusModal({ isOpen, onClose, solicitud, onStatusChange, status
     // cambio de estatus (ej. bloqueo por autorizacion pendiente /
     // correccion / rechazado). Antes la mutation fallaba en silencio.
     onError: (err: any) => {
-      const msg = err?.response?.data?.error || err?.message || 'No se pudo cambiar el estatus de la solicitud.';
+      const msg = err?.response?.data?.error || err?.message || 'No se pudo cambiar el estatus de la cotización.';
       alert(msg);
     },
   });
@@ -1592,8 +1592,8 @@ export function StatusModal({ isOpen, onClose, solicitud, onStatusChange, status
                   <p className={`text-sm ${isDark ? 'text-amber-200' : 'text-amber-800'} font-medium`}>Autorización abierta</p>
                   <p className={`text-xs ${isDark ? 'text-amber-300/70' : 'text-amber-700'} mt-1`}>
                     {bloqueoAutorizacion.bloqueaCierre
-                      ? `Esta solicitud tiene circuitos que impiden avanzar y cerrar: ${partes.join(', ')}. Espera a que dirección resuelva los pendientes.`
-                      : `Esta solicitud tiene circuitos abiertos: ${partes.join(', ')}. No se puede cambiar a "Aprobada" hasta que todos estén aprobados, pero sí se puede rechazar o cancelar.`}
+                      ? `Esta cotización tiene circuitos que impiden avanzar y cerrar: ${partes.join(', ')}. Espera a que dirección resuelva los pendientes.`
+                      : `Esta cotización tiene circuitos abiertos: ${partes.join(', ')}. No se puede cambiar a "Aprobada" hasta que todos estén aprobados, pero sí se puede rechazar o cancelar.`}
                   </p>
                 </div>
               </div>
@@ -1869,7 +1869,7 @@ export function AtenderModal({ isOpen, onClose, solicitud, onSuccess }: AtenderM
             <PlayCircle className="h-6 w-6 text-cyan-400" />
           </div>
           <div>
-            <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>Atender Solicitud</h3>
+            <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>Atender Cotización</h3>
             <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>#{(solicitud as any).campania_id || solicitud.id}</p>
           </div>
         </div>
@@ -1938,7 +1938,7 @@ export function AtenderModal({ isOpen, onClose, solicitud, onSuccess }: AtenderM
             <div>
               <p className={`${isDark ? 'text-amber-300' : 'text-amber-800'} text-sm font-medium mb-1`}>¿Estás seguro?</p>
               <p className={`${isDark ? 'text-amber-200/80' : 'text-amber-700'} text-xs`}>
-                Al atender esta solicitud, se creará una propuesta activa y se notificará al equipo asignado.
+                Al atender esta cotización, se creará una propuesta activa y se notificará al equipo asignado.
                 Esta acción no se puede deshacer.
               </p>
             </div>

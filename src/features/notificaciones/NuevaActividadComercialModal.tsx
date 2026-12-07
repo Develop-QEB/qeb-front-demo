@@ -384,7 +384,7 @@ export function NuevaActividadComercialModal({ isOpen, onClose, editing }: Props
               <p className={`mt-0.5 text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
                 {isEditMode
                   ? `Editando actividad #${editing?.id}. Los cambios quedan en el historial.`
-                  : 'Registra una tarea manual sobre una campaña, propuesta o solicitud.'}
+                  : 'Registra una tarea manual sobre una campaña, propuesta o cotización.'}
               </p>
             </div>
           </div>
@@ -476,7 +476,7 @@ export function NuevaActividadComercialModal({ isOpen, onClose, editing }: Props
                 >
                   <option value="Campaña">Campaña</option>
                   <option value="Propuesta">Propuesta</option>
-                  <option value="Solicitud">Solicitud</option>
+                  <option value="Solicitud">Cotización</option>
                   <option value="Actividad">Actividad</option>
                 </select>
               </div>

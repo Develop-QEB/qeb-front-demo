@@ -137,7 +137,7 @@ export const solicitudesService = {
   async getById(id: number): Promise<Solicitud> {
     const response = await api.get<ApiResponse<Solicitud>>(`/solicitudes/${id}`);
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al obtener solicitud');
+      throw new Error(response.data.error || 'Error al obtener cotización');
     }
     return response.data.data;
   },
@@ -153,7 +153,7 @@ export const solicitudesService = {
   async delete(id: number): Promise<void> {
     const response = await api.delete<ApiResponse<null>>(`/solicitudes/${id}`);
     if (!response.data.success) {
-      throw new Error(response.data.error || 'Error al eliminar solicitud');
+      throw new Error(response.data.error || 'Error al eliminar cotización');
     }
   },
 
@@ -175,7 +175,7 @@ export const solicitudesService = {
   async exportAll(params: Omit<SolicitudesParams, 'page' | 'limit'> = {}): Promise<Solicitud[]> {
     const response = await api.get<ApiResponse<Solicitud[]>>('/solicitudes/export', { params });
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al exportar solicitudes');
+      throw new Error(response.data.error || 'Error al exportar cotizaciones');
     }
     return response.data.data;
   },
@@ -234,7 +234,7 @@ export const solicitudesService = {
   async create(data: CreateSolicitudInput): Promise<{ solicitud: Solicitud }> {
     const response = await api.post<ApiResponse<{ solicitud: Solicitud }>>('/solicitudes', data);
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al crear solicitud');
+      throw new Error(response.data.error || 'Error al crear cotización');
     }
     return response.data.data;
   },
@@ -242,14 +242,14 @@ export const solicitudesService = {
   async update(id: number, data: CreateSolicitudInput): Promise<void> {
     const response = await api.put<ApiResponse<void>>(`/solicitudes/${id}`, data);
     if (!response.data.success) {
-      throw new Error(response.data.error || 'Error al actualizar solicitud');
+      throw new Error(response.data.error || 'Error al actualizar cotización');
     }
   },
 
   async getFullDetails(id: number): Promise<SolicitudFullDetails> {
     const response = await api.get<ApiResponse<SolicitudFullDetails>>(`/solicitudes/${id}`);
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al obtener detalles de solicitud');
+      throw new Error(response.data.error || 'Error al obtener detalles de cotización');
     }
     return response.data.data;
   },
@@ -257,7 +257,7 @@ export const solicitudesService = {
   async atender(id: number, asignados?: { id: number; nombre: string }[]): Promise<void> {
     const response = await api.post<ApiResponse<void>>(`/solicitudes/${id}/atender`, { asignados });
     if (!response.data.success) {
-      throw new Error(response.data.error || 'Error al atender solicitud');
+      throw new Error(response.data.error || 'Error al atender cotización');
     }
   },
 

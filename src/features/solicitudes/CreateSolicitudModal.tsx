@@ -367,6 +367,14 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   editSolicitudId?: number;
+  /**
+   * 'disponibilidad' = botón "Crear disponibilidad" de Propuestas: mismo
+   * formulario, pero la propuesta nace atendida y con el switch de
+   * disponibilidad encendido (el back crea también la cotización con el mismo ID).
+   */
+  modo?: 'cotizacion' | 'disponibilidad';
+  /** Se llama tras crear, con la respuesta del back (para abrir la propuesta). */
+  onCreated?: (response: any) => void;
 }
 
 // Regla "Direcciones Aprobadas" (espejo del backend conservarAprobacionSiIncrementa).
@@ -713,10 +721,11 @@ function MultiSelectDropdown({
 // CreateSolicitudModal — también funciona como EDITAR SOLICITUD
 // Si recibe editSolicitudId, entra en modo edición (isEditMode)
 // ============================================================
-export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props) {
+export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 'cotizacion', onCreated }: Props) {
   const queryClient = useQueryClient();
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const isEditMode = !!editSolicitudId; // <-- MODO EDITAR si tiene ID
+  const esDisponibilidad = modo === 'disponibilidad' && !isEditMode;
   useModalTracker(isEditMode ? 'Editar Solicitud' : 'Nueva Solicitud', isOpen);
 
   // Mini-modal Nueva Nota Dirección: se abre al Guardar cambios en edición
@@ -846,7 +855,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
 
   // Draft persistence
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
-  const { save: saveDraft, load: loadDraft, clear: clearDraft } = useFormPersist('qeb_solicitud_draft');
+  const { save: saveDraft, load: loadDraft, clear: clearDraft } = useFormPersist(modo === 'disponibilidad' ? 'qeb_disponibilidad_draft' : 'qeb_solicitud_draft');
 
   // Expanded catorcenas in table
   const [expandedCatorcenas, setExpandedCatorcenas] = useState<Set<string>>(new Set());
@@ -2031,21 +2040,29 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
 
   // Create mutation
   const createMutation = useMutation({
-    mutationFn: (data: any) => solicitudesService.create(data),
+    mutationFn: (data: any) => solicitudesService.create(esDisponibilidad ? { ...data, crear_disponibilidad: true } : data),
     onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ['solicitudes'] });
       queryClient.invalidateQueries({ queryKey: ['solicitudes-stats'] });
+      if (esDisponibilidad) queryClient.invalidateQueries({ queryKey: ['propuestas'] });
 
       // Check for pending authorizations and show appropriate toast
       if (response?.autorizacion?.tienePendientes) {
         const total = (response.autorizacion.pendientesDg || 0) + (response.autorizacion.pendientesDcm || 0);
-        showToast(`Solicitud creada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
+        showToast(esDisponibilidad
+          ? `Disponibilidad creada. ${total} cara(s) requieren autorización de DG/DCM antes de pasar a Propuestas.`
+          : `Cotización creada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
       } else {
-        showToast('Solicitud creada exitosamente', 'success');
+        showToast(esDisponibilidad ? 'Disponibilidad creada: el switch quedó encendido' : 'Cotización creada exitosamente', 'success');
       }
 
+      onCreated?.(response);
       onClose();
       resetForm();
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error || err?.message || 'No se pudo crear';
+      showToast(msg, 'error');
     },
     onSettled: () => { isSubmittingRef.current = false; },
   });
@@ -2061,9 +2078,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
       // Check for pending authorizations and show appropriate toast
       if (response?.autorizacion?.tienePendientes) {
         const total = (response.autorizacion.pendientesDg || 0) + (response.autorizacion.pendientesDcm || 0);
-        showToast(`Solicitud actualizada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
+        showToast(`Cotización actualizada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
       } else {
-        showToast('Solicitud actualizada exitosamente', 'success');
+        showToast('Cotización actualizada exitosamente', 'success');
       }
 
       onClose();
@@ -2073,7 +2090,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
     // Como la Nota de Direccion se crea antes del update (handleNotaDireccionConfirm),
     // el usuario percibia "guardo pero no avanzo" — ahora al menos ve el motivo.
     onError: (err: any) => {
-      const msg = err?.response?.data?.error || err?.message || 'No se pudo actualizar la solicitud';
+      const msg = err?.response?.data?.error || err?.message || 'No se pudo actualizar la cotización';
       showToast(msg, 'error');
     },
     onSettled: () => { isSubmittingRef.current = false; },
@@ -2306,7 +2323,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
     // Blindaje: la Nota de Dirección es obligatoria al mandar a autorización.
     // Si falta el id, avisar en vez de quedarse sin hacer nada en silencio.
     if (!editSolicitudId || !pendingUpdateData) {
-      showToast('No se pudo registrar la Nota de Dirección (falta información de la solicitud). Recarga e intenta de nuevo.', 'error');
+      showToast('No se pudo registrar la Nota de Dirección (falta información de la cotización). Recarga e intenta de nuevo.', 'error');
       return;
     }
     await notasDireccionService.create(editSolicitudId, texto);
@@ -2659,8 +2676,13 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
         <div className={`flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 max-lg:landscape:py-2 max-lg:landscape:px-3 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
           <div className="flex items-center gap-4">
             <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              {isEditMode ? 'Editar Solicitud' : 'Nueva Solicitud'}
+              {isEditMode ? 'Editar Cotización' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva Cotización'}
             </h2>
+            {esDisponibilidad && (
+              <span className={`hidden md:inline text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
+                Se crea la propuesta con el switch de disponibilidad encendido y, en automático, su cotización con el mismo ID.
+              </span>
+            )}
           </div>
           <button onClick={handleAttemptClose} className={`p-2 ${isDark ? 'hover:bg-zinc-800' : 'hover:bg-gray-100'} rounded-lg transition-colors`}>
             <X className={`h-5 w-5 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`} />
@@ -4239,7 +4261,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
               ) : (
                 <>
                   <Check className="h-4 w-4" />
-                  {isEditMode ? 'Guardar Cambios' : 'Crear Solicitud'}
+                  {isEditMode ? 'Guardar Cambios' : esDisponibilidad ? 'Crear disponibilidad' : 'Crear Cotización'}
                 </>
               )}
             </button>
@@ -4274,8 +4296,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId }: Props
                 </h3>
                 <p className={`mt-1 text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
                   {isEditMode
-                    ? 'Tienes cambios sin guardar en esta solicitud. Si sales ahora, se perderán.'
-                    : 'Tienes una solicitud en progreso sin guardar. Si sales ahora, se perderán los cambios.'}
+                    ? 'Tienes cambios sin guardar en esta cotización. Si sales ahora, se perderán.'
+                    : 'Tienes una cotización en progreso sin guardar. Si sales ahora, se perderán los cambios.'}
                 </p>
               </div>
             </div>

@@ -20,6 +20,7 @@ const SolicitudesPage = lazy(() => import('./features/solicitudes/SolicitudesPag
 const PropuestasPage = lazy(() => import('./features/propuestas/PropuestasPage').then(m => ({ default: m.PropuestasPage })));
 const CompartirPropuestaPage = lazy(() => import('./features/propuestas/CompartirPropuestaPage').then(m => ({ default: m.CompartirPropuestaPage })));
 const ClientePropuestaPage = lazy(() => import('./features/propuestas/ClientePropuestaPage').then(m => ({ default: m.ClientePropuestaPage })));
+const ClienteDisponibilidadPage = lazy(() => import('./features/propuestas/ClienteDisponibilidadPage').then(m => ({ default: m.ClienteDisponibilidadPage })));
 const ClientePropuestaMapPage = lazy(() => import('./features/propuestas/ClientePropuestaMapPage').then(m => ({ default: m.ClientePropuestaMapPage })));
 const CampanasPage = lazy(() => import('./features/campanas/CampanasPage').then(m => ({ default: m.CampanasPage })));
 const CampanaDetailPage = lazy(() => import('./features/campanas/CampanaDetailPage').then(m => ({ default: m.CampanaDetailPage })));
@@ -263,6 +264,7 @@ function App() {
 
           {/* Public route for clients - no auth required */}
           <Route path="/cliente/propuesta/:id" element={<Suspense fallback={null}><ClientePropuestaPage /></Suspense>} />
+          <Route path="/cliente/disponibilidad/:token" element={<Suspense fallback={null}><ClienteDisponibilidadPage /></Suspense>} />
           <Route path="/cliente/propuesta/:id/mapa" element={<Suspense fallback={null}><ClientePropuestaMapPage /></Suspense>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />

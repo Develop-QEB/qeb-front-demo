@@ -804,7 +804,7 @@ function ReassignmentModal({
           </div>
 
           {/* Sections */}
-          {renderSection('Solicitudes', allItems.filter(i => i.type === 'solicitud'), <Briefcase className="h-4 w-4 text-purple-400" />)}
+          {renderSection('Cotizaciones', allItems.filter(i => i.type === 'solicitud'), <Briefcase className="h-4 w-4 text-purple-400" />)}
           {renderSection('Propuestas', allItems.filter(i => i.type === 'propuesta'), <Send className="h-4 w-4 text-blue-400" />)}
           {renderSection('Tareas', allItems.filter(i => i.type === 'tarea'), <CheckCircle2 className="h-4 w-4 text-green-400" />)}
         </div>

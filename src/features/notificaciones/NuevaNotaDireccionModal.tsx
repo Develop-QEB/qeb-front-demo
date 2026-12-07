@@ -21,7 +21,7 @@ interface Props {
 }
 
 const CONTEXTO_LABEL: Record<NonNullable<Props['contexto']>, string> = {
-  solicitud: 'Solicitud',
+  solicitud: 'Cotización',
   propuesta: 'Propuesta',
   campana: 'Campaña',
 };

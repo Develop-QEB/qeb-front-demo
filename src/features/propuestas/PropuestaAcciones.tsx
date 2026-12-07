@@ -1,4 +1,4 @@
-import { CheckCircle, Eye, MapPinned, Paintbrush, Share2 } from 'lucide-react';
+import { CheckCircle, Eye, MapPinned, Paintbrush, Radio, Share2 } from 'lucide-react';
 import { Propuesta } from '../../types';
 import { esPropuestaBloqueada } from './propuestaEstatus';
 
@@ -28,6 +28,10 @@ export interface PropuestaAccionesProps {
   onAssign: (item: Propuesta) => void;
   onShare: (id: number) => void;
   onPruebaColor: (item: Propuesta) => void;
+  /** Switch de disponibilidad: abre el panel donde el cliente elige el inventario. */
+  onDisponibilidad?: (item: Propuesta) => void;
+  /** La propuesta tiene el switch encendido (resalta el botón). */
+  disponibilidadActiva?: boolean;
   compact?: boolean;
 }
 
@@ -43,6 +47,8 @@ export function PropuestaAcciones({
   onAssign,
   onShare,
   onPruebaColor,
+  onDisponibilidad,
+  disponibilidadActiva = false,
   compact = false,
 }: PropuestaAccionesProps) {
   const isLocked = esPropuestaBloqueada(item, userRol);
@@ -77,6 +83,18 @@ export function PropuestaAcciones({
       >
         {canAsignarInventarioPerm && item.status !== 'Pase a ventas' ? <MapPinned className={ico} /> : <Eye className={ico} />}
       </button>
+      {onDisponibilidad && (canAsignarInventarioPerm || canCompartirPerm) && (
+        <button
+          onClick={() => onDisponibilidad(item)}
+          className={`${btn} border transition-all ${disponibilidadActiva
+            ? 'bg-purple-600 text-white border-purple-600 hover:bg-purple-500'
+            : isDark ? 'bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 hover:text-purple-300 border-purple-500/20 hover:border-purple-500/40' : 'bg-purple-50 text-purple-600 hover:bg-purple-100 hover:text-purple-700 border-purple-200 hover:border-purple-300'
+            }`}
+          title={disponibilidadActiva ? 'Switch de disponibilidad encendido: el cliente elige el inventario' : 'Disponibilidad (switch: que el cliente elija el inventario)'}
+        >
+          <Radio className={ico} />
+        </button>
+      )}
       {canPruebaColor && (
         <button
           onClick={() => onPruebaColor(item)}

@@ -168,7 +168,7 @@ function TarjetaSolicitud({
   const incompleta = esSolicitudIncompleta(solicitud);
 
   return (
-    <TableroCard isDark={isDark} onClick={onAbrir} title="Ver detalle de la solicitud">
+    <TableroCard isDark={isDark} onClick={onAbrir} title="Ver detalle de la cotización">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${isDark ? 'bg-purple-500/10 text-purple-300' : 'bg-purple-50 text-purple-700'}`}>
           #{solicitud.campania_id || solicitud.id}

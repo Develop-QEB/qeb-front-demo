@@ -3536,7 +3536,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
         // Blindaje: la Nota de Dirección es OBLIGATORIA al mandar a autorización.
         // Si falta solicitud_id, NO guardar en silencio — avisar (así no se pierde la nota).
         if (!propuesta.solicitud_id) {
-          showToast('No se pudo cargar la información de la solicitud para registrar la Nota de Dirección. Recarga la propuesta e intenta de nuevo.', 'error');
+          showToast('No se pudo cargar la información de la cotización para registrar la Nota de Dirección. Recarga la propuesta e intenta de nuevo.', 'error');
           return;
         }
         setPendingAuthTipo(dgPending && dcmPending ? 'ambas' : dgPending ? 'dg' : 'dcm');

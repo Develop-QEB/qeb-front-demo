@@ -1868,19 +1868,19 @@ function getNavigationLabel(tipo: string, tipoTarea?: string, campaniaId?: numbe
   if (tipoTarea === 'Aviso Eliminación') {
     if (tipo === 'campana' || campaniaId) return 'Ver Campaña';
     if (tipo === 'propuesta' || propuestaId) return 'Ver Propuesta';
-    return 'Ver Solicitud';
+    return 'Ver Cotización';
   }
   // Tareas de Rechazo: usar referencia_tipo para el label correcto
   if (tipoTarea?.includes('Rechazo')) {
     if (tipo === 'propuesta') return 'Editar Propuesta';
     if (tipo === 'campana') return 'Editar Campaña';
-    return 'Editar Solicitud';
+    return 'Editar Cotización';
   }
   // Tareas de Aprobación: usar referencia_tipo
   if (tipoTarea?.includes('Aprobación')) {
     if (tipo === 'propuesta') return 'Ver Propuesta';
     if (tipo === 'campana') return 'Ver Campaña';
-    return 'Ver Solicitud';
+    return 'Ver Cotización';
   }
   // Tareas de Autorización: usar referencia_tipo (tipo) del backend
   if (tipoTarea?.includes('Autorización')) {
@@ -1889,7 +1889,7 @@ function getNavigationLabel(tipo: string, tipoTarea?: string, campaniaId?: numbe
     if (tipo === 'solicitud') return 'Ver Solicitud';
     if (campaniaId) return 'Ver Campaña';
     if (propuestaId) return 'Ver Propuesta';
-    return 'Ver Solicitud';
+    return 'Ver Cotización';
   }
   // Notif de comentario: el titulo dice donde fue dejado el comentario
   // (en solicitud / en propuesta / en campaña). Esto va antes del fallback
@@ -1900,7 +1900,7 @@ function getNavigationLabel(tipo: string, tipoTarea?: string, campaniaId?: numbe
   if (commentEntity === 'solicitud') return 'Ver Solicitud';
 
   if (tipoTarea?.toLowerCase().includes('solicitud')) {
-    return 'Ver Solicitud';
+    return 'Ver Cotización';
   }
   if (tipoTarea?.toLowerCase().includes('campaña')) {
     return 'Ver Campaña';
@@ -1918,7 +1918,7 @@ function getNavigationLabel(tipo: string, tipoTarea?: string, campaniaId?: numbe
     case 'campana':
       return 'Ver Campaña';
     case 'solicitud':
-      return 'Ver Solicitud';
+      return 'Ver Cotización';
     default:
       return 'Ir a ver';
   }
@@ -2252,7 +2252,7 @@ function ApprovalModal({
 
   const cliente = allCaras[0]?.cliente || tarea.cliente || '—';
   const creador = tarea.creador || tarea.asesor || '—';
-  const origen = tarea.contenido === 'campana' ? 'Campaña' : tarea.contenido === 'propuesta' ? 'Propuesta' : tarea.contenido === 'solicitud' ? 'Solicitud' : '—';
+  const origen = tarea.contenido === 'campana' ? 'Campaña' : tarea.contenido === 'propuesta' ? 'Propuesta' : tarea.contenido === 'solicitud' ? 'Cotización' : '—';
 
   const catorcenaGroups = useMemo(() => {
     const unsorted = new Map<string, CaraAutorizacion[]>();
@@ -3052,7 +3052,7 @@ function TaskDrawer({
               <span className="text-xs text-purple-400 font-mono">
                 {tarea.referencia_tipo === 'propuesta' ? 'Propuesta' :
                  tarea.referencia_tipo === 'campana' ? 'Campaña' :
-                 tarea.referencia_tipo === 'solicitud' ? 'Solicitud' : 'Ref'} #{tarea.referencia_id}
+                 tarea.referencia_tipo === 'solicitud' ? 'Cotización' : 'Ref'} #{tarea.referencia_id}
               </span>
             )}
           </div>
@@ -5115,7 +5115,7 @@ export function NotificacionesPage() {
                                 }
                               }}
                               className={`p-1.5 rounded-lg ${isDark ? 'text-zinc-500' : 'text-gray-400'} hover:text-purple-400 hover:bg-purple-500/10 transition-all opacity-0 group-hover:opacity-100`}
-                              title={`Ir a ${tarea.referencia_tipo === 'campana' && tarea.tipo === 'Correccion' ? 'Tarea' : tarea.referencia_tipo === 'propuesta' ? 'Propuesta' : tarea.referencia_tipo === 'campana' ? 'Campaña' : 'Solicitud'}`}
+                              title={`Ir a ${tarea.referencia_tipo === 'campana' && tarea.tipo === 'Correccion' ? 'Tarea' : tarea.referencia_tipo === 'propuesta' ? 'Propuesta' : tarea.referencia_tipo === 'campana' ? 'Campaña' : 'Cotización'}`}
                             >
                               <ExternalLink className="h-4 w-4" />
                             </button>

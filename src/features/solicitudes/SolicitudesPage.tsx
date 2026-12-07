@@ -952,7 +952,7 @@ export function SolicitudesPage() {
     // no sabia por que "no pasaba nada".
     onError: (err: any) => {
       setDeleteId(null);
-      const msg = err?.response?.data?.error || err?.message || 'No se pudo rechazar la solicitud.';
+      const msg = err?.response?.data?.error || err?.message || 'No se pudo rechazar la cotización.';
       alert(msg);
     },
   });
@@ -1259,7 +1259,7 @@ export function SolicitudesPage() {
 
   return (
     <div className="min-h-screen">
-      <Header title="Solicitudes" />
+      <Header title="Cotizaciones" />
 
       <div className="p-3 md:p-6 space-y-4 md:space-y-5">
         {/* New Pro Dashboard Grid */}
@@ -1269,7 +1269,7 @@ export function SolicitudesPage() {
           <div className={`col-span-1 md:col-span-2 lg:col-span-1 rounded-2xl border ${isDark ? 'border-zinc-800/80 bg-zinc-900/50' : 'border-gray-200 bg-white'} backdrop-blur-sm p-5 flex flex-col justify-between relative overflow-hidden group`}>
             <div className={`absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none transition-all duration-500 ${isDark ? 'bg-purple-500/10 group-hover:bg-purple-500/20' : 'bg-purple-200/30 group-hover:bg-purple-200/50'}`} />
             <div>
-              <p className={`${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm font-medium mb-1`}>Total Solicitudes</p>
+              <p className={`${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm font-medium mb-1`}>Total Cotizaciones</p>
               <h3 className={`text-3xl sm:text-4xl font-bold ${isDark ? 'text-white' : 'text-gray-900'} tracking-tight`}>
                 {(effectiveStats?.total ?? data?.pagination?.total ?? 0).toLocaleString()}
               </h3>
@@ -1465,7 +1465,7 @@ export function SolicitudesPage() {
                   className="flex shrink-0 items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all"
                 >
                   <Plus className="h-4 w-4" />
-                  Nueva Solicitud
+                  Nueva Cotización
                 </button>
               )}
             </div>
@@ -1712,7 +1712,7 @@ export function SolicitudesPage() {
                   soloIncompletos={soloIncompletos}
                   onSoloIncompletosChange={(v) => { setSoloIncompletos(v); setPage(1); }}
                   entidadPlural="solicitudes"
-                  incompletosHint="Solo solicitudes sin circuitos cargados"
+                  incompletosHint="Solo cotizaciones sin circuitos cargados"
                   cambiosOpciones={cambiosOpciones}
                   cambiosSeleccion={cambiosSeleccion}
                   onCambiosSeleccionChange={setCambiosSeleccion}
@@ -1903,7 +1903,7 @@ export function SolicitudesPage() {
                             <div className={`inline-flex items-center justify-center w-12 h-12 rounded-full ${isDark ? 'bg-purple-500/10' : 'bg-purple-50'}`}>
                               <FileText className={`w-6 h-6 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
                             </div>
-                            <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-sm`}>No se encontraron solicitudes</span>
+                            <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-sm`}>No se encontraron cotizaciones</span>
                           </div>
                         </td>
                       </tr>
@@ -1957,7 +1957,7 @@ export function SolicitudesPage() {
       {deleteId && (
         <div className={`fixed inset-0 ${isDark ? 'bg-black/70' : 'bg-black/40'} flex items-center justify-center z-50 p-3 sm:p-4`}>
           <div className={`${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-gray-200'} border rounded-2xl p-4 sm:p-6 w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto`}>
-            <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'} mb-2`}>Rechazar solicitud</h3>
+            <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'} mb-2`}>Rechazar cotización</h3>
             <p className={`${isDark ? 'text-zinc-400' : 'text-gray-500'} mb-6`}>
               Esto cambiara el status a <strong>Rechazada</strong> y liberara las reservas asociadas.
               La solicitud no se borra: puedes verla filtrando por status &ldquo;Rechazada&rdquo;.

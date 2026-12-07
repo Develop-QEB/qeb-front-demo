@@ -10649,7 +10649,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                       // se saltaba el mini-modal y se guardaba SIN nota → autorización sin nota
                       // (notas perdidas en campañas). Ahora NO se guarda en silencio: se avisa.
                       if (!campanaDetails?.solicitud_id) {
-                        showToast('No se pudo cargar la información de la solicitud para registrar la Nota de Dirección. Recarga la campaña e intenta de nuevo.', 'error');
+                        showToast('No se pudo cargar la información de la cotización para registrar la Nota de Dirección. Recarga la campaña e intenta de nuevo.', 'error');
                         return;
                       }
                       setPendingAuthTipo(dgPending && dcmPending ? 'ambas' : dgPending ? 'dg' : 'dcm');

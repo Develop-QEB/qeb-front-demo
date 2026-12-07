@@ -45,6 +45,8 @@ import { CapasMapaPanel } from './CapasMapaPanel';
 import { CapasMapaOverlay } from './CapasMapaOverlay';
 // Buscador de POI libre (misma busqueda por area que el Buscador de Formatos).
 import { PoiBuscadorMapa, PoiMapaOverlay } from './PoiBuscadorMapa';
+import { DisponibilidadModal } from './DisponibilidadModal';
+import { disponibilidadService, enlaceDisponibilidad } from '../../services/disponibilidad.service';
 import type { POIEncontrado } from './poiBusqueda';
 
 // Purple Brand Colors for Compartir
@@ -347,6 +349,16 @@ export function CompartirPropuestaPage() {
 
   // Google Maps
   const { isLoaded } = useLoadScript(GOOGLE_MAPS_LOADER_OPTIONS);
+
+  // Switch de disponibilidad: con el switch encendido la vista del cliente es
+  // otra (todo lo disponible + selección); aquí solo se avisa y se enlaza.
+  const [showDisponibilidad, setShowDisponibilidad] = useState(false);
+  const { data: dispPanel } = useQuery({
+    queryKey: ['propuesta-disponibilidad', propuestaId],
+    queryFn: () => disponibilidadService.getPanel(propuestaId),
+    enabled: propuestaId > 0,
+  });
+  const dispActiva = !!dispPanel?.config?.activo;
 
   // Queries
   const { data: details, isLoading: loadingDetails } = useQuery({
@@ -1684,6 +1696,32 @@ export function CompartirPropuestaPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        {dispActiva && dispPanel?.config && (
+          <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4 ${isDark ? 'bg-purple-500/10 border-purple-500/30' : 'bg-purple-50 border-purple-200'}`}>
+            <div className="min-w-0">
+              <p className={`font-semibold ${isDark ? 'text-purple-200' : 'text-purple-800'}`}>Switch de disponibilidad encendido</p>
+              <p className={`text-sm ${isDark ? 'text-zinc-300' : 'text-gray-600'}`}>
+                {dispPanel.config.estado === 'seleccion_recibida'
+                  ? 'El cliente ya eligió: lo reservado abajo es su selección. Si algo se ocupa, sustitúyelo desde el panel de disponibilidad.'
+                  : 'El cliente no ve solo lo reservado: su enlace muestra todo lo disponible de cada circuito y ahí elige.'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <a href={enlaceDisponibilidad(dispPanel.config.token)} target="_blank" rel="noreferrer"
+                className={`px-3 py-2 rounded-lg text-sm border ${isDark ? 'border-zinc-600 text-zinc-200 hover:bg-zinc-800' : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'}`}>
+                Vista del cliente
+              </a>
+              <button onClick={() => setShowDisponibilidad(true)}
+                className="px-3 py-2 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500">
+                Panel de disponibilidad
+              </button>
+            </div>
+          </div>
+        )}
+        {showDisponibilidad && (
+          <DisponibilidadModal isOpen={showDisponibilidad} onClose={() => setShowDisponibilidad(false)} propuestaId={propuestaId}
+            titulo={details?.cotizacion?.nombre_campania || undefined} />
+        )}
         {/* Campaign Header */}
         <div className={`rounded-2xl p-6 border shadow-xl ${isDark ? 'bg-gradient-to-r from-purple-900/40 via-violet-900/30 to-pink-900/20 border-purple-500/30 shadow-purple-500/10' : 'bg-gradient-to-r from-purple-50 via-violet-50 to-pink-50 border-gray-200 shadow-gray-200/50'}`}>
           <div className="flex items-center gap-3 flex-wrap mb-2">

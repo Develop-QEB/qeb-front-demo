@@ -10,6 +10,10 @@ const SOCKET_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://
 
 // Eventos que el servidor puede emitir
 export const SOCKET_EVENTS = {
+  // Switch de disponibilidad
+  DISPONIBILIDAD_ACTUALIZADA: 'disponibilidad:actualizada',
+  PROPUESTA_CHAT_NUEVO: 'propuesta:chat:nuevo',
+
   // Tareas
   TAREA_CREADA: 'tarea:creada',
   TAREA_ACTUALIZADA: 'tarea:actualizada',
@@ -1500,4 +1504,36 @@ export function disconnectSocket() {
     socketInstance = null;
     console.log('[Socket] Desconectado manualmente');
   }
+}
+
+/**
+ * Switch de disponibilidad. `propuestaId` → panel interno (room propuesta-{id});
+ * `token` → vista pública del cliente (room disp-{token}, sin datos internos).
+ * Llama a onCambio cuando cambia selección/cantidades/config/reservas y a onChat
+ * cuando llega un mensaje.
+ */
+export function useSocketDisponibilidad(
+  target: { propuestaId?: number | null; token?: string | null },
+  onCambio: () => void,
+  onChat: () => void,
+) {
+  const { propuestaId, token } = target;
+  useEffect(() => {
+    if (!propuestaId && !token) return;
+    const socket = getSocket();
+    const room = propuestaId ? 'join-propuesta' : 'join-disponibilidad';
+    const arg = propuestaId ?? token;
+    socket.emit(room, arg);
+    const reJoin = () => socket.emit(room, arg);
+    socket.on('connect', reJoin);
+    socket.on(SOCKET_EVENTS.DISPONIBILIDAD_ACTUALIZADA, onCambio);
+    socket.on(SOCKET_EVENTS.PROPUESTA_CHAT_NUEVO, onChat);
+    return () => {
+      socket.off('connect', reJoin);
+      socket.off(SOCKET_EVENTS.DISPONIBILIDAD_ACTUALIZADA, onCambio);
+      socket.off(SOCKET_EVENTS.PROPUESTA_CHAT_NUEVO, onChat);
+      // El room de propuesta lo comparten otros hooks (AssignInventario): no salir de él.
+      if (!propuestaId) socket.emit('leave-disponibilidad', token);
+    };
+  }, [propuestaId, token, onCambio, onChat]);
 }

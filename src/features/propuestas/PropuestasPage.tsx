@@ -6,7 +6,7 @@ import {
   Columns3, Calendar, DollarSign, FileText, Building2, MessageSquare,
   CheckCircle, Users, Send, Loader2, User, Wrench, Clock,
   Pencil, Trash2, Package, MapPin, Plus, AlertTriangle, List, LayoutGrid,
-  Layers, Check, XCircle
+  Layers, Check, XCircle, Radio
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { Header } from '../../components/layout/Header';
@@ -56,6 +56,9 @@ import { leerCondiciones, leerNumeroOpcional, leerObjetoStrings, leerString, lee
 import { VistaSelector, type VistaOpcion } from '../../components/tablero/VistaSelector';
 import { loadVistaFijaModulo, saveVistaFijaModulo } from '../../lib/vistaFija';
 import { PropuestaAcciones } from './PropuestaAcciones';
+import { DisponibilidadModal } from './DisponibilidadModal';
+import { CreateSolicitudModal } from '../solicitudes/CreateSolicitudModal';
+import api from '../../lib/api';
 
 type VistaPropuestas = 'tabla' | 'versionario' | 'tablero';
 const VISTAS_PROPUESTAS: readonly VistaOpcion<VistaPropuestas>[] = [
@@ -1208,7 +1211,7 @@ function ApproveModal({ isOpen, onClose, propuesta, onSuccess }: ApproveModalPro
               <li>• Se actualizarán las reservas de inventario</li>
               <li>• La cotización y campaña se activarán</li>
               <li>• Se crearán tareas de seguimiento</li>
-              <li>• Se notificará al creador de la solicitud</li>
+              <li>• Se notificará al creador de la cotización</li>
             </ul>
           </div>
         </div>
@@ -1299,6 +1302,8 @@ interface PropuestaRowProps {
   onAssign: (item: Propuesta) => void;
   onShare: (id: number) => void;
   onPruebaColor: (item: Propuesta) => void;
+  onDisponibilidad: (item: Propuesta) => void;
+  disponibilidadActiva: boolean;
 }
 
 const PropuestaRow = React.memo(function PropuestaRow({
@@ -1316,6 +1321,8 @@ const PropuestaRow = React.memo(function PropuestaRow({
   onAssign,
   onShare,
   onPruebaColor,
+  onDisponibilidad,
+  disponibilidadActiva,
 }: PropuestaRowProps) {
   const statusColor = getStatusColor(item.status, isDark);
   const isLocked = esPropuestaBloqueada(item, userRol);
@@ -1424,6 +1431,8 @@ const PropuestaRow = React.memo(function PropuestaRow({
           onAssign={onAssign}
           onShare={onShare}
           onPruebaColor={onPruebaColor}
+          onDisponibilidad={onDisponibilidad}
+          disponibilidadActiva={disponibilidadActiva}
         />
       </td>
     </tr>
@@ -1519,6 +1528,15 @@ export function PropuestasPage() {
   const [approvePropuesta, setApprovePropuesta] = useState<Propuesta | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [pruebaColorPropuesta, setPruebaColorPropuesta] = useState<Propuesta | null>(null);
+  // Switch de disponibilidad: panel por propuesta + "Crear disponibilidad" (sin cotización previa).
+  const [disponibilidadPropuesta, setDisponibilidadPropuesta] = useState<Propuesta | null>(null);
+  const [showCrearDisponibilidad, setShowCrearDisponibilidad] = useState(false);
+  const { data: dispActivasRows } = useQuery({
+    queryKey: ['propuestas-disponibilidad-activas'],
+    queryFn: async () => (await api.get('/propuestas/disponibilidad/activas')).data.data as { propuesta_id: number }[],
+    staleTime: 30_000,
+  });
+  const dispActivas = useMemo(() => new Set((dispActivasRows || []).map((r) => r.propuesta_id)), [dispActivasRows]);
   // Jos 2026-10-12: cuando la propuesta se abre desde la tarea de rechazo
   // de prueba de color, abrimos el modal directo en el formulario de nueva
   // solicitud con el circuito original preseleccionado para subir v2.
@@ -2210,6 +2228,7 @@ export function PropuestasPage() {
     navigate(`/propuestas/compartir/${id}`);
   }, [navigate]);
   const handleRowPruebaColor = React.useCallback((p: Propuesta) => setPruebaColorPropuesta(p), []);
+  const handleRowDisponibilidad = React.useCallback((p: Propuesta) => setDisponibilidadPropuesta(p), []);
 
   // Calcular paginación basada en si hay filtros locales activos
   // El search ya viaja al backend, así que la paginación del servidor sigue
@@ -2457,6 +2476,16 @@ export function PropuestasPage() {
                 >
                   <Download className="h-4 w-4" />
                   <span className="hidden xl:inline">Exportar CSV</span>
+                </button>
+              )}
+              {permissions.canCreateSolicitudes && (
+                <button
+                  onClick={() => setShowCrearDisponibilidad(true)}
+                  className="flex shrink-0 items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-lg shadow-purple-500/20 transition-all"
+                  title="Crear una propuesta con el switch de disponibilidad encendido, sin cotización previa"
+                >
+                  <Radio className="h-4 w-4" />
+                  Crear disponibilidad
                 </button>
               )}
             </div>
@@ -2841,6 +2870,7 @@ export function PropuestasPage() {
                 onAssign: handleRowAssign,
                 onShare: handleRowShare,
                 onPruebaColor: handleRowPruebaColor,
+                onDisponibilidad: handleRowDisponibilidad,
               }}
             />
           </div>
@@ -2967,6 +2997,8 @@ export function PropuestasPage() {
                           onAssign={handleRowAssign}
                           onShare={handleRowShare}
                           onPruebaColor={handleRowPruebaColor}
+                          onDisponibilidad={handleRowDisponibilidad}
+                          disponibilidadActiva={dispActivas.has(item.id)}
                         />
                       ))}
                     </React.Fragment>
@@ -2995,6 +3027,8 @@ export function PropuestasPage() {
                       onAssign={handleRowAssign}
                       onShare={handleRowShare}
                       onPruebaColor={handleRowPruebaColor}
+                      onDisponibilidad={handleRowDisponibilidad}
+                      disponibilidadActiva={dispActivas.has(item.id)}
                     />
                   ))
                 )}
@@ -3064,6 +3098,35 @@ export function PropuestasPage() {
           onClose={() => { setShowAssignModal(false); queryClient.invalidateQueries({ queryKey: ['propuesta-caras', selectedPropuestaForAssign?.id] }); queryClient.invalidateQueries({ queryKey: ['propuesta-reservas-modal', selectedPropuestaForAssign?.id] }); queryClient.invalidateQueries({ queryKey: ['propuesta-fresh'] }); queryClient.invalidateQueries({ queryKey: ['propuestas'] }); setSelectedPropuestaForAssign(null); }}
           propuesta={selectedPropuestaForAssign}
           readOnly={!permissions.canAsignarInventario || selectedPropuestaForAssign.status === 'Pase a ventas' || selectedPropuestaForAssign.status === 'Aprobada'}
+        />
+      )}
+
+      {disponibilidadPropuesta && (
+        <DisponibilidadModal
+          isOpen={!!disponibilidadPropuesta}
+          propuestaId={disponibilidadPropuesta.id}
+          titulo={disponibilidadPropuesta.nombre_campania || undefined}
+          onClose={() => {
+            queryClient.invalidateQueries({ queryKey: ['propuestas-disponibilidad-activas'] });
+            queryClient.invalidateQueries({ queryKey: ['propuestas'] });
+            setDisponibilidadPropuesta(null);
+          }}
+        />
+      )}
+
+      {showCrearDisponibilidad && (
+        <CreateSolicitudModal
+          isOpen={showCrearDisponibilidad}
+          modo="disponibilidad"
+          onClose={() => setShowCrearDisponibilidad(false)}
+          onCreated={(resp: any) => {
+            queryClient.invalidateQueries({ queryKey: ['propuestas-disponibilidad-activas'] });
+            const prop = resp?.data?.propuesta;
+            // Abre el panel de la propuesta recién creada (si ya quedó atendida).
+            if (prop?.id && resp?.disponibilidad?.atendida) {
+              setDisponibilidadPropuesta({ ...prop, nombre_campania: resp?.data?.cotizacion?.nombre_campania } as Propuesta);
+            }
+          }}
         />
       )}
 

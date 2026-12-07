@@ -35,7 +35,7 @@ function KanbanCard({
   const t = tarea as Notificacion & { cliente?: string | null; formatos?: string | null };
 
   const referencia = tarea.referencia_id
-    ? `${tarea.referencia_tipo === 'propuesta' ? 'Propuesta' : tarea.referencia_tipo === 'campana' ? 'Campaña' : tarea.referencia_tipo === 'solicitud' ? 'Solicitud' : 'Ref'} #${tarea.referencia_id}`
+    ? `${tarea.referencia_tipo === 'propuesta' ? 'Propuesta' : tarea.referencia_tipo === 'campana' ? 'Campaña' : tarea.referencia_tipo === 'solicitud' ? 'Cotización' : 'Ref'} #${tarea.referencia_id}`
     : null;
 
   return (
