@@ -27,6 +27,7 @@ import { NuevaNotaDireccionModal } from '../notificaciones/NuevaNotaDireccionMod
 import { notasDireccionService } from '../../services/notasDireccion.service';
 import { esArticuloGranFormato } from '../../lib/periodos';
 import { TimeInput } from '../../components/ui/TimeInput';
+import { disponibilidadService, type DisponiblesPreviewInput } from '../../services/disponibilidad.service';
 
 // Formato auto-detection from article name
 const CODE_FORMATO_MAP: Record<string, string> = {
@@ -800,6 +801,47 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
   // Caras data with full info per entry
   const [caras, setCaras] = useState<CaraEntry[]>([]);
+  // ── Disponibles por circuito (flujo con disponibilidad) ──────────────────
+  // Igual que en el documento del flujo comercial: al capturar la cotización se
+  // ve cuánto inventario libre hay por circuito y si alcanza para lo pedido.
+  const dispInput = useMemo<DisponiblesPreviewInput[]>(() => caras
+    .filter(c => !c.esBf && c.formato && c.periodoInicio && c.periodoFin)
+    .map(c => ({
+      key: c.id,
+      id: c._dbId,
+      articulo: c.articulo?.ItemCode,
+      formato: c.formato,
+      tipo: c.tipo,
+      nivel_socioeconomico: c.nse.join(','),
+      estados: c.plaza || c.estado,
+      ciudad: c.ciudades.join(', '),
+      inicio_periodo: c.periodoInicio,
+      fin_periodo: c.periodoFin,
+    })), [caras]);
+  const { data: dispData, isFetching: dispCargando } = useQuery({
+    queryKey: ['cotizacion-disponibles', dispInput],
+    queryFn: () => disponibilidadService.preview(dispInput),
+    enabled: isOpen && dispInput.length > 0,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  });
+  const disponiblesPorCara = useMemo(() => {
+    const m = new Map<string, number | null>();
+    (dispData || []).forEach(d => m.set(d.key, d.disponibles));
+    return m;
+  }, [dispData]);
+  // Lo que pide cada circuito: renta + bonificación (+ su fila BF hermana, que
+  // sale del mismo inventario).
+  const pedidoCara = (c: CaraEntry) => c.renta + c.bonificacion + caras
+    .filter(b => b.esBf && b.grupo_rt_bf != null && b.grupo_rt_bf === c.grupo_rt_bf && b.catorcenaNum === c.catorcenaNum && b.catorcenaYear === c.catorcenaYear)
+    .reduce((s, b) => s + b.renta, 0);
+  const carasInsuficientes = caras.filter(c => {
+    if (c.esBf) return false;
+    const n = disponiblesPorCara.get(c.id);
+    return n != null && n < pedidoCara(c);
+  });
+  const bloqueoDisponibilidad = !isEditMode && carasInsuficientes.length > 0;
+
   // Modo masivo: ON = rango de catorcenas (crea N caras); OFF = una catorcena
   const [modoMasivo, setModoMasivo] = useState(false);
   // Distribución de muebles del circuito actualmente seleccionado en newCara
@@ -3810,6 +3852,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>{carasHeader}</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Bonif.</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Total</th>
+                                    <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`} title="Inventario libre que cumple el circuito en su periodo">Disponibles</th>
                                     <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Púb.</th>
                                     <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Efect.</th>
                                     <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Precio Total</th>
@@ -3851,6 +3894,21 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                         <td className={`px-2 py-2 text-xs text-center ${isDark ? 'text-white' : 'text-gray-900'}`}>{cara.esBf ? 0 : cara.renta}</td>
                                         <td className="px-2 py-2 text-xs text-center text-emerald-400">{cara.esBf ? cara.renta : cara.bonificacion}</td>
                                         <td className={`px-2 py-2 text-xs text-center ${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{totalCaras}</td>
+                                        <td className="px-2 py-2 text-xs text-center whitespace-nowrap">
+                                          {(() => {
+                                            if (cara.esBf) return <span className={isDark ? 'text-zinc-600' : 'text-gray-300'}>—</span>;
+                                            const n = disponiblesPorCara.get(cara.id);
+                                            if (n === undefined) return <span className={isDark ? 'text-zinc-600' : 'text-gray-300'}>{dispCargando ? '…' : '—'}</span>;
+                                            if (n === null) return <span className={isDark ? 'text-zinc-600' : 'text-gray-300'} title="No aplica (impresión)">—</span>;
+                                            const falta = n < pedidoCara(cara);
+                                            return (
+                                              <span className="inline-flex items-center gap-1">
+                                                <span className={`font-semibold ${falta ? 'text-red-400' : (isDark ? 'text-emerald-300' : 'text-emerald-600')}`}>{n}</span>
+                                                {falta && <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">insuficiente</span>}
+                                              </span>
+                                            );
+                                          })()}
+                                        </td>
                                         <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{formatCurrency(cara.tarifaPublica)}</td>
                                         <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>{formatCurrency(cara.tarifaEfectiva ?? cara.tarifaPublica)}</td>
                                         <td className="px-2 py-2 text-xs text-right text-emerald-400 font-medium">{formatCurrency(precioTotal)}</td>
@@ -4223,15 +4281,21 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             {step === 1 ? 'Cancelar' : 'Anterior'}
           </button>
 
+          {bloqueoDisponibilidad && (
+            <span className="flex-1 min-w-[200px] text-xs text-red-400">
+              No alcanza la disponibilidad en {carasInsuficientes.length === 1 ? 'un circuito' : `${carasInsuficientes.length} circuitos`} ({carasInsuficientes.slice(0, 3).map(c => `${c.formato} · ${c.plaza || c.estado}`).join(', ')}{carasInsuficientes.length > 3 ? '…' : ''}). Baja la cantidad o cambia el circuito.
+            </span>
+          )}
+
           {step < 4 ? (
             (() => {
-              const blockNext = enforceStepLock && !isStepComplete(step);
+              const blockNext = (enforceStepLock && !isStepComplete(step)) || (step === 3 && bloqueoDisponibilidad);
               const missingHint = step === 1
                 ? 'Selecciona un cliente y al menos un asignado'
                 : step === 2
                   ? 'Completa nombre, rango de fechas, descripcion y notas'
                   : step === 3
-                    ? 'Agrega al menos un circuito'
+                    ? (bloqueoDisponibilidad ? 'No alcanza la disponibilidad: baja la cantidad o cambia el circuito' : 'Agrega al menos un circuito')
                     : '';
               return (
                 <button
@@ -4249,7 +4313,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={(isEditMode ? updateMutation.isPending : createMutation.isPending) || !selectedCuic || caras.length === 0 || selectedAsignados.length === 0 || invalidCaras.length > 0}
+              disabled={(isEditMode ? updateMutation.isPending : createMutation.isPending) || !selectedCuic || caras.length === 0 || selectedAsignados.length === 0 || invalidCaras.length > 0 || bloqueoDisponibilidad}
               className={`px-6 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 ${isDark ? 'disabled:bg-zinc-700 disabled:text-zinc-500' : 'disabled:bg-gray-200 disabled:text-gray-400'} transition-colors flex items-center gap-2`}
               title={selectedAsignados.length === 0 ? 'Debes asignar al menos un usuario' : undefined}
             >

@@ -229,7 +229,48 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                     <section className="space-y-3">
                       <h3 className="font-semibold">{recibida ? 'Confirmar y sustituir' : 'Lo que verá el cliente'}</h3>
                       {data.circuitos.length === 0 && <p className={`text-sm ${muted}`}>La propuesta no tiene circuitos con inventario.</p>}
-                      {data.circuitos.map((c) => (
+                      {!recibida && data.circuitos.length > 0 && (
+                        <div className={`rounded-xl border overflow-x-auto ${isDark ? 'border-zinc-700' : 'border-gray-200'}`}>
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className={`text-left text-xs ${isDark ? 'bg-zinc-800/60 text-zinc-400' : 'bg-gray-50 text-gray-500'}`}>
+                                <th className="px-3 py-2 font-medium">Circuito</th>
+                                <th className="px-3 py-2 font-medium">Criterio</th>
+                                <th className="px-3 py-2 font-medium text-center">Disponibles</th>
+                                <th className="px-3 py-2 font-medium text-center">Cliente elige</th>
+                                <th className="px-3 py-2 font-medium text-center">Lleva</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {data.circuitos.map((c, i) => {
+                                const falta = c.disponibles < c.cantidad;
+                                const cambio = c.cantidad !== c.cantidad_propuesta;
+                                return (
+                                  <tr key={c.id} className={`border-t ${isDark ? 'border-zinc-800' : 'border-gray-100'}`}>
+                                    <td className="px-3 py-2 font-semibold whitespace-nowrap">C{i + 1}</td>
+                                    <td className="px-3 py-2">
+                                      <div>{c.etiqueta}</div>
+                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, c.nse && `NSE ${c.nse}`, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}</div>
+                                    </td>
+                                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                                      <span className={`font-semibold ${falta ? 'text-red-400' : ''}`}>{c.disponibles}</span>
+                                      {falta && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">insuficiente</span>}
+                                    </td>
+                                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                                      {c.cantidad}
+                                      {cambio && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">Propuesta: {c.cantidad_propuesta}</span>}
+                                    </td>
+                                    <td className="px-3 py-2 text-center whitespace-nowrap">
+                                      <span className={c.seleccionados >= c.cantidad ? 'text-emerald-500 font-semibold' : ''}>{c.seleccionados} de {c.cantidad}</span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      {recibida && data.circuitos.map((c) => (
                         <CircuitoCard key={c.id} c={c} propuestaId={propuestaId} recibida={recibida} cerrada={data.cerrada}
                           isDark={isDark} onHecho={despues} onError={(t) => setAviso({ tipo: 'error', texto: t })} />
                       ))}

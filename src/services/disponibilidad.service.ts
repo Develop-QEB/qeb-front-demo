@@ -88,6 +88,19 @@ export interface AlternativaSustitucion {
   tarifa_publica: number | null;
 }
 
+export interface DisponiblesPreviewInput {
+  key: string;
+  id?: number;
+  articulo?: string;
+  formato: string;
+  tipo?: string;
+  nivel_socioeconomico?: string;
+  estados?: string;
+  ciudad?: string;
+  inicio_periodo: string;
+  fin_periodo: string;
+}
+
 /** Enlace público que recibe el cliente. */
 export function enlaceDisponibilidad(token: string): string {
   return `${window.location.origin}/cliente/disponibilidad/${token}`;
@@ -112,6 +125,11 @@ export const disponibilidadService = {
   },
   async sustituir(propuestaId: number, reservaId: number, inventarioId: number): Promise<{ anterior: string; nueva: string }> {
     const r = await api.post(`/propuestas/${propuestaId}/disponibilidad/sustituir`, { reservaId, inventarioId });
+    return r.data.data;
+  },
+  /** Disponibles por circuito mientras se captura la cotización (aún sin propuesta). */
+  async preview(caras: DisponiblesPreviewInput[]): Promise<{ key: string; disponibles: number | null }[]> {
+    const r = await api.post('/solicitudes/disponibilidad-preview', { caras });
     return r.data.data;
   },
   async enviarMensaje(propuestaId: number, mensaje: string): Promise<ChatMensaje> {

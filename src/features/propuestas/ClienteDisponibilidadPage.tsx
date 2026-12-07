@@ -33,6 +33,10 @@ type Aviso = { tipo: 'ok' | 'error' | 'info'; texto: string } | null;
  * cantidad de la propuesta, que puede subir o bajar), platica con su asesor y
  * envía su selección, que llega a la propuesta como reservado.
  */
+/** Municipio si aporta (p. ej. ZAPOPAN dentro de la plaza GUADALAJARA); si no, la plaza. */
+const lugar = (it: { plaza: string | null; municipio: string | null }) =>
+  it.municipio && it.municipio !== it.plaza ? it.municipio : it.plaza;
+
 export function ClienteDisponibilidadPage() {
   const { token = '' } = useParams<{ token: string }>();
   const qc = useQueryClient();
@@ -157,6 +161,7 @@ export function ClienteDisponibilidadPage() {
                       className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition-all ${c.id === circuito?.id ? 'border-marca-primario bg-marca-primario/5 ring-1 ring-marca-primario/40' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
                       <span className="block text-sm font-semibold">{c.etiqueta}</span>
                       <span className={`text-xs ${ok ? 'text-emerald-600' : 'text-gray-500'}`}>{ok && <Check className="inline h-3 w-3 mr-0.5" />}{v} de {c.cantidad} elegidos</span>
+                      <span className="text-xs text-gray-400"> · {c.items.filter((i) => !i.vendido).length} disponibles</span>
                     </button>
                   );
                 })}
@@ -238,8 +243,21 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCant
       <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{c.etiqueta}{c.bonificado && <span className="ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Bonificado</span>}</p>
-          <p className="text-xs text-gray-500">{fecha(c.inicio_periodo)} – {fecha(c.fin_periodo)} · {c.items.filter((i) => !i.vendido).length} disponibles</p>
+          <p className="text-xs text-gray-500">{fecha(c.inicio_periodo)} – {fecha(c.fin_periodo)} · Datos en tiempo real</p>
         </div>
+        {(() => {
+          const libres = c.items.filter((i) => !i.vendido).length;
+          const sinElegir = Math.max(0, libres - vigentes);
+          const poco = libres <= c.cantidad;
+          return (
+            <div className={`flex items-baseline gap-1.5 rounded-xl border px-3 py-1.5 ${poco ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}
+              title="Espacios libres que cumplen este circuito en tu periodo. Lo que se vende desaparece al momento.">
+              <span className={`text-xl font-bold tabular-nums leading-none ${poco ? 'text-amber-700' : 'text-emerald-700'}`}>{libres}</span>
+              <span className={`text-xs font-medium ${poco ? 'text-amber-700' : 'text-emerald-700'}`}>disponibles</span>
+              <span className="text-[11px] text-gray-500">· quedan {sinElegir} sin elegir</span>
+            </div>
+          );
+        })()}
         <div className="flex items-center gap-2 text-sm">
           <span className="font-semibold">{vigentes}</span> de
           <div className="inline-flex items-center rounded-lg border border-gray-300 overflow-hidden">
@@ -350,7 +368,7 @@ function Ficha({ it, sel, hl, datos, onClick, onHover }: {
       </div>
       <p className="font-mono text-[13px] font-semibold text-gray-900">{it.codigo_unico}</p>
       {it.ubicacion && <p className="text-gray-700 mt-0.5 line-clamp-2">{it.ubicacion}</p>}
-      <p className="text-gray-500 mt-0.5">{[it.plaza, it.tipo_de_cara, it.nivel_socioeconomico && `NSE ${it.nivel_socioeconomico}`].filter(Boolean).join(' · ')}</p>
+      <p className="text-gray-500 mt-0.5">{[lugar(it), it.tipo_de_cara, it.nivel_socioeconomico && `NSE ${it.nivel_socioeconomico}`].filter(Boolean).join(' · ')}</p>
       {it.entre_calles && <p className="text-gray-400 mt-0.5 line-clamp-1">Entre {it.entre_calles}</p>}
       {it.tarifa_publica != null && <p className="mt-1"><span className="font-semibold text-gray-900">{formatCurrency(it.tarifa_publica)}</span> <span className="text-gray-400">por periodo</span></p>}
       {datos.includes('coordenadas') && <p className="mt-1 font-mono text-[10px] text-gray-400 flex items-center gap-1"><MapPin className="h-3 w-3" />{it.latitud.toFixed(5)}, {it.longitud.toFixed(5)}</p>}
@@ -387,7 +405,7 @@ function Lista({ items, sel, hl, datos, onToggle, setHl }: {
                 </td>
                 <td className="px-3 py-2 font-mono text-xs">{it.codigo_unico}</td>
                 <td className="px-3 py-2">{it.ubicacion ?? '—'}</td>
-                <td className="px-3 py-2">{it.plaza}</td>
+                <td className="px-3 py-2">{lugar(it)}</td>
                 {tarifa && <td className="px-3 py-2 text-right tabular-nums">{it.tarifa_publica != null ? formatCurrency(it.tarifa_publica) : '—'}</td>}
               </tr>
             );
