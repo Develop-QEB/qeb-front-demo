@@ -15,6 +15,7 @@ import { formatCurrency, formatDate } from '../../lib/utils';
 import { tablePeriodoLabel, dayMonthYear } from '../../lib/periodos';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { CreateSolicitudModal } from './CreateSolicitudModal';
+import { useQeboohStore } from '../../store/qeboohStore';
 import { ViewSolicitudModal, StatusModal, AtenderModal } from './SolicitudModals';
 import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
@@ -734,6 +735,19 @@ export function SolicitudesPage() {
   const [page, setPage] = useState(1);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // QEBooh pidió abrir "Nueva Cotización" con un borrador prellenado (ya escrito en
+  // localStorage; el formulario lo restaura al montarse). Se consume para que no
+  // se reabra al volver a esta página.
+  const solicitudPendienteQEBooh = useQeboohStore((s) => s.solicitudPendiente);
+  const consumirSolicitudQEBooh = useQeboohStore((s) => s.consumirNuevaSolicitud);
+  useEffect(() => {
+    if (!solicitudPendienteQEBooh) return;
+    consumirSolicitudQEBooh();
+    // Sincroniza con una orden externa (el chat), una sola vez: el flag se consume
+    // en la misma corrida, así que no hay renders en cascada.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShowCreateModal(true);
+  }, [solicitudPendienteQEBooh, consumirSolicitudQEBooh]);
   const [viewSolicitudId, setViewSolicitudId] = useState<number | null>(null);
   const [editSolicitud, setEditSolicitud] = useState<Solicitud | null>(null);
 

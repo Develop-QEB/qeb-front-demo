@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useEffectEvent } from 'react';
 import { useModalTracker } from '../../hooks/useModalTracker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,6 +11,9 @@ import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
 import { componerBf, parsearArticulo, articuloDesdeCodigo } from '../../lib/articuloManual';
+import type { OrdenCircuito } from '../../lib/solicitudPrefill';
+import { useQeboohStore } from '../../store/qeboohStore';
+import { useChatStore } from '../../store/chatStore';
 import type { SapDatabase } from '../../store/environmentStore';
 import { useSocketEquipos } from '../../hooks/useSocket';
 import { useAuthStore } from '../../store/authStore';
@@ -897,6 +900,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
   // Draft persistence
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  // El borrador restaurado lo armó QEBooh (prellenado desde el chat), no el usuario.
+  const [prefillQEBooh, setPrefillQEBooh] = useState(false);
   const { save: saveDraft, load: loadDraft, clear: clearDraft } = useFormPersist(modo === 'disponibilidad' ? 'qeb_disponibilidad_draft' : 'qeb_solicitud_draft');
 
   // Expanded catorcenas in table
@@ -1080,9 +1085,12 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       yearFin?: number;
       catorcenaInicio?: number;
       catorcenaFin?: number;
+      mesInicio?: number;
+      mesFin?: number;
       caras: typeof caras;
       imu: boolean;
       newCara: typeof newCara;
+      origen?: string;
     }>();
     if (!draft) return;
     const hasData = draft.nombreCampania || draft.selectedCuic || draft.caras?.length > 0;
@@ -1098,6 +1106,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     if (draft.yearFin !== undefined) setYearFin(draft.yearFin);
     if (draft.catorcenaInicio !== undefined) setCatorcenaInicio(draft.catorcenaInicio);
     if (draft.catorcenaFin !== undefined) setCatorcenaFin(draft.catorcenaFin);
+    // Fechas libres: el periodo de la campaña es un rango de meses.
+    if (draft.mesInicio !== undefined) setMesInicio(draft.mesInicio);
+    if (draft.mesFin !== undefined) setMesFin(draft.mesFin);
+    setPrefillQEBooh(draft.origen === 'qebooh');
     if (draft.caras?.length) setCaras(draft.caras);
     if (draft.imu !== undefined) setImu(draft.imu);
     if (draft.newCara) setNewCara(draft.newCara);
@@ -1125,11 +1137,13 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       yearFin,
       catorcenaInicio,
       catorcenaFin,
+      mesInicio,
+      mesFin,
       caras,
       imu,
       newCara,
     });
-  }, [isOpen, step, selectedCuic, selectedAsignados, nombreCampania, descripcion, notas, yearInicio, yearFin, catorcenaInicio, catorcenaFin, caras, imu, newCara, isEditMode, saveDraft, clearDraft]);
+  }, [isOpen, step, selectedCuic, selectedAsignados, nombreCampania, descripcion, notas, yearInicio, yearFin, catorcenaInicio, catorcenaFin, mesInicio, mesFin, caras, imu, newCara, isEditMode, saveDraft, clearDraft]);
 
   // Reset form when opening modal in create mode
   useEffect(() => {
@@ -2708,12 +2722,180 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
   // En modo edición no bloqueamos (los datos ya existen y pueden ajustarse).
   const enforceStepLock = !isEditMode;
 
+  // --- QEBooh: "Llenar circuito" ---------------------------------------------
+  // El chat deja una orden (artículo, plaza, formato, tipo, NSE, fechas, caras,
+  // bonificación, tarifa). En el demo el artículo es manual, así que plaza, formato
+  // y tipo vienen en la orden. NO se agrega: el usuario revisa y da "Agregar", que
+  // hace las validaciones de siempre.
+  const circuitoPendiente = useQeboohStore((s) => s.circuitoPendiente);
+  const consumirCircuito = useQeboohStore((s) => s.consumirCircuito);
+  const aplicarOrdenCircuito = useEffectEvent((orden: OrdenCircuito) => {
+    if (editingCaraId) {
+      showToast('Termina o cancela la edición del circuito antes de usar la sugerencia de QEBooh.', 'warning');
+      return;
+    }
+    const art = articuloDesdeCodigo(orden.articulo);
+    if (!art) return;
+    const { operacion, clave } = parsearArticulo(art.ItemCode);
+    const esCT = operacion === 'CT';
+    const sinBonif = operacion !== 'RT';
+    const avisos: string[] = [];
+
+    const nuevo: typeof newCara = {
+      ...newCara,
+      articulo: art as SAPArticulo,
+      articuloBf: operacion === 'RT' ? (componerBf(clave) as SAPArticulo) : null,
+      renta: esCT ? 0 : (orden.renta ?? newCara.renta),
+      bonificacion: sinBonif ? 0 : (orden.bonificacion ?? newCara.bonificacion),
+      tarifaPublica: esCT ? 0 : (orden.tarifaPublica ?? newCara.tarifaPublica),
+    };
+
+    // Plaza: misma lógica que el selector (la plaza fija su estado principal).
+    if (orden.plaza) {
+      if (orden.plaza === CDMX_AM_LABEL) {
+        nuevo.plaza = orden.plaza; nuevo.estado = orden.plaza; nuevo.ciudades = [];
+      } else {
+        const info = inventarioFilters?.plazas?.find(p => p.plaza.toUpperCase() === orden.plaza!.toUpperCase());
+        if (info) {
+          nuevo.plaza = info.plaza; nuevo.estado = info.estados[0] || ''; nuevo.ciudades = [];
+        } else {
+          avisos.push(`elige la plaza (${orden.plaza} no está en la lista)`);
+        }
+      }
+    }
+    if (orden.formato) nuevo.formato = orden.formato;
+    if (orden.tipo) nuevo.tipo = orden.tipo;
+
+    // NSE: con la misma plaza se validan contra las opciones ya cargadas; si la plaza
+    // cambió, se ponen tal cual (el back ya los validó contra el inventario).
+    const mismaPlaza = nuevo.estado === newCara.estado;
+    if (orden.nseTodos) {
+      nuevo.nse = mismaPlaza ? [...filteredNse] : [...(inventarioFilters?.nse || filteredNse)];
+    } else if (orden.nse?.length) {
+      const validos = mismaPlaza && filteredNse.length ? orden.nse.filter(n => filteredNse.includes(n)) : orden.nse;
+      if (validos.length < orden.nse.length) avisos.push(`NSE no disponible en la plaza: ${orden.nse.filter(n => !validos.includes(n)).join(', ')}`);
+      nuevo.nse = validos;
+    }
+
+    // Fechas: el mes del selector es el de la fecha de inicio; ambas fechas deben
+    // caer dentro del periodo (meses) de la campaña.
+    if (orden.fechaInicio) {
+      const fin = orden.fechaFin || orden.fechaInicio;
+      const mes = availablePeriods.find(p => orden.fechaInicio! >= p.fecha_inicio && orden.fechaInicio! <= p.fecha_fin);
+      const limite = availablePeriods.length ? availablePeriods[availablePeriods.length - 1].fecha_fin : '';
+      if (!mes) {
+        avisos.push('las fechas quedan fuera del periodo de la campaña; elige el mes y las fechas');
+      } else {
+        nuevo.periodo = `${mes.a_o}-${mes.numero_catorcena}`;
+        nuevo.periodoInicioCustom = orden.fechaInicio;
+        nuevo.periodoFinCustom = fin > limite ? limite : fin;
+        if (fin > limite) avisos.push(`la fecha de fin se ajustó a ${limite} (fin del periodo de la campaña)`);
+      }
+    }
+    if (nuevo.tipo === 'Digital' && (!nuevo.horaInicio || !nuevo.horaFin)) avisos.push('captura la hora de inicio y de fin (digital)');
+
+    setNewCara(nuevo);
+    if (step !== 3 && canAdvanceToStep(3)) setStep(3);
+    setTimeout(() => circuitFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    showToast(
+      avisos.length
+        ? `QEBooh llenó el circuito. Revisa: ${avisos.join('; ')}.`
+        : 'QEBooh llenó el circuito. Revisa los datos y da "Agregar".',
+      avisos.length ? 'warning' : 'success',
+    );
+  });
+  useEffect(() => {
+    // Espera a que estén los filtros del formulario; la orden se consume una vez.
+    if (!circuitoPendiente || !isOpen || !inventarioFilters) return;
+    const orden = circuitoPendiente;
+    consumirCircuito();
+    aplicarOrdenCircuito(orden);
+  }, [circuitoPendiente, isOpen, inventarioFilters, consumirCircuito]);
+
+  // --- QEBooh: estado del formulario --------------------------------------------
+  // Con el chat abierto, el formulario se recorre a la izquierda en pantallas
+  // grandes para no quedar debajo de la ventana de QEBooh, y se le comparte un
+  // resumen en texto de lo capturado para que aconseje sobre datos reales.
+  const chatAbierto = useChatStore((s) => s.isOpen);
+  const setContextoFormulario = useQeboohStore((s) => s.setContextoFormulario);
+  const contextoParaQEBooh = useMemo(() => {
+    if (!isOpen || !chatAbierto) return null;
+    const pasos = ['Cliente', 'Campaña', 'Circuitos', 'Resumen'];
+    const lineas: string[] = [];
+    lineas.push(`Formulario: ${isEditMode ? 'Editar cotización' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva cotización'}. Paso actual: ${step} de 4 (${pasos[step - 1] || ''}).`);
+
+    const faltan1: string[] = [];
+    if (!selectedCuic) faltan1.push('cliente');
+    if (selectedAsignados.length === 0) faltan1.push('al menos un asignado');
+    lineas.push(
+      'Paso 1 Cliente: ' + (selectedCuic
+        ? `ID de cliente ${selectedCuic.CUIC} · ${selectedCuic.T0_U_Cliente || selectedCuic.T2_U_Marca} · marca ${selectedCuic.T2_U_Marca || 'sin marca'} · ${selectedCuic.T2_U_Producto || 'sin producto'} · ${selectedCuic.T0_U_RazonSocial}`
+        : 'sin elegir') +
+      `. Asignados: ${selectedAsignados.map(a => a.nombre).join(', ') || 'ninguno'}.` +
+      (faltan1.length ? ` FALTA: ${faltan1.join(', ')}.` : ' Completo.'),
+    );
+
+    const periodoDefinido = Boolean(yearInicio && yearFin && mesInicio && mesFin);
+    const periodoTxt = periodoDefinido
+      ? `${MESES[mesInicio! - 1]} ${yearInicio} a ${MESES[mesFin! - 1]} ${yearFin}` +
+        (availablePeriods.length ? ` (del ${availablePeriods[0].fecha_inicio} al ${availablePeriods[availablePeriods.length - 1].fecha_fin})` : '')
+      : 'sin definir';
+    const faltan2: string[] = [];
+    if (!nombreCampania.trim()) faltan2.push('nombre de campaña');
+    if (!periodoDefinido) faltan2.push('periodo (meses de la campaña)');
+    if (!esUDC && !descripcion.trim()) faltan2.push('Descripción Tráfico');
+    if (!esUDC && !notas.trim()) faltan2.push('Notas Dirección');
+    const corto = (x: string) => (x.trim() ? `"${x.trim().slice(0, 120)}${x.trim().length > 120 ? '…' : ''}"` : 'vacío');
+    lineas.push(
+      `Paso 2 Campaña: nombre ${corto(nombreCampania)} · periodo ${periodoTxt} · Descripción Tráfico ${corto(descripcion)} · Notas Dirección ${corto(notas)}.` +
+      (faltan2.length ? ` FALTA: ${faltan2.join(', ')}.` : ' Completo.'),
+    );
+
+    const totalRenta = caras.reduce((s, c) => s + (Number(c.renta) || 0), 0);
+    const totalBonif = caras.reduce((s, c) => s + (Number(c.bonificacion) || 0), 0);
+    const totalInv = caras.reduce((s, c) => s + (Number(c.precioTotal) || 0), 0);
+    lineas.push(`Paso 3 Circuitos: ${caras.length} agregado(s). Caras de renta ${totalRenta}, bonificadas ${totalBonif}, inversión ${formatCurrency(totalInv)}.` +
+      (caras.length === 0 ? ' FALTA: al menos un circuito.' : ''));
+    for (const c of caras.slice(0, 30)) {
+      lineas.push(
+        `- ${c.esBf ? '[bonificación] ' : ''}${c.articulo?.ItemCode} · ${c.formato} · ${c.tipo} · ${c.plaza || c.estado} · ` +
+        `${String(c.periodoInicio || '').slice(0, 10)} a ${String(c.periodoFin || '').slice(0, 10)} · ` +
+        `renta ${c.renta}${c.bonificacion ? ` · bonif ${c.bonificacion}` : ''} · tarifa ${formatCurrency(c.tarifaPublica)} · importe ${formatCurrency(c.precioTotal)}`,
+      );
+    }
+    if (caras.length > 30) lineas.push(`(y ${caras.length - 30} circuito(s) más)`);
+    if (invalidCaras.length > 0) lineas.push(`ATENCIÓN: ${invalidCaras.length} circuito(s) fuera del periodo de la campaña; hay que corregirlos para poder crear.`);
+
+    if (newCara.articulo || newCara.renta > 0 || newCara.plaza) {
+      const faltanC: string[] = [];
+      if (!newCara.articulo) faltanC.push('artículo');
+      if (!newCara.estado) faltanC.push('plaza');
+      if (!newCara.formato) faltanC.push('formato');
+      if (!newCara.tipo) faltanC.push('tipo');
+      if (newCara.nse.length === 0) faltanC.push('NSE');
+      if (!newCara.periodo || !newCara.periodoInicioCustom || !newCara.periodoFinCustom) faltanC.push('fechas');
+      lineas.push(
+        `Circuito en captura (aún sin agregar): artículo ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
+        `plaza ${newCara.plaza || newCara.estado || 'sin elegir'} · formato ${newCara.formato || 'sin elegir'} · tipo ${newCara.tipo || 'sin elegir'} · ` +
+        `NSE ${newCara.nse.join(', ') || 'sin elegir'} · fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · renta ${newCara.renta} · bonif ${newCara.bonificacion} · ` +
+        `tarifa ${formatCurrency(newCara.tarifaPublica)} · importe ${formatCurrency(newCara.tarifaPublica * newCara.renta)}` +
+        (faltanC.length ? `. Falta para agregarlo: ${faltanC.join(', ')}.` : '. Listo para dar "Agregar".'),
+      );
+    }
+    return lineas.join('\n');
+  }, [isOpen, chatAbierto, isEditMode, esDisponibilidad, step, selectedCuic, selectedAsignados, yearInicio, yearFin, mesInicio, mesFin,
+      availablePeriods, nombreCampania, descripcion, notas, esUDC, caras, invalidCaras, newCara]);
+  useEffect(() => {
+    setContextoFormulario(contextoParaQEBooh);
+  }, [contextoParaQEBooh, setContextoFormulario]);
+  useEffect(() => () => setContextoFormulario(null), [setContextoFormulario]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center ${chatAbierto ? 'lg:justify-start lg:pl-4' : ''}`}>
       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <div className={`relative w-[97vw] max-w-[1800px] max-h-[95dvh] h-[95dvh] max-lg:landscape:h-[100dvh] max-lg:landscape:max-h-[100dvh] max-lg:landscape:rounded-none max-lg:landscape:mx-0 max-sm:w-full max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none ${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-gray-200'} rounded-2xl border shadow-2xl overflow-hidden flex flex-col`}>
+      <div className={`relative w-[97vw] max-w-[1800px] ${chatAbierto ? 'lg:max-w-[calc(100vw-510px)]' : ''} max-h-[95dvh] h-[95dvh] max-lg:landscape:h-[100dvh] max-lg:landscape:max-h-[100dvh] max-lg:landscape:rounded-none max-lg:landscape:mx-0 max-sm:w-full max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none ${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-gray-200'} rounded-2xl border shadow-2xl overflow-hidden flex flex-col`}>
         {/* Header */}
         <div className={`flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 max-lg:landscape:py-2 max-lg:landscape:px-3 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
           <div className="flex items-center gap-4">
@@ -2767,7 +2949,11 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         {/* Banner de borrador restaurado */}
         {restoredFromDraft && !isEditMode && (
           <div className="mx-4 mt-2 mb-1 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs text-amber-300">
-            <span>Borrador restaurado. Puedes continuar donde lo dejaste.</span>
+            <span>
+              {prefillQEBooh
+                ? 'Prellenado por QEBooh. Revisa los datos, agrega los circuitos y crea la cotización.'
+                : 'Borrador restaurado. Puedes continuar donde lo dejaste.'}
+            </span>
             <button
               type="button"
               onClick={() => { clearDraft(); resetForm(); }}

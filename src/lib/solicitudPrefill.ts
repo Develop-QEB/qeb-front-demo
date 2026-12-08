@@ -68,9 +68,12 @@ export interface PrefillSolicitud {
   descripcion: string;
   notas: string;
   yearInicio: number;
-  catorcenaInicio: number;
   yearFin: number;
-  catorcenaFin: number;
+  catorcenaInicio?: number;
+  catorcenaFin?: number;
+  /** Demo (fechas libres): el periodo de la campaña es un rango de meses (1-12). */
+  mesInicio?: number;
+  mesFin?: number;
 }
 
 /**
@@ -90,6 +93,13 @@ export interface OrdenCircuito {
   /** "Todos" los NSE: se seleccionan todos los que existan en la plaza del artículo. */
   nseTodos?: boolean;
   tarifaPublica?: number;
+  /** Demo (artículo manual): plaza, formato y tipo no salen del artículo. */
+  plaza?: string;
+  formato?: string;
+  tipo?: 'Tradicional' | 'Digital';
+  /** Demo (fechas libres): fechas del circuito, AAAA-MM-DD. */
+  fechaInicio?: string;
+  fechaFin?: string;
   descripcion?: string;
 }
 
@@ -127,6 +137,8 @@ export function escribirBorradorDesdeQEBooh(p: PrefillSolicitud): boolean {
     yearFin: p.yearFin,
     catorcenaInicio: p.catorcenaInicio,
     catorcenaFin: p.catorcenaFin,
+    mesInicio: p.mesInicio,
+    mesFin: p.mesFin,
     caras: [],
     imu: false,
   };

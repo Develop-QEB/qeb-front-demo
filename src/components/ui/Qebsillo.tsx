@@ -247,7 +247,7 @@ export function QEBooh() {
     // "Llenar circuito": lo aplica el formulario abierto (CreateSolicitudModal).
     if (accion.tipo === 'llenar_circuito') {
       if (!formularioSolicitudAbierto) {
-        window.alert('Abre el formulario de la solicitud y vuelve a dar clic.');
+        window.alert('Abre el formulario de la cotización y vuelve a dar clic.');
         return;
       }
       pedirCircuito(accion.datos);
@@ -256,14 +256,14 @@ export function QEBooh() {
     // "Abrir solicitud prellenada": escribe el borrador del formulario y lo abre.
     if (accion.tipo !== 'prefill_solicitud') return;
     if (formularioSolicitudAbierto) {
-      window.alert('Cierra el formulario de solicitud que tienes abierto y vuelve a dar clic.');
+      window.alert('Cierra el formulario de cotización que tienes abierto y vuelve a dar clic.');
       return;
     }
-    if (hayBorradorSolicitud() && !window.confirm('Tienes una solicitud sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?')) {
+    if (hayBorradorSolicitud() && !window.confirm('Tienes una cotización sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?')) {
       return;
     }
     if (!escribirBorradorDesdeQEBooh(accion.datos)) {
-      window.alert('No se pudo preparar el formulario en este navegador. Captura la solicitud manualmente.');
+      window.alert('No se pudo preparar el formulario en este navegador. Captura la cotización manualmente.');
       return;
     }
     pedirNuevaSolicitud();
@@ -324,8 +324,8 @@ export function QEBooh() {
             <span className="min-w-0">
               <span className="block text-sm font-medium">
                 {a.tipo === 'prefill_solicitud'
-                  ? 'Abrir solicitud prellenada'
-                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}
+                  ? 'Abrir cotización prellenada'
+                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}
               </span>
               <span className="block text-xs text-white/80 truncate">
                 {a.tipo === 'prefill_solicitud'
