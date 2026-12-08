@@ -486,7 +486,7 @@ function ChatAsesor({ propuestaId, data, isDark, onError, onEnviado }: {
       <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[220px]">
         {data.chat.length === 0 && (
           <p className={`text-xs text-center mt-6 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-            {data.config?.estado === 'borrador' ? 'El chat se abre cuando envías la vista al cliente.' : 'Sin mensajes todavía.'}
+            {data.config?.estado === 'borrador' ? 'Aún no envías la vista: lo que escribas aquí lo verá el cliente al abrir su enlace.' : 'Sin mensajes todavía.'}
           </p>
         )}
         {data.chat.map((m) => {
@@ -510,11 +510,10 @@ function ChatAsesor({ propuestaId, data, isDark, onError, onEnviado }: {
         <input
           value={texto} onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') enviar(); }}
-          placeholder="Responder al cliente…"
-          disabled={data.config?.estado === 'borrador'}
+          placeholder="Escribe al cliente…"
           className={`flex-1 min-w-0 rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-500/40 disabled:opacity-50 ${isDark ? 'bg-zinc-800 border-zinc-600' : 'bg-white border-gray-300'}`}
         />
-        <button onClick={enviar} disabled={!texto.trim() || mut.isPending || data.config?.estado === 'borrador'}
+        <button onClick={enviar} disabled={!texto.trim() || mut.isPending}
           className="p-2 rounded-lg text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50" title="Responder">
           {mut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
