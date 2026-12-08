@@ -12,13 +12,14 @@ export const MARCA = {
   logoBlancoUrl: '/images/logo-bco.png',
   /** Correo de contacto para pies de documentos; vacío = no se muestra. */
   correoContacto: '',
+  // Colores de QEB: degradado magenta → violeta del logo y grafito de fondo.
   colores: {
-    primario: '#4338CA',
-    oscuro: '#1E1B4B',
-    acento: '#0D9488',
-    acentoOscuro: '#0F766E',
-    claro: '#EEF2FF',
-    acentoClaro: '#F0FDFA',
+    primario: '#7B3FC4',
+    oscuro: '#1B1622',
+    acento: '#B23A8F',
+    acentoOscuro: '#8E2C72',
+    claro: '#F4EEFB',
+    acentoClaro: '#FBEFF7',
   },
 } as const;
 
