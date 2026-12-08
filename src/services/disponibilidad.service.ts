@@ -58,6 +58,7 @@ export interface CircuitoPanel {
   cantidad_original: number | null;
   disponibles: number;
   seleccionados: number;
+  reservados: number;
   reservas: ReservaDisponibilidad[];
 }
 
@@ -70,7 +71,10 @@ export interface ChatMensaje {
 }
 
 export interface PanelDisponibilidad {
-  propuesta: { id: number; status: string; cliente_id: number };
+  /** folio = el número que se ve en el listado (id de campaña si existe). */
+  propuesta: { id: number; folio: number; status: string; cliente_id: number };
+  /** La selección ya había llegado y se reabrió al cliente para ajustes. */
+  ajuste: boolean;
   config: DisponibilidadConfig | null;
   recomendado: boolean;
   reservas_activas: number;
@@ -127,6 +131,10 @@ export const disponibilidadService = {
     const r = await api.post(`/propuestas/${propuestaId}/disponibilidad/sustituir`, { reservaId, inventarioId });
     return r.data.data;
   },
+  /** Devuelve la vista al cliente para que complete o cambie su selección. */
+  async reabrir(propuestaId: number, mensaje?: string): Promise<void> {
+    await api.post(`/propuestas/${propuestaId}/disponibilidad/reabrir`, mensaje ? { mensaje } : {});
+  },
   /** Disponibles por circuito mientras se captura la cotización (aún sin propuesta). */
   async preview(caras: DisponiblesPreviewInput[]): Promise<{ key: string; disponibles: number | null }[]> {
     const r = await api.post('/solicitudes/disponibilidad-preview', { caras });
@@ -176,7 +184,7 @@ export interface CircuitoCliente {
 }
 
 export interface VistaCliente {
-  propuesta: { id: number; status: string };
+  propuesta: { id: number; folio: number; status: string };
   campania: string;
   cliente: string | null;
   asesor: string | null;
@@ -186,6 +194,8 @@ export interface VistaCliente {
   datos: DatoVisible[];
   estado: EstadoDisponibilidad;
   seleccion_at: string | null;
+  /** Tu asesor reabrió la selección: lo ya reservado viene marcado. */
+  ajuste: boolean;
   cerrada: boolean;
   circuitos: CircuitoCliente[];
   reservado: { solicitudCaras_id: number; inventario_id: number | null; codigo_unico: string | null; ubicacion: string | null; plaza: string | null }[];

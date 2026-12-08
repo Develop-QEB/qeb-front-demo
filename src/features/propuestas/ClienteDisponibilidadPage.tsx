@@ -45,9 +45,9 @@ export function ClienteDisponibilidadPage() {
   const [hl, setHl] = useState<number | null>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [enviado, setEnviado] = useState<{ creadas: number; cambios: string[] } | null>(null);
+  const [enviado, setEnviado] = useState<{ creadas: number; cambios: string[]; at: number } | null>(null);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: key,
     queryFn: () => svc.getVista(token),
     refetchInterval: 15000,
@@ -59,6 +59,10 @@ export function ClienteDisponibilidadPage() {
   useEffect(() => {
     if (data && (tab == null || !data.circuitos.some((c) => c.id === tab))) setTab(data.circuitos[0]?.id ?? null);
   }, [data, tab]);
+  // El asesor reabrió la selección después de enviarla: volver a la vista de elegir.
+  useEffect(() => {
+    if (enviado && data?.ajuste && dataUpdatedAt > enviado.at) setEnviado(null);
+  }, [enviado, data?.ajuste, dataUpdatedAt]);
   useEffect(() => { if (data) document.title = `Disponibilidad · ${data.campania}`; }, [data]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
 
@@ -93,8 +97,10 @@ export function ClienteDisponibilidadPage() {
 
   const vigentes = (c: CircuitoCliente) => c.seleccion.filter((k) => c.items.some((i) => i.id === k && !i.vendido)).length;
   const hayVendidos = data.circuitos.some((c) => c.items.some((i) => i.vendido && c.seleccion.includes(i.id)));
-  const completo = data.circuitos.every((c) => vigentes(c) === c.cantidad);
-  const faltan = data.circuitos.filter((c) => vigentes(c) !== c.cantidad);
+  // Si un circuito tiene menos disponibles que la cantidad, basta con elegir lo que hay.
+  const meta = (c: CircuitoCliente) => Math.min(c.cantidad, c.max_cantidad);
+  const completo = data.circuitos.every((c) => vigentes(c) >= meta(c));
+  const faltan = data.circuitos.filter((c) => vigentes(c) < meta(c));
 
   // Selección optimista: se pinta al instante y el back valida; si rechaza,
   // el refetch devuelve el estado real. Así los clics rápidos no se pierden.
@@ -151,11 +157,20 @@ export function ClienteDisponibilidadPage() {
             <Confirmacion data={data} enviado={enviado} />
           ) : (
             <>
+              {data.ajuste && (
+                <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <p>
+                    <span className="font-semibold">Tu asesor ajustó la propuesta.</span>{' '}
+                    Lo que ya tenías sigue marcado. Completa lo que falta{faltan.length ? ` (${faltan.map((c) => `${c.etiqueta}: ${meta(c) - vigentes(c)}`).join(', ')})` : ''} y vuelve a enviar.
+                  </p>
+                </div>
+              )}
               {/* Tabs por circuito */}
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {data.circuitos.map((c) => {
                   const v = vigentes(c);
-                  const ok = v === c.cantidad;
+                  const ok = v >= meta(c);
                   return (
                     <button key={c.id} onClick={() => { setTab(c.id); setHl(null); }}
                       className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition-all ${c.id === circuito?.id ? 'border-marca-primario bg-marca-primario/5 ring-1 ring-marca-primario/40' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
@@ -200,11 +215,11 @@ export function ClienteDisponibilidadPage() {
                     disabled={!completo || hayVendidos || ocupado || data.cerrada}
                     onClick={() => accion(async () => {
                       const r = await svc.enviar(token);
-                      setEnviado({ creadas: r.creadas, cambios: r.cambios });
-                    }, 'Tu selección se envió a tu asesor.')}
+                      setEnviado({ creadas: r.creadas, cambios: r.cambios, at: Date.now() });
+                    }, data.ajuste ? 'Tu ajuste se envió a tu asesor.' : 'Tu selección se envió a tu asesor.')}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-marca-primario hover:bg-marca-oscuro disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Enviar selección
+                    {ocupado ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {data.ajuste ? 'Enviar ajuste' : 'Enviar selección'}
                   </button>
                 </div>
               </div>
@@ -290,7 +305,10 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCant
               </div>
             )}
             {piezas.includes('lista') && <Lista items={c.items} sel={sel} hl={hl} datos={data.datos} onToggle={onToggle} setHl={setHl} />}
-            {c.items.length === 0 && <p className="text-sm text-gray-500 p-4 text-center">No hay espacios disponibles en este circuito por ahora.</p>}
+            {c.items.length === 0 && <p className="text-sm text-gray-500 p-4 text-center">No hay espacios disponibles en este circuito por ahora. Tu asesor te propondrá opciones por el chat.</p>}
+            {c.items.length > 0 && c.max_cantidad < c.cantidad && (
+              <p className="text-xs text-amber-700 px-4 pt-2">Solo hay {c.max_cantidad} disponible(s) para {c.cantidad}: elige los que hay y tu asesor te propondrá opciones para el resto.</p>
+            )}
           </div>
         )}
       </div>

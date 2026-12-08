@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  X, Radio, Copy, ExternalLink, Send, Check, AlertTriangle, RefreshCw, MessageSquare, Loader2, ArrowRight,
+  X, Radio, Copy, ExternalLink, Send, Check, AlertTriangle, RefreshCw, MessageSquare, Loader2, ArrowRight, RotateCcw,
 } from 'lucide-react';
 import { useThemeStore } from '../../store/themeStore';
 import { useSocketDisponibilidad } from '../../hooks/useSocket';
@@ -85,11 +85,18 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
     onError: (e) => setAviso({ tipo: 'error', texto: errorMsg(e) }),
   });
 
+  const reabrirMut = useMutation({
+    mutationFn: () => disponibilidadService.reabrir(propuestaId),
+    onSuccess: () => despues('Selección reabierta: el cliente ya puede completar o cambiar lo que eligió desde su mismo enlace.'),
+    onError: (e) => setAviso({ tipo: 'error', texto: errorMsg(e) }),
+  });
+
   if (!isOpen) return null;
 
   const cfg = data?.config;
   const activo = !!cfg?.activo;
   const recibida = cfg?.estado === 'seleccion_recibida';
+  const ajuste = !!data?.ajuste;
   const bloqueadoSwitch = !!data?.cerrada || recibida || configMut.isPending;
 
   const surface = isDark ? 'bg-zinc-900 border-zinc-700 text-zinc-100' : 'bg-white border-gray-200 text-gray-900';
@@ -104,7 +111,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
         {/* Header */}
         <div className={`flex items-center justify-between gap-3 px-5 py-4 border-b ${isDark ? 'border-zinc-700' : 'border-gray-200'}`}>
           <div className="min-w-0">
-            <p className={`text-xs uppercase tracking-wider ${muted}`}>Propuesta #{propuestaId}{cfg?.origen === 'directo' ? ' · creada como disponibilidad' : ''}</p>
+            <p className={`text-xs uppercase tracking-wider ${muted}`}>Propuesta #{data?.propuesta.folio ?? propuestaId}{cfg?.origen === 'directo' ? ' · creada como disponibilidad' : ''}</p>
             <h2 className="text-lg font-semibold truncate">{titulo || 'Disponibilidad'}</h2>
           </div>
           <div className="flex items-center gap-2">
@@ -169,7 +176,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
 
                 {activo && cfg && (
                   <>
-                    <Pasos estado={cfg.estado} hayOcupados={data.hay_ocupados} status={data.propuesta.status} isDark={isDark} />
+                    <Pasos estado={cfg.estado} ajuste={ajuste} hayOcupados={data.hay_ocupados} status={data.propuesta.status} isDark={isDark} />
 
                     {/* Vista de compartir */}
                     <section className={`rounded-xl border p-4 space-y-4 ${card}`}>
@@ -227,7 +234,23 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
 
                     {/* Circuitos */}
                     <section className="space-y-3">
-                      <h3 className="font-semibold">{recibida ? 'Confirmar y sustituir' : 'Lo que verá el cliente'}</h3>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="font-semibold">{recibida ? 'Confirmar y sustituir' : ajuste ? 'Ajuste con el cliente' : 'Lo que verá el cliente'}</h3>
+                        {recibida && !data.cerrada && (
+                          <button
+                            onClick={() => reabrirMut.mutate()}
+                            disabled={reabrirMut.isPending}
+                            title="El cliente vuelve a su enlace para completar o cambiar lo que eligió. Lo reservado se queda marcado."
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm border disabled:opacity-60 ${isDark ? 'border-zinc-600 hover:bg-zinc-700' : 'border-gray-300 hover:bg-white'}`}
+                          >{reabrirMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Reabrir selección al cliente</button>
+                        )}
+                      </div>
+                      {ajuste && (
+                        <p className={`text-sm rounded-lg border px-3 py-2 ${isDark ? 'border-amber-500/30 bg-amber-500/10 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                          La propuesta cambió después de la selección (se quitaron espacios o se agregó un circuito), así que la vista volvió a abrirse al cliente.
+                          Lo ya reservado sigue marcado; cuando el cliente complete y envíe, lo nuevo llega aquí como reservado.
+                        </p>
+                      )}
                       {data.circuitos.length === 0 && <p className={`text-sm ${muted}`}>La propuesta no tiene circuitos con inventario.</p>}
                       {!recibida && data.circuitos.length > 0 && (
                         <div className={`rounded-xl border overflow-x-auto ${isDark ? 'border-zinc-700' : 'border-gray-200'}`}>
@@ -238,6 +261,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                 <th className="px-3 py-2 font-medium">Criterio</th>
                                 <th className="px-3 py-2 font-medium text-center">Disponibles</th>
                                 <th className="px-3 py-2 font-medium text-center">Cliente elige</th>
+                                {ajuste && <th className="px-3 py-2 font-medium text-center">Reservados</th>}
                                 <th className="px-3 py-2 font-medium text-center">Lleva</th>
                               </tr>
                             </thead>
@@ -260,6 +284,12 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                       {c.cantidad}
                                       {cambio && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">Propuesta: {c.cantidad_propuesta}</span>}
                                     </td>
+                                    {ajuste && (
+                                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                                        <span className={c.reservados >= c.cantidad ? '' : 'text-amber-500 font-semibold'}>{c.reservados}</span>
+                                        {c.reservados < c.cantidad && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">faltan {c.cantidad - c.reservados}</span>}
+                                      </td>
+                                    )}
                                     <td className="px-3 py-2 text-center whitespace-nowrap">
                                       <span className={c.seleccionados >= c.cantidad ? 'text-emerald-500 font-semibold' : ''}>{c.seleccionados} de {c.cantidad}</span>
                                     </td>
@@ -292,10 +322,10 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
   );
 }
 
-function Pasos({ estado, hayOcupados, status, isDark }: { estado: string; hayOcupados: boolean; status: string; isDark: boolean }) {
+function Pasos({ estado, ajuste, hayOcupados, status, isDark }: { estado: string; ajuste: boolean; hayOcupados: boolean; status: string; isDark: boolean }) {
   const pasos = [
     { k: 'borrador', t: 'Vista de compartir', d: 'Muestra todo lo disponible' },
-    { k: 'enviada', t: 'Cliente elige', d: 'En tiempo real, con chat' },
+    { k: 'enviada', t: 'Cliente elige', d: ajuste ? 'Ajuste: completa lo que falta' : 'En tiempo real, con chat' },
     { k: 'seleccion_recibida', t: 'Confirmar y sustituir', d: hayOcupados ? 'Hay espacios por sustituir' : 'Llega como reservado' },
     { k: 'venta', t: 'Pase a ventas', d: 'Vendido: ya no se quita' },
   ];
@@ -346,6 +376,11 @@ function CircuitoCard({ c, propuestaId, recibida, cerrada, isDark, onHecho, onEr
             </span>
           ) : (
             <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-zinc-700 text-zinc-300' : 'bg-gray-100 text-gray-600'}`}>Cantidad: {c.cantidad}</span>
+          )}
+          {recibida && (
+            <span className={`px-2 py-0.5 rounded-full font-medium ${c.reservados >= c.cantidad ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+              Reservados {c.reservados} de {c.cantidad}{c.reservados < c.cantidad ? ` · faltan ${c.cantidad - c.reservados}` : ''}
+            </span>
           )}
           {!recibida && (
             <>
