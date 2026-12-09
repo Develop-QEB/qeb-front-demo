@@ -170,7 +170,7 @@ export function ClienteDisponibilidadPage() {
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                 </span>
-                Disponibilidad en tiempo real
+                {data.en_campania ? 'Tu campaña · disponibilidad en tiempo real' : 'Disponibilidad en tiempo real'}
               </p>
               <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-balance">{data.campania}</h1>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/65">

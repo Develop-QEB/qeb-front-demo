@@ -111,7 +111,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
         {/* Header */}
         <div className={`flex items-center justify-between gap-3 px-5 py-4 border-b ${isDark ? 'border-zinc-700' : 'border-gray-200'}`}>
           <div className="min-w-0">
-            <p className={`text-xs uppercase tracking-wider ${muted}`}>Propuesta #{data?.propuesta.folio ?? propuestaId}{cfg?.origen === 'directo' ? ' · creada como disponibilidad' : ''}</p>
+            <p className={`text-xs uppercase tracking-wider ${muted}`}>{data?.campania ? 'Campaña' : 'Propuesta'} #{data?.propuesta.folio ?? propuestaId}{data?.campania ? ` · ${data.campania.status}` : cfg?.origen === 'directo' ? ' · creada como disponibilidad' : ''}</p>
             <h2 className="text-lg font-semibold truncate">{titulo || 'Disponibilidad'}</h2>
           </div>
           <div className="flex items-center gap-2">
@@ -152,11 +152,15 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                         )}
                       </div>
                       <p className={`text-sm mt-1 ${muted}`}>
-                        {activo
-                          ? 'El cliente elige el inventario sobre la vista de compartir. Lo que elija llega a esta propuesta como reservado.'
-                          : 'Método manual: reservas el inventario por circuito con "Asignar inventario", como hoy.'}
+                        {data.campania
+                          ? (activo
+                            ? 'Campaña en curso: el cliente ve marcado lo ya vendido y elige solo lo que falta (circuitos incompletos o nuevos). Lo que elija entra a la campaña como vendido.'
+                            : 'Enciéndelo para que el cliente complete circuitos de la campaña o elija el inventario de circuitos nuevos. Lo ya vendido se queda y aparece marcado.')
+                          : activo
+                            ? 'El cliente elige el inventario sobre la vista de compartir. Lo que elija llega a esta propuesta como reservado.'
+                            : 'Método manual: reservas el inventario por circuito con "Asignar inventario", como hoy.'}
                       </p>
-                      {!activo && data.reservas_activas > 0 && (
+                      {!activo && !data.campania && data.reservas_activas > 0 && (
                         <p className="text-xs mt-1 text-amber-500">Esta propuesta ya tiene {data.reservas_activas} reserva(s) a mano. Para usar el switch, quítalas primero.</p>
                       )}
                       {recibida && <p className="text-xs mt-1 text-amber-500">La selección del cliente ya llegó: el switch se queda encendido.</p>}
@@ -176,7 +180,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
 
                 {activo && cfg && (
                   <>
-                    <Pasos estado={cfg.estado} ajuste={ajuste} hayOcupados={data.hay_ocupados} status={data.propuesta.status} isDark={isDark} />
+                    <Pasos estado={cfg.estado} ajuste={ajuste} hayOcupados={data.hay_ocupados} status={data.propuesta.status} enCampania={!!data.campania} isDark={isDark} />
 
                     {/* Vista de compartir */}
                     <section className={`rounded-xl border p-4 space-y-4 ${card}`}>
@@ -247,8 +251,8 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                       </div>
                       {ajuste && (
                         <p className={`text-sm rounded-lg border px-3 py-2 ${isDark ? 'border-amber-500/30 bg-amber-500/10 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
-                          La propuesta cambió después de la selección (se quitaron espacios o se agregó un circuito), así que la vista volvió a abrirse al cliente.
-                          Lo ya reservado sigue marcado; cuando el cliente complete y envíe, lo nuevo llega aquí como reservado.
+                          {data.campania ? 'La campaña' : 'La propuesta'} cambió después de la selección (se quitaron espacios o se agregó un circuito), así que la vista volvió a abrirse al cliente.
+                          Lo ya {data.campania ? 'vendido' : 'reservado'} sigue marcado; cuando el cliente complete y envíe, lo nuevo llega aquí como {data.campania ? 'vendido' : 'reservado'}.
                         </p>
                       )}
                       {data.circuitos.length === 0 && <p className={`text-sm ${muted}`}>La propuesta no tiene circuitos con inventario.</p>}
@@ -261,7 +265,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                 <th className="px-3 py-2 font-medium">Criterio</th>
                                 <th className="px-3 py-2 font-medium text-center">Disponibles</th>
                                 <th className="px-3 py-2 font-medium text-center">Cliente elige</th>
-                                {ajuste && <th className="px-3 py-2 font-medium text-center">Reservados</th>}
+                                {(ajuste || data.campania) && <th className="px-3 py-2 font-medium text-center">{data.campania ? 'Vendidos' : 'Reservados'}</th>}
                                 <th className="px-3 py-2 font-medium text-center">Lleva</th>
                               </tr>
                             </thead>
@@ -284,7 +288,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                       {c.cantidad}
                                       {cambio && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">Propuesta: {c.cantidad_propuesta}</span>}
                                     </td>
-                                    {ajuste && (
+                                    {(ajuste || data.campania) && (
                                       <td className="px-3 py-2 text-center whitespace-nowrap">
                                         <span className={c.reservados >= c.cantidad ? '' : 'text-amber-500 font-semibold'}>{c.reservados}</span>
                                         {c.reservados < c.cantidad && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600">faltan {c.cantidad - c.reservados}</span>}
@@ -322,14 +326,21 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
   );
 }
 
-function Pasos({ estado, ajuste, hayOcupados, status, isDark }: { estado: string; ajuste: boolean; hayOcupados: boolean; status: string; isDark: boolean }) {
-  const pasos = [
-    { k: 'borrador', t: 'Vista de compartir', d: 'Muestra todo lo disponible' },
-    { k: 'enviada', t: 'Cliente elige', d: ajuste ? 'Ajuste: completa lo que falta' : 'En tiempo real, con chat' },
-    { k: 'seleccion_recibida', t: 'Confirmar y sustituir', d: hayOcupados ? 'Hay espacios por sustituir' : 'Llega como reservado' },
-    { k: 'venta', t: 'Pase a ventas', d: 'Vendido: ya no se quita' },
-  ];
-  const vendida = ['Aprobada'].includes(status);
+function Pasos({ estado, ajuste, hayOcupados, status, enCampania, isDark }: { estado: string; ajuste: boolean; hayOcupados: boolean; status: string; enCampania: boolean; isDark: boolean }) {
+  const pasos = enCampania
+    ? [
+      { k: 'borrador', t: 'Vista de compartir', d: 'Lo vendido aparece marcado' },
+      { k: 'enviada', t: 'Cliente elige', d: ajuste ? 'Ajuste: completa lo que falta' : 'Completa circuitos o elige los nuevos' },
+      { k: 'seleccion_recibida', t: 'Confirmar y sustituir', d: hayOcupados ? 'Hay espacios por sustituir' : 'Llega como vendido' },
+      { k: 'venta', t: 'En la campaña', d: 'Sigue abierto a circuitos nuevos' },
+    ]
+    : [
+      { k: 'borrador', t: 'Vista de compartir', d: 'Muestra todo lo disponible' },
+      { k: 'enviada', t: 'Cliente elige', d: ajuste ? 'Ajuste: completa lo que falta' : 'En tiempo real, con chat' },
+      { k: 'seleccion_recibida', t: 'Confirmar y sustituir', d: hayOcupados ? 'Hay espacios por sustituir' : 'Llega como reservado' },
+      { k: 'venta', t: 'Pase a ventas', d: 'Vendido: ya no se quita' },
+    ];
+  const vendida = !enCampania && ['Aprobada'].includes(status);
   const idx = vendida ? 3 : Math.max(0, pasos.findIndex((p) => p.k === estado));
   return (
     <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">

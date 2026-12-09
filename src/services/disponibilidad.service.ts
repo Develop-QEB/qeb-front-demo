@@ -80,6 +80,8 @@ export interface PanelDisponibilidad {
   reservas_activas: number;
   hay_ocupados: boolean;
   cerrada: boolean;
+  /** Campaña viva (ya pasó a ventas): la disponibilidad sigue abierta y lo que elija el cliente entra como vendido. */
+  campania: { id: number; nombre: string; status: string } | null;
   circuitos: CircuitoPanel[];
   chat: ChatMensaje[];
 }
@@ -197,6 +199,8 @@ export interface VistaCliente {
   /** Tu asesor reabrió la selección: lo ya reservado viene marcado. */
   ajuste: boolean;
   cerrada: boolean;
+  /** La vista se abrió desde una campaña en curso. */
+  en_campania?: boolean;
   circuitos: CircuitoCliente[];
   reservado: { solicitudCaras_id: number; inventario_id: number | null; codigo_unico: string | null; ubicacion: string | null; plaza: string | null }[];
   chat: ChatMensaje[];
