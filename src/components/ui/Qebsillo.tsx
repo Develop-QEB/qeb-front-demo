@@ -220,6 +220,7 @@ export function QEBooh() {
   const contextoFormulario = useQeboohStore((s) => s.contextoFormulario);
   const pedirNuevaSolicitud = useQeboohStore((s) => s.pedirNuevaSolicitud);
   const pedirCircuito = useQeboohStore((s) => s.pedirCircuito);
+  const pedirCircuitos = useQeboohStore((s) => s.pedirCircuitos);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -253,6 +254,15 @@ export function QEBooh() {
       pedirCircuito(accion.datos);
       return;
     }
+    // "Agregar N circuitos": el formulario abierto los agrega todos a la lista.
+    if (accion.tipo === 'agregar_circuitos') {
+      if (!formularioSolicitudAbierto) {
+        window.alert('Abre el formulario de la cotización y vuelve a dar clic.');
+        return;
+      }
+      pedirCircuitos(accion.datos.circuitos);
+      return;
+    }
     // "Abrir solicitud prellenada": escribe el borrador del formulario y lo abre.
     if (accion.tipo !== 'prefill_solicitud') return;
     if (formularioSolicitudAbierto) {
@@ -266,6 +276,8 @@ export function QEBooh() {
       window.alert('No se pudo preparar el formulario en este navegador. Captura la cotización manualmente.');
       return;
     }
+    // Si la cotización ya trae su plan, el formulario agrega los circuitos al abrir.
+    pedirCircuitos(accion.datos.circuitos ?? null);
     pedirNuevaSolicitud();
     if (location.pathname !== '/solicitudes') navigate('/solicitudes');
   };
@@ -320,16 +332,21 @@ export function QEBooh() {
         {acciones.map((a, i) => (
           <button key={`accion-${i}`} onClick={() => handleAccion(a)}
             className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-white bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 transition-colors">
-            {a.tipo === 'llenar_circuito' ? <ListPlus className="h-4 w-4 flex-shrink-0" /> : <FilePlus className="h-4 w-4 flex-shrink-0" />}
+            {a.tipo !== 'prefill_solicitud' ? <ListPlus className="h-4 w-4 flex-shrink-0" /> : <FilePlus className="h-4 w-4 flex-shrink-0" />}
             <span className="min-w-0">
               <span className="block text-sm font-medium">
                 {a.tipo === 'prefill_solicitud'
                   ? 'Abrir cotización prellenada'
+                  : a.tipo === 'agregar_circuitos'
+                  ? `Agregar ${a.datos.circuitos.length} circuitos al formulario`
                   : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}
               </span>
               <span className="block text-xs text-white/80 truncate">
                 {a.tipo === 'prefill_solicitud'
-                  ? [a.datos.cliente.T2_U_Marca || a.datos.cliente.T0_U_Cliente, a.datos.nombreCampania].filter(Boolean).join(' · ')
+                  ? [a.datos.cliente.T2_U_Marca || a.datos.cliente.T0_U_Cliente, a.datos.nombreCampania,
+                      a.datos.circuitos?.length ? `${a.datos.circuitos.length} circuitos` : ''].filter(Boolean).join(' · ')
+                  : a.tipo === 'agregar_circuitos'
+                  ? (a.datos.descripcion || 'Se agregan todos a la lista')
                   : (a.datos.descripcion || a.datos.articulo)}
               </span>
             </span>

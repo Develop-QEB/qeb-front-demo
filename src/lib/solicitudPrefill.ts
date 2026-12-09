@@ -74,6 +74,8 @@ export interface PrefillSolicitud {
   /** Demo (fechas libres): el periodo de la campaña es un rango de meses (1-12). */
   mesInicio?: number;
   mesFin?: number;
+  /** Demo: circuitos completos con los que se abre la cotización (el formulario los agrega al abrir). */
+  circuitos?: OrdenCircuito[];
 }
 
 /**
@@ -105,7 +107,9 @@ export interface OrdenCircuito {
 
 export type AccionQEBooh =
   | { tipo: 'prefill_solicitud'; datos: PrefillSolicitud }
-  | { tipo: 'llenar_circuito'; datos: OrdenCircuito };
+  | { tipo: 'llenar_circuito'; datos: OrdenCircuito }
+  /** Demo: varios circuitos completos que el formulario agrega a la lista de una vez. */
+  | { tipo: 'agregar_circuitos'; datos: { circuitos: OrdenCircuito[]; total?: number; descripcion?: string } };
 
 /** ¿Hay un borrador de solicitud con datos que se perdería al prellenar? */
 export function hayBorradorSolicitud(): boolean {

@@ -2812,6 +2812,171 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     aplicarOrdenCircuito(orden);
   }, [circuitoPendiente, isOpen, inventarioFilters, consumirCircuito]);
 
+  // --- QEBooh: "Agregar N circuitos" -------------------------------------------
+  // Varios circuitos completos (ya validados por el back contra el inventario) que
+  // se agregan directo a la lista, con el mismo armado que "Agregar". Llegan por el
+  // botón del chat o junto con una cotización prellenada. No toca el circuito en captura.
+  const circuitosPendientes = useQeboohStore((s) => s.circuitosPendientes);
+  const consumirCircuitos = useQeboohStore((s) => s.consumirCircuitos);
+  const agregarLoteQEBooh = useEffectEvent(async (ordenes: OrdenCircuito[]) => {
+    if (authBlocked) {
+      showToast('Hay circuito(s) con autorización pendiente. No se pueden agregar circuitos nuevos.', 'error');
+      return;
+    }
+    const limiteFin = availablePeriods[availablePeriods.length - 1].fecha_fin;
+    const omitidos: string[] = [];
+    const preparados: { o: OrdenCircuito; art: SAPArticulo; bf: SAPArticulo | null; plaza: string; estado: string; ciudades: string[];
+      mes: (typeof availablePeriods)[number]; renta: number; bonif: number; tarifa: number }[] = [];
+
+    for (const o of ordenes) {
+      const etiqueta = o.descripcion || o.articulo;
+      const art = articuloDesdeCodigo(o.articulo);
+      const renta = Number(o.renta) || 0;
+      const tarifa = Number(o.tarifaPublica) || 0;
+      if (!art || !o.plaza || !o.formato || !o.tipo || !o.fechaInicio || !o.fechaFin || !o.nse?.length || renta <= 0 || tarifa <= 0) {
+        omitidos.push(`${etiqueta} (datos incompletos)`);
+        continue;
+      }
+      const { operacion, clave } = parsearArticulo(art.ItemCode);
+      const bonif = operacion === 'RT' ? Math.min(Number(o.bonificacion) || 0, renta) : 0;
+
+      let plaza = '';
+      let estado = '';
+      if (o.plaza === CDMX_AM_LABEL) {
+        plaza = o.plaza; estado = o.plaza;
+      } else {
+        const info = inventarioFilters?.plazas?.find(p => p.plaza.toUpperCase() === o.plaza!.toUpperCase());
+        if (info) { plaza = info.plaza; estado = info.estados[0] || ''; }
+      }
+      if (!estado) { omitidos.push(`${etiqueta} (plaza ${o.plaza} no está en la lista)`); continue; }
+
+      const mes = availablePeriods.find(p => o.fechaInicio! >= p.fecha_inicio && o.fechaInicio! <= p.fecha_fin);
+      if (!mes || o.fechaFin < o.fechaInicio || o.fechaFin > limiteFin) {
+        omitidos.push(`${etiqueta} (fechas fuera del periodo de la campaña)`);
+        continue;
+      }
+      // Dar clic dos veces al botón no duplica: se salta lo que ya está en la lista.
+      const yaEsta = caras.some(c => !c.esBf && c.articulo?.ItemCode === art.ItemCode && (c.plaza || c.estado) === plaza &&
+        String(c.periodoInicio).slice(0, 10) === o.fechaInicio && String(c.periodoFin).slice(0, 10) === o.fechaFin &&
+        c.renta === renta && c.tarifaPublica === tarifa);
+      if (yaEsta) { omitidos.push(`${etiqueta} (ya estaba en la lista)`); continue; }
+
+      // Ciudades del estado, igual que el selector cuando no se elige ninguna.
+      const estadosReales = resolveEstados(estado);
+      const esAM = estado === CDMX_AM_LABEL;
+      const ciudades = (inventarioFilters?.ciudades || [])
+        .filter(c => estadosReales.includes(c.estado))
+        .filter(c => !esAM || !c.estado.toUpperCase().includes('ESTADO DE M') || CDMX_AM_EDO_MEX_CITIES.includes(String(c.ciudad || '').toUpperCase()))
+        .map(c => c.ciudad)
+        .filter((c): c is string => !!c);
+
+      preparados.push({
+        o, art: art as SAPArticulo, bf: bonif > 0 ? (componerBf(clave) as SAPArticulo) : null,
+        plaza, estado, ciudades, mes, renta, bonif, tarifa,
+      });
+    }
+
+    // Autorización: la misma evaluación que hace "Agregar" (en el demo responde aprobado).
+    const evaluaciones = await Promise.all(preparados.map(async p => {
+      try {
+        return await solicitudesService.evaluarAutorizacion({
+          ciudad: p.ciudades.join(', '),
+          estado: p.estado,
+          formato: p.o.formato!,
+          tipo: p.o.tipo!,
+          caras: p.renta,
+          bonificacion: p.bonif,
+          costo: p.tarifa * p.renta,
+          tarifa_publica: p.tarifa,
+          articulo: p.art.ItemCode,
+          sap_database: esUDC ? 'UDC' : ((selectedCuic as any)?.sap_database ?? undefined),
+        });
+      } catch {
+        return null;
+      }
+    }));
+
+    const nuevas: CaraEntry[] = [];
+    const sello = Date.now();
+    preparados.forEach((p, idx) => {
+      const precioTotal = p.tarifa * p.renta;
+      const totalCaras = p.renta + p.bonif;
+      const grupoRtBf = p.bf ? (sello + idx) % 2000000000 : undefined;
+      const autorizacion_dg = evaluaciones[idx]?.autorizacion_dg as CaraEntry['autorizacion_dg'];
+      const autorizacion_dcm = evaluaciones[idx]?.autorizacion_dcm as CaraEntry['autorizacion_dcm'];
+      const comun = {
+        estado: p.estado,
+        ciudades: p.ciudades,
+        plaza: p.plaza,
+        formato: p.o.formato!,
+        tipo: p.o.tipo!,
+        nse: p.o.nse!,
+        catorcenaNum: p.mes.numero_catorcena,
+        catorcenaYear: p.mes.a_o,
+        periodoInicio: p.o.fechaInicio!,
+        periodoFin: p.o.fechaFin!,
+        autorizacion_dg,
+        autorizacion_dcm,
+        grupo_rt_bf: grupoRtBf,
+      };
+      nuevas.push({
+        ...comun,
+        id: `${sello}-${Math.random()}-qb-rt-${idx}`,
+        articulo: p.art,
+        renta: p.renta,
+        bonificacion: 0,
+        tarifaPublica: p.tarifa,
+        tarifaEfectiva: p.bf && totalCaras > 0 ? precioTotal / totalCaras : p.tarifa,
+        descuento: totalCaras > 0 ? (p.bonif / totalCaras) * 100 : 0,
+        precioTotal,
+      });
+      if (p.bf) {
+        nuevas.push({
+          ...comun,
+          id: `${sello}-${Math.random()}-qb-bf-${idx}`,
+          articulo: p.bf,
+          renta: p.bonif,
+          bonificacion: 0,
+          tarifaPublica: 0,
+          tarifaEfectiva: 0,
+          descuento: 0,
+          precioTotal: 0,
+          esBf: true,
+        });
+      }
+    });
+
+    if (nuevas.length) {
+      setCaras(prev => [...prev, ...nuevas]);
+      setExpandedCatorcenas(prev => {
+        const next = new Set(prev);
+        for (const c of nuevas) next.add(`${c.catorcenaYear}-${c.catorcenaNum}`);
+        return next;
+      });
+      if (step !== 3 && canAdvanceToStep(3)) setStep(3);
+      setTimeout(() => circuitTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
+    const agregados = preparados.length;
+    const inversion = preparados.reduce((s, p) => s + p.tarifa * p.renta, 0);
+    const digitales = preparados.some(p => p.o.tipo === 'Digital');
+    showToast(
+      (agregados
+        ? `QEBooh agregó ${agregados} circuito(s) por ${formatCurrency(inversion)}. Revisa la lista.`
+        : 'QEBooh no agregó ningún circuito.') +
+      (digitales ? ' A los digitales les falta el horario: edítalos para capturarlo.' : '') +
+      (omitidos.length ? ` No se agregaron: ${omitidos.join('; ')}.` : ''),
+      omitidos.length || !agregados ? 'warning' : 'success',
+    );
+  });
+  useEffect(() => {
+    // Espera a que el formulario tenga filtros y periodo (una cotización prellenada
+    // los restaura al abrir); el lote se consume una sola vez.
+    if (!circuitosPendientes || !isOpen || !inventarioFilters || availablePeriods.length === 0) return;
+    const lote = circuitosPendientes;
+    consumirCircuitos();
+    void agregarLoteQEBooh(lote);
+  }, [circuitosPendientes, isOpen, inventarioFilters, availablePeriods, consumirCircuitos]);
+
   // --- QEBooh: estado del formulario --------------------------------------------
   // Con el chat abierto, el formulario se recorre a la izquierda en pantallas
   // grandes para no quedar debajo de la ventana de QEBooh, y se le comparte un
