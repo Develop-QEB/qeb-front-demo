@@ -20,6 +20,10 @@ interface QeboohPuente {
   solicitudPendiente: boolean;
   pedirNuevaSolicitud: () => void;
   consumirNuevaSolicitud: () => void;
+  /** Igual que solicitudPendiente, pero para "Crear disponibilidad" (la abre PropuestasPage). */
+  disponibilidadPendiente: boolean;
+  pedirNuevaDisponibilidad: () => void;
+  consumirNuevaDisponibilidad: () => void;
   circuitoPendiente: OrdenCircuito | null;
   pedirCircuito: (orden: OrdenCircuito) => void;
   consumirCircuito: () => void;
@@ -34,6 +38,9 @@ export const useQeboohStore = create<QeboohPuente>((set) => ({
   solicitudPendiente: false,
   pedirNuevaSolicitud: () => set({ solicitudPendiente: true }),
   consumirNuevaSolicitud: () => set({ solicitudPendiente: false }),
+  disponibilidadPendiente: false,
+  pedirNuevaDisponibilidad: () => set({ disponibilidadPendiente: true }),
+  consumirNuevaDisponibilidad: () => set({ disponibilidadPendiente: false }),
   circuitoPendiente: null,
   pedirCircuito: (orden) => set({ circuitoPendiente: orden }),
   consumirCircuito: () => set({ circuitoPendiente: null }),

@@ -219,6 +219,7 @@ export function QEBooh() {
   // QEBooh con herramientas para aconsejar sobre los datos reales.
   const contextoFormulario = useQeboohStore((s) => s.contextoFormulario);
   const pedirNuevaSolicitud = useQeboohStore((s) => s.pedirNuevaSolicitud);
+  const pedirNuevaDisponibilidad = useQeboohStore((s) => s.pedirNuevaDisponibilidad);
   const pedirCircuito = useQeboohStore((s) => s.pedirCircuito);
   const pedirCircuitos = useQeboohStore((s) => s.pedirCircuitos);
 
@@ -269,7 +270,8 @@ export function QEBooh() {
       window.alert('Cierra el formulario de cotización que tienes abierto y vuelve a dar clic.');
       return;
     }
-    if (hayBorradorSolicitud() && !window.confirm('Tienes una cotización sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?')) {
+    const esDisp = accion.datos.modo === 'disponibilidad';
+    if (hayBorradorSolicitud(accion.datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'cotización'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?`)) {
       return;
     }
     if (!escribirBorradorDesdeQEBooh(accion.datos)) {
@@ -278,6 +280,12 @@ export function QEBooh() {
     }
     // Si la cotización ya trae su plan, el formulario agrega los circuitos al abrir.
     pedirCircuitos(accion.datos.circuitos ?? null);
+    // Disponibilidad: mismo formulario, pero lo abre Propuestas ("Crear disponibilidad").
+    if (esDisp) {
+      pedirNuevaDisponibilidad();
+      if (location.pathname !== '/propuestas') navigate('/propuestas');
+      return;
+    }
     pedirNuevaSolicitud();
     if (location.pathname !== '/solicitudes') navigate('/solicitudes');
   };
@@ -336,7 +344,7 @@ export function QEBooh() {
             <span className="min-w-0">
               <span className="block text-sm font-medium">
                 {a.tipo === 'prefill_solicitud'
-                  ? 'Abrir cotización prellenada'
+                  ? (a.datos.modo === 'disponibilidad' ? 'Abrir disponibilidad prellenada' : 'Abrir cotización prellenada')
                   : a.tipo === 'agregar_circuitos'
                   ? `Agregar ${a.datos.circuitos.length} circuitos al formulario`
                   : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}

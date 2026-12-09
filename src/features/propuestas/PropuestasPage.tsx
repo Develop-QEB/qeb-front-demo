@@ -27,6 +27,7 @@ import PropuestasVersionarioView, {
 } from './PropuestasVersionarioView';
 import { UserAvatar } from '../../components/ui/user-avatar';
 import { useAuthStore } from '../../store/authStore';
+import { useQeboohStore } from '../../store/qeboohStore';
 import { useThemeStore } from '../../store/themeStore';
 import { getPermissions } from '../../lib/permissions';
 import { useSocketEquipos, useSocketPropuestas } from '../../hooks/useSocket';
@@ -1531,6 +1532,16 @@ export function PropuestasPage() {
   // Switch de disponibilidad: panel por propuesta + "Crear disponibilidad" (sin cotización previa).
   const [disponibilidadPropuesta, setDisponibilidadPropuesta] = useState<Propuesta | null>(null);
   const [showCrearDisponibilidad, setShowCrearDisponibilidad] = useState(false);
+  // QEBooh pidió abrir "Crear disponibilidad" con un borrador prellenado (ya escrito en
+  // localStorage; el formulario lo restaura al montarse). Se consume una sola vez.
+  const disponibilidadPendienteQEBooh = useQeboohStore((s) => s.disponibilidadPendiente);
+  const consumirDisponibilidadQEBooh = useQeboohStore((s) => s.consumirNuevaDisponibilidad);
+  useEffect(() => {
+    if (!disponibilidadPendienteQEBooh) return;
+    consumirDisponibilidadQEBooh();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShowCrearDisponibilidad(true);
+  }, [disponibilidadPendienteQEBooh, consumirDisponibilidadQEBooh]);
   const { data: dispActivasRows } = useQuery({
     queryKey: ['propuestas-disponibilidad-activas'],
     queryFn: async () => (await api.get('/propuestas/disponibilidad/activas')).data.data as { propuesta_id: number }[],

@@ -12,6 +12,10 @@ import type { UserOption } from '../services/solicitudes.service';
  */
 
 export const CLAVE_BORRADOR_SOLICITUD = 'qeb_solicitud_draft';
+/** Borrador de "Crear disponibilidad" (mismo formulario, abierto desde Propuestas). */
+export const CLAVE_BORRADOR_DISPONIBILIDAD = 'qeb_disponibilidad_draft';
+export type ModoPrefill = 'cotizacion' | 'disponibilidad';
+const claveBorrador = (modo?: ModoPrefill) => (modo === 'disponibilidad' ? CLAVE_BORRADOR_DISPONIBILIDAD : CLAVE_BORRADOR_SOLICITUD);
 
 /** Forma en que el formulario guarda el cliente elegido (selectedCuic). */
 export interface CuicItem {
@@ -76,6 +80,8 @@ export interface PrefillSolicitud {
   mesFin?: number;
   /** Demo: circuitos completos con los que se abre la cotización (el formulario los agrega al abrir). */
   circuitos?: OrdenCircuito[];
+  /** 'disponibilidad' = abrir "Crear disponibilidad" en Propuestas (switch encendido). */
+  modo?: ModoPrefill;
 }
 
 /**
@@ -112,9 +118,9 @@ export type AccionQEBooh =
   | { tipo: 'agregar_circuitos'; datos: { circuitos: OrdenCircuito[]; total?: number; descripcion?: string } };
 
 /** ¿Hay un borrador de solicitud con datos que se perdería al prellenar? */
-export function hayBorradorSolicitud(): boolean {
+export function hayBorradorSolicitud(modo?: ModoPrefill): boolean {
   try {
-    const crudo = localStorage.getItem(CLAVE_BORRADOR_SOLICITUD);
+    const crudo = localStorage.getItem(claveBorrador(modo));
     if (!crudo) return false;
     const b = JSON.parse(crudo);
     return Boolean(b?.nombreCampania || b?.selectedCuic || b?.caras?.length);
@@ -147,7 +153,7 @@ export function escribirBorradorDesdeQEBooh(p: PrefillSolicitud): boolean {
     imu: false,
   };
   try {
-    localStorage.setItem(CLAVE_BORRADOR_SOLICITUD, JSON.stringify(borrador));
+    localStorage.setItem(claveBorrador(p.modo), JSON.stringify(borrador));
     return true;
   } catch {
     return false;
