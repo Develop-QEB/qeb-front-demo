@@ -1,4 +1,4 @@
-import { AlertTriangle, Edit2, Eye, Paintbrush, Share2 } from 'lucide-react';
+import { AlertTriangle, Edit2, Eye, Paintbrush, Radio, Share2 } from 'lucide-react';
 import { Campana } from '../../types';
 
 // Botones de accion de una campana: Abrir, Compartir, Prueba de color, Editar
@@ -21,8 +21,17 @@ export interface CampanaAccionesProps {
   onEdit: (item: Campana) => void;
   onIncidencia: (item: Campana) => void;
   onPruebaColor: (item: Campana) => void;
+  /** Switch de disponibilidad de la campaña (solo campañas vivas). */
+  onDisponibilidad?: (item: Campana) => void;
+  /** propuesta_id con el switch encendido (resalta el botón). */
+  disponibilidadActivas?: ReadonlySet<number>;
   compact?: boolean;
 }
+
+/** Campañas que ya no admiten inventario nuevo (y las "inactiva", que aún son propuesta). */
+const STATUS_SIN_DISPONIBILIDAD = ['inactiva', 'rechazada', 'cancelada', 'finalizada'];
+export const campanaAdmiteDisponibilidad = (c: Campana) =>
+  !!c.propuesta_id && !STATUS_SIN_DISPONIBILIDAD.includes((c.status || '').trim().toLowerCase());
 
 export function CampanaAcciones({
   item,
@@ -36,10 +45,13 @@ export function CampanaAcciones({
   onEdit,
   onIncidencia,
   onPruebaColor,
+  onDisponibilidad,
+  disponibilidadActivas,
   compact = false,
 }: CampanaAccionesProps) {
   const btn = compact ? 'p-1.5 rounded-md' : 'p-2 rounded-lg';
   const ico = compact ? 'h-3 w-3' : 'h-3.5 w-3.5';
+  const dispActiva = !!item.propuesta_id && !!disponibilidadActivas?.has(item.propuesta_id);
 
   return (
     <div className="flex items-center gap-1">
@@ -57,6 +69,18 @@ export function CampanaAcciones({
           title="Compartir campaña"
         >
           <Share2 className={ico} />
+        </button>
+      )}
+      {onDisponibilidad && campanaAdmiteDisponibilidad(item) && (
+        <button
+          onClick={() => onDisponibilidad(item)}
+          className={`${btn} border transition-all ${dispActiva
+            ? 'bg-purple-600 text-white border-purple-600 hover:bg-purple-500'
+            : isDark ? 'bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 hover:text-purple-300 border-purple-500/20 hover:border-purple-500/40' : 'bg-purple-50 text-purple-600 hover:bg-purple-100 hover:text-purple-700 border-purple-200 hover:border-purple-300'
+            }`}
+          title={dispActiva ? 'Disponibilidad encendida: el cliente completa la campaña desde su enlace' : 'Disponibilidad: que el cliente complete circuitos o elija los nuevos'}
+        >
+          <Radio className={ico} />
         </button>
       )}
       {canPruebaColor && item.propuesta_id && (

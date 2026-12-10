@@ -477,6 +477,8 @@ export const propuestasService = {
 };
 
 export interface CaraUpdateData {
+  /** Zona por mapa (pines y radios), JSON. null = por campos. */
+  zona_mapa?: string | null;
   ciudad?: string;
   estados?: string;
   tipo?: string;

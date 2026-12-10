@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { ZonaCircuitoEditor } from '../circuitos/ZonaCircuitoEditor';
+import { esZonaMapa, filtrarPorZona, parseZona, zonaIncompleta, zonaParaGuardar } from '../circuitos/zonaMapa';
 import { useModalTracker } from '../../hooks/useModalTracker';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
@@ -110,6 +112,8 @@ interface CaraItem {
   // que aplica a todos los dias del rango. Feature "Horario inicio/fin - Digital".
   hora_inicio?: string;
   hora_fin?: string;
+  /** Zona por mapa (JSON pines y radios). null = por campos. */
+  zona_mapa?: string | null;
   caras_flujo: number;
   caras_contraflujo: number;
   articulo: string;
@@ -665,6 +669,7 @@ const EMPTY_CARA: Omit<CaraItem, 'localId'> = {
   fin_periodo: '',
   hora_inicio: '',
   hora_fin: '',
+  zona_mapa: null,
   caras_flujo: 0,
   caras_contraflujo: 0,
   articulo: '',
@@ -1626,6 +1631,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
           fin_periodo: String(cara.fin_periodo || '').slice(0, 10),
           hora_inicio: (cara as any).hora_inicio || '',
           hora_fin: (cara as any).hora_fin || '',
+          zona_mapa: (cara as any).zona_mapa || null,
           caras_flujo: Number(cara.caras_flujo) || 0,
           caras_contraflujo: Number(cara.caras_contraflujo) || 0,
           articulo: cara.articulo || '',
@@ -2926,6 +2932,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       fin_periodo: String(cara.fin_periodo || '').slice(0, 10),
       hora_inicio: (cara as any).hora_inicio || '',
       hora_fin: (cara as any).hora_fin || '',
+      zona_mapa: (cara as any).zona_mapa || null,
       caras_flujo: carasFlujoPrefill,
       caras_contraflujo: carasContraflujoPrefill,
       articulo: cara.articulo,
@@ -2970,8 +2977,19 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       return;
     }
 
-    let ciudadToSave = newCara.ciudad;
-    if (!ciudadToSave && newCara.estados && solicitudFilters?.ciudades) {
+    // Zona por mapa: plaza única + al menos un pin; los pines sustituyen a los municipios.
+    const zonaGuardar = zonaParaGuardar(newCara.zona_mapa);
+    if (zonaIncompleta(newCara.zona_mapa)) {
+      alert('Zona por mapa: agrega al menos un pin (o cambia a "Por campos").');
+      return;
+    }
+    if (zonaGuardar && (newCara.estados || '').split(',').map(s => s.trim()).filter(Boolean).length !== 1) {
+      alert('Zona por mapa: elige una sola plaza. Para otra ciudad crea otro circuito.');
+      return;
+    }
+
+    let ciudadToSave = zonaGuardar ? '' : newCara.ciudad;
+    if (!zonaGuardar && !ciudadToSave && newCara.estados && solicitudFilters?.ciudades) {
       const isAM = newCara.estados.includes('Ciudad de México / AM');
       const selectedEstados = newCara.estados.split(',').map(s => s.trim()).flatMap(s => s === 'Ciudad de México / AM' ? ['Ciudad de México', 'Estado de México'] : [s]);
       const AM_EDO_MEX_CITIES = ['ATIZAPÁN', 'CUAUTITLÁN IZCALLI', 'ECATEPEC', 'HUIXQUILUCAN', 'NAUCALPAN', 'TLALNEPANTLA', 'TULTITLÁN'];
@@ -3025,6 +3043,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     // Build the RT caraData (what the backend sees)
     const buildRtCaraData = (grupoRtBf: number | null): Record<string, unknown> => ({
       ciudad: ciudadToSave,
+      zona_mapa: zonaGuardar,
       estados: newCara.estados,
       tipo: newCara.tipo,
       flujo: newCara.flujo,
@@ -3049,6 +3068,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     const buildBfCaraData = (bfArticuloCode: string, bfCount: number, grupoRtBf: number): Record<string, unknown> => {
       return {
         ciudad: ciudadToSave,
+        zona_mapa: zonaGuardar,
         estados: newCara.estados,
         tipo: newCara.tipo,
         flujo: newCara.flujo,
@@ -3431,7 +3451,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                   ...c,
                   articulo: newCara.articulo,
                   estados: newCara.estados,
-                  ciudad: ciudadToSave || c.ciudad,
+                  ciudad: zonaGuardar ? '' : (ciudadToSave || c.ciudad),
+                  zona_mapa: zonaGuardar,
                   plaza: newCara.plaza || c.plaza,
                   formato: newCara.formato,
                   tipo: newCara.tipo,
@@ -3610,6 +3631,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         const next = new Map(prev);
         next.set(target.id!, {
           ciudad: target.ciudad,
+          zona_mapa: target.zona_mapa ?? null,
           estados: target.estados,
           tipo: target.tipo,
           flujo: target.flujo,
@@ -4317,7 +4339,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         !isAM || (inv.plaza || '').toUpperCase() !== 'TOLUCA'
       );
       const dataFinal = await intersectarMultiPeriodoC(data, cara);
-      setInventarioDisponible(dataFinal);
+      // Zona por mapa del circuito: llega ya aplicada (pines y radios).
+      setInventarioDisponible(filtrarPorZona(dataFinal, cara.zona_mapa));
     } catch (error) {
       console.error('Error fetching disponibles:', error);
       setInventarioDisponible([]);
@@ -4411,7 +4434,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       const data2 = (response.data || []).filter(inv =>
         !isAM2 || (inv.plaza || '').toUpperCase() !== 'TOLUCA'
       );
-      const data2Final = await intersectarMultiPeriodoC(data2, selectedCaraForSearch);
+      const data2Final = filtrarPorZona(await intersectarMultiPeriodoC(data2, selectedCaraForSearch), selectedCaraForSearch.zona_mapa);
       setInventarioDisponible(data2Final);
     } catch (error) {
       console.error('Error fetching disponibles:', error);
@@ -7461,6 +7484,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                       solicitudCarasId={capaCircuitoId}
                       onGuardarCapa={handleGuardarCapa}
                       canGuardarCapa={effectiveCanEdit}
+                      pinesZona={parseZona(selectedCaraForSearch?.zona_mapa)?.pines}
                     />
                   ) : (
                     <div className={`flex items-center justify-center h-full ${isDark ? 'bg-zinc-800' : 'bg-gray-100'}`}>
@@ -9307,7 +9331,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                       </div>
                       <div className="space-y-1">
                         <label className="text-xs text-zinc-500">Ciudades {newCara.ciudad && <span className="text-purple-400">({newCara.ciudad.split(',').filter(Boolean).length})</span>}</label>
-                        {canEditResumen ? (
+                        {esZonaMapa(newCara.zona_mapa) ? (
+                          <div className={`px-3 py-2 rounded-lg text-sm border ${isDark ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>Definidas por el mapa</div>
+                        ) : canEditResumen ? (
                           <MultiSelectDropdown
                             options={
                               (() => {
@@ -9338,6 +9364,16 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             {newCara.ciudad || '-'}
                           </div>
                         )}
+                      </div>
+                      <div className="space-y-1 sm:col-span-2 md:col-span-4 order-last">
+                        <label className="text-xs text-zinc-500">Zona del circuito</label>
+                        <ZonaCircuitoEditor
+                          value={newCara.zona_mapa}
+                          onChange={(z) => setNewCara({ ...newCara, zona_mapa: z, ...(z ? { ciudad: '' } : {}) })}
+                          plaza={(newCara.estados || '').split(',')[0]?.trim() || null}
+                          isDark={isDark}
+                          disabled={!canEditResumen}
+                        />
                       </div>
                       <div className="space-y-1">
                         <label

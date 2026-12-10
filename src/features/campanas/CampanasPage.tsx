@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { flushSync, createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, Download, Filter, ChevronDown, ChevronRight, ChevronLeft, X, Layers,
@@ -63,6 +63,8 @@ import { leerCondiciones, leerEnum, leerEnums, leerNumeroOpcional, leerObjetoStr
 import { VistaSelector, type VistaOpcion } from '../../components/tablero/VistaSelector';
 import { loadVistaFijaModulo, saveVistaFijaModulo } from '../../lib/vistaFija';
 import { CampanaAcciones } from './CampanaAcciones';
+import { DisponibilidadModal } from '../propuestas/DisponibilidadModal';
+import api from '../../lib/api';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 const STATIC_URL = API_URL.replace(/\/api$/, '');
@@ -976,6 +978,8 @@ interface CampanaRowProps {
   onIncidencia: (item: Campana) => void;
   onStatus: (item: Campana) => void;
   onPruebaColor: (item: Campana) => void;
+  onDisponibilidad: (item: Campana) => void;
+  disponibilidadActivas: ReadonlySet<number>;
 }
 
 const CampanaRow = React.memo(function CampanaRow({
@@ -994,6 +998,8 @@ const CampanaRow = React.memo(function CampanaRow({
   onIncidencia,
   onStatus,
   onPruebaColor,
+  onDisponibilidad,
+  disponibilidadActivas,
 }: CampanaRowProps) {
   const statusColor = getStatusColor(item.status, isDark);
   const periodStatus = getPeriodStatus(item.fecha_inicio, item.fecha_fin);
@@ -1135,6 +1141,8 @@ const CampanaRow = React.memo(function CampanaRow({
           onEdit={onEdit}
           onIncidencia={onIncidencia}
           onPruebaColor={onPruebaColor}
+          onDisponibilidad={onDisponibilidad}
+          disponibilidadActivas={disponibilidadActivas}
         />
       </td>
     </tr>
@@ -3232,6 +3240,18 @@ export function CampanasPage() {
     setStatusModalOpen(true);
   }, []);
   const handleRowPruebaColor = useCallback((c: Campana) => setPruebaColorCampana(c), []);
+  const [disponibilidadCampana, setDisponibilidadCampana] = useState<Campana | null>(null);
+  const handleRowDisponibilidad = useCallback((c: Campana) => setDisponibilidadCampana(c), []);
+  const queryClient = useQueryClient();
+  const { data: dispActivasRows } = useQuery({
+    queryKey: ['propuestas-disponibilidad-activas'],
+    queryFn: async () => (await api.get('/propuestas/disponibilidad/activas')).data.data as { propuesta_id: number }[],
+    staleTime: 30_000,
+  });
+  const disponibilidadActivas = useMemo(
+    () => new Set((dispActivasRows || []).map((r) => r.propuesta_id)),
+    [dispActivasRows],
+  );
 
   const hayFiltroPeriodo = !!(catorcenaInicio && catorcenaFin && yearInicio && yearFin);
 
@@ -3259,6 +3279,8 @@ export function CampanasPage() {
         onIncidencia={handleRowIncidencia}
         onStatus={handleRowStatus}
         onPruebaColor={handleRowPruebaColor}
+        onDisponibilidad={handleRowDisponibilidad}
+        disponibilidadActivas={disponibilidadActivas}
       />
     );
   };
@@ -3940,6 +3962,8 @@ export function CampanasPage() {
                 onEdit: handleRowEdit,
                 onIncidencia: handleRowIncidencia,
                 onPruebaColor: handleRowPruebaColor,
+                onDisponibilidad: handleRowDisponibilidad,
+                disponibilidadActivas,
               }}
             />
           </div>
@@ -4910,6 +4934,19 @@ export function CampanasPage() {
       )}
 
       {/* Prueba de color */}
+      {disponibilidadCampana && disponibilidadCampana.propuesta_id && (
+        <DisponibilidadModal
+          isOpen
+          propuestaId={disponibilidadCampana.propuesta_id}
+          titulo={disponibilidadCampana.nombre || undefined}
+          onClose={() => {
+            queryClient.invalidateQueries({ queryKey: ['propuestas-disponibilidad-activas'] });
+            queryClient.invalidateQueries({ queryKey: ['campanas'] });
+            setDisponibilidadCampana(null);
+          }}
+        />
+      )}
+
       {pruebaColorCampana && pruebaColorCampana.propuesta_id && (
         <PruebasColorModal
           isOpen={!!pruebaColorCampana}

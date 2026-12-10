@@ -31,6 +31,8 @@ import { notasDireccionService } from '../../services/notasDireccion.service';
 import { esArticuloGranFormato } from '../../lib/periodos';
 import { TimeInput } from '../../components/ui/TimeInput';
 import { disponibilidadService, type DisponiblesPreviewInput } from '../../services/disponibilidad.service';
+import { ZonaCircuitoEditor } from '../circuitos/ZonaCircuitoEditor';
+import { esZonaMapa, zonaIncompleta, zonaParaGuardar } from '../circuitos/zonaMapa';
 
 // Formato auto-detection from article name
 const CODE_FORMATO_MAP: Record<string, string> = {
@@ -342,6 +344,8 @@ interface CaraEntry {
   // que aplica a todos los dias del rango. Feature "Horario inicio/fin - Digital".
   horaInicio?: string;
   horaFin?: string;
+  /** Zona por mapa (JSON de solicitudCaras.zona_mapa). null = por campos. */
+  zonaMapa?: string | null;
   renta: number;
   bonificacion: number;
   tarifaPublica: number;
@@ -817,7 +821,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       tipo: c.tipo,
       nivel_socioeconomico: c.nse.join(','),
       estados: c.plaza || c.estado,
-      ciudad: c.ciudades.join(', '),
+      ciudad: zonaParaGuardar(c.zonaMapa) ? '' : c.ciudades.join(', '),
+      zona_mapa: zonaParaGuardar(c.zonaMapa),
       inicio_periodo: c.periodoInicio,
       fin_periodo: c.periodoFin,
     })), [caras]);
@@ -869,6 +874,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // Horario diario (solo digital en mensual): franja "HH:MM" para todo el rango.
     horaInicio: '',
     horaFin: '',
+    zonaMapa: null as string | null,
     renta: 0,
     bonificacion: 0,
     tarifaPublica: 0,
@@ -1194,6 +1200,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         periodoFinCustom: '',
         horaInicio: '',
         horaFin: '',
+        zonaMapa: null as string | null,
         renta: 0,
         bonificacion: 0,
         tarifaPublica: 0,
@@ -1450,6 +1457,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const esArtUDCNew = newCara.articulo ? esArticuloUDC(newCara.articulo.ItemCode, newCara.articulo.ItemName) : false;
     if (!newCara.articulo || !newCara.estado || !newCara.formato || !newCara.tipo) return;
     if (!esCircuitoNew && !esUDC && !esArtUDCNew && newCara.nse.length === 0) return;
+    if (zonaIncompleta(newCara.zonaMapa)) {
+      showToast('Zona por mapa: agrega al menos un pin (o cambia a "Por campos").', 'error');
+      return;
+    }
 
     // Validar tarifa pública: si es 0, solo CT, BF/CF, IM, IN (intercambio) y
     // ESP/ES- pueden avanzar.
@@ -1656,6 +1667,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         periodoFin: period.periodoFin,
         horaInicio: newCara.tipo === 'Digital' ? newCara.horaInicio : undefined,
         horaFin: newCara.tipo === 'Digital' ? newCara.horaFin : undefined,
+        zonaMapa: zonaParaGuardar(newCara.zonaMapa),
         renta: rentaRT,
         bonificacion: grupoRtBf ? 0 : newCara.bonificacion, // If BF separate, RT has 0 bonif
         tarifaPublica: newCara.tarifaPublica,
@@ -1696,6 +1708,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
           periodoFin: period.periodoFin,
           horaInicio: newCara.tipo === 'Digital' ? newCara.horaInicio : undefined,
           horaFin: newCara.tipo === 'Digital' ? newCara.horaFin : undefined,
+          zonaMapa: zonaParaGuardar(newCara.zonaMapa),
           renta: newCara.bonificacion, // BF caras go in renta field
           bonificacion: 0,
           tarifaPublica: 0, // BF is free
@@ -1802,6 +1815,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       periodoFinCustom: '',
       horaInicio: '',
       horaFin: '',
+      zonaMapa: null as string | null,
       renta: 0,
       bonificacion: 0,
       tarifaPublica: 0,
@@ -1980,6 +1994,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       periodoFinCustom: tipoPeriodo === 'mensual' ? String(cara.periodoFin || '').slice(0, 10) : '',
       horaInicio: cara.horaInicio || '',
       horaFin: cara.horaFin || '',
+      zonaMapa: cara.zonaMapa ?? null,
       renta: cara.renta,
       bonificacion: bfPair ? bfPair.renta : cara.bonificacion,
       tarifaPublica: cara.tarifaPublica,
@@ -2006,6 +2021,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       periodoFinCustom: '',
       horaInicio: '',
       horaFin: '',
+      zonaMapa: null as string | null,
       renta: 0,
       bonificacion: 0,
       tarifaPublica: 0,
@@ -2281,7 +2297,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         // delete-all+recreate, lo que borraba líneas cuando el front (por
         // cualquier bug) omitía una — bug reportado por Jos 2026-07-29.
         id: c._dbId,
-        ciudad: c.ciudades.join(', '),
+        // Zona por mapa: los pines sustituyen a los municipios.
+        ciudad: zonaParaGuardar(c.zonaMapa) ? '' : c.ciudades.join(', '),
+        zona_mapa: zonaParaGuardar(c.zonaMapa),
         // Mandamos la plaza (ej. "GUADALAJARA") como `estado` porque el backend
         // guarda este campo en `solicitudCaras.estados` y la UI de propuestas
         // espera plazas (no estados). El campo `c.estado` ("Jalisco") solo se usa
@@ -2571,6 +2589,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             periodoFin: String(cara.fin_periodo || '').slice(0, 10),
             horaInicio: (cara as any).hora_inicio || '',
             horaFin: (cara as any).hora_fin || '',
+            zonaMapa: (cara as any).zona_mapa || null,
             // Convención frontend: BF guarda cantidad en renta. Backend persiste BF con
             // caras=0 y bonificacion=cantidad, así que invertimos al cargar.
             // (CF-#### servicio NO invierte: es renta normal.)
@@ -2636,7 +2655,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, mesInicio, mesFin,
     imu, archivo,
     caras: caras.map(c => ({
-      a: c.articulo?.ItemCode, e: c.estado, ci: c.ciudades, f: c.formato, t: c.tipo,
+      a: c.articulo?.ItemCode, e: c.estado, ci: c.ciudades, z: c.zonaMapa ?? null, f: c.formato, t: c.tipo,
       n: c.nse, r: c.renta, b: c.bonificacion, d: c.descuento,
       pi: c.periodoInicio, pf: c.periodoFin, cn: c.catorcenaNum, cy: c.catorcenaYear,
     })),
@@ -3708,9 +3727,12 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                     </select>
                   </div>
 
-                  {/* Ciudad (opcional) */}
+                  {/* Ciudad (opcional) — con zona por mapa la sustituyen los pines */}
                   <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Ciudad (opcional)</label>
+                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>{esZonaMapa(newCara.zonaMapa) ? 'Municipios' : 'Ciudad (opcional)'}</label>
+                    {esZonaMapa(newCara.zonaMapa) ? (
+                      <div className={`w-full px-3 py-2 rounded-lg text-sm border ${isDark ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>Definidos por el mapa</div>
+                    ) : (
                     <MultiSelectDropdown
                       // Union: siempre incluir las ciudades ya seleccionadas aunque no esten
                       // en filteredCiudades (p.ej. caras editadas con estado/plaza vacio),
@@ -3720,6 +3742,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       onChange={(selected) => setNewCara({ ...newCara, ciudades: selected })}
                       placeholder="Seleccionar ciudades..."
                     />
+                    )}
                   </div>
 
                   {/* Formato */}
@@ -3778,6 +3801,17 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       )}
                     </select>
                   </div>
+                </div>
+
+                {/* Zona del circuito: por campos o por mapa (pines y radios) */}
+                <div className="mb-4">
+                  <label className={`block text-xs mb-1 ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Zona</label>
+                  <ZonaCircuitoEditor
+                    value={newCara.zonaMapa}
+                    onChange={(z) => setNewCara({ ...newCara, zonaMapa: z, ...(z ? { ciudades: [] } : {}) })}
+                    plaza={newCara.plaza || newCara.estado}
+                    isDark={isDark}
+                  />
                 </div>
 
                 {/* Row 3: Periodo, Renta, Bonificación, Tarifa Pública */}
