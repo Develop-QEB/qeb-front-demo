@@ -1,3 +1,4 @@
+import type { ZonaMapa } from '../features/circuitos/zonaMapa';
 import api from '../lib/api';
 
 // Switch de disponibilidad: con el switch encendido la propuesta no se reserva
@@ -42,6 +43,8 @@ export interface ReservaDisponibilidad {
   plaza: string | null;
   estatus: string;
   ocupado: boolean;
+  /** Cambiaron los pines del circuito y la pieza quedó fuera de la zona (no se libera sola). */
+  fuera_zona?: boolean;
 }
 
 export interface CircuitoPanel {
@@ -60,6 +63,10 @@ export interface CircuitoPanel {
   seleccionados: number;
   reservados: number;
   reservas: ReservaDisponibilidad[];
+  /** Zona por mapa del circuito (null = por campos). */
+  zona: ZonaMapa | null;
+  /** Elegidas o reservadas que quedaron fuera de la zona. */
+  fuera_zona: number;
 }
 
 export interface ChatMensaje {
@@ -103,6 +110,8 @@ export interface DisponiblesPreviewInput {
   nivel_socioeconomico?: string;
   estados?: string;
   ciudad?: string;
+  /** Zona por mapa (pines y radios), JSON. */
+  zona_mapa?: string | null;
   inicio_periodo: string;
   fin_periodo: string;
 }
@@ -167,6 +176,7 @@ export interface ItemCliente {
   tipo_de_cara: string | null;
   nivel_socioeconomico: string | null;
   vendido: boolean;
+  fuera_zona?: boolean;
 }
 
 export interface CircuitoCliente {
@@ -182,6 +192,7 @@ export interface CircuitoCliente {
   cantidad: number;
   max_cantidad: number;
   seleccion: number[];
+  zona: ZonaMapa | null;
   items: ItemCliente[];
 }
 

@@ -14,6 +14,7 @@ import {
 } from './capasMapa';
 import { capasMapaService } from '../../services/capasMapa.service';
 import { buscarPOIsEnArea } from './poiBusqueda';
+import type { PinZona } from '../circuitos/zonaMapa';
 
 // Dark map styles
 const DARK_MAP_STYLES = [
@@ -65,6 +66,8 @@ interface Props {
   solicitudCarasId?: number | null;
   onGuardarCapa?: (capa: Omit<NuevaCapa, 'solicitudCarasId'>) => Promise<void>;
   canGuardarCapa?: boolean;
+  /** Zona del circuito (pines y radios definidos al capturarlo): ya viene aplicada al inventario; aquí solo se dibuja. */
+  pinesZona?: PinZona[];
 }
 
 export function AdvancedMapComponent({
@@ -76,6 +79,7 @@ export function AdvancedMapComponent({
   solicitudCarasId = null,
   onGuardarCapa,
   canGuardarCapa = true,
+  pinesZona,
 }: Props) {
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -979,6 +983,16 @@ export function AdvancedMapComponent({
             }
           }}
         >
+          {/* Zona del circuito (definida al capturarlo) */}
+          {(pinesZona || []).map((p, i) => (
+            <Circle
+              key={`zona-${i}`}
+              center={{ lat: p.lat, lng: p.lng }}
+              radius={p.range}
+              options={{ strokeColor: '#a855f7', strokeOpacity: 0.9, strokeWeight: 2, fillColor: '#a855f7', fillOpacity: 0.08, clickable: false, zIndex: 1 }}
+            />
+          ))}
+
           {/* KML Polygons */}
           {kmlPolygons.map(poly => (
             <Polygon

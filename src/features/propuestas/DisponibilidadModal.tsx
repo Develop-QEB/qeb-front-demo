@@ -278,7 +278,8 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                     <td className="px-3 py-2 font-semibold whitespace-nowrap">C{i + 1}</td>
                                     <td className="px-3 py-2">
                                       <div>{c.etiqueta}</div>
-                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, c.nse && `NSE ${c.nse}`, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}</div>
+                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, c.nse && `NSE ${c.nse}`, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, c.zona && `zona por mapa (${c.zona.pines.length} ${c.zona.pines.length === 1 ? 'pin' : 'pines'})`].filter(Boolean).join(' · ')}</div>
+                                      {c.fuera_zona > 0 && <div className="text-[11px] text-orange-600">{c.fuera_zona} elegida(s) fuera de zona · se conservan</div>}
                                     </td>
                                     <td className="px-3 py-2 text-center whitespace-nowrap">
                                       <span className={`font-semibold ${falta ? 'text-red-400' : ''}`}>{c.disponibles}</span>
@@ -388,6 +389,16 @@ function CircuitoCard({ c, propuestaId, recibida, cerrada, isDark, onHecho, onEr
           ) : (
             <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-zinc-700 text-zinc-300' : 'bg-gray-100 text-gray-600'}`}>Cantidad: {c.cantidad}</span>
           )}
+          {c.zona && (
+            <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-500 font-medium" title="Zona definida por mapa al capturar el circuito">
+              Zona por mapa · {c.zona.pines.length} {c.zona.pines.length === 1 ? 'pin' : 'pines'}
+            </span>
+          )}
+          {c.fuera_zona > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-600 font-medium" title="Cambiaron los pines: se conservan, no se liberan solas">
+              {c.fuera_zona} fuera de zona
+            </span>
+          )}
           {recibida && (
             <span className={`px-2 py-0.5 rounded-full font-medium ${c.reservados >= c.cantidad ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
               Reservados {c.reservados} de {c.cantidad}{c.reservados < c.cantidad ? ` · faltan ${c.cantidad - c.reservados}` : ''}
@@ -454,6 +465,9 @@ function FilaReserva({ r, caraId, propuestaId, cerrada, isDark, onHecho, onError
           : vendida
             ? <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-medium">Vendido</span>
             : <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-500 font-medium">{r.estatus}</span>}
+        {r.fuera_zona && (
+          <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-600 font-medium" title="Cambiaron los pines del circuito: se conserva hasta que la sustituyas o la quites">Fuera de zona</span>
+        )}
       </td>
       <td className="py-2">
         {r.ocupado && !cerrada && (

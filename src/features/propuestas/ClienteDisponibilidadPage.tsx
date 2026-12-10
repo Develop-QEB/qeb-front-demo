@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GoogleMap, useLoadScript, Marker } from '@react-google-maps/api';
+import { Circle, GoogleMap, useLoadScript, Marker } from '@react-google-maps/api';
 import {
-  Check, Minus, Plus, Send, MessageSquare, AlertTriangle, Loader2, MapPin, Ruler, CheckCircle2, X,
+  Check, Send, MessageSquare, AlertTriangle, Loader2, MapPin, Ruler, CheckCircle2, X,
   CalendarDays, Layers, Sparkles, MonitorPlay, Signpost,
 } from 'lucide-react';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../config/googleMaps';
+import type { ZonaMapa } from '../circuitos/zonaMapa';
 import { MARCA } from '../../config/marca';
 import { formatCurrency } from '../../lib/utils';
 import { useSocketDisponibilidad } from '../../hooks/useSocket';
@@ -256,19 +257,6 @@ export function ClienteDisponibilidadPage() {
                   c={circuito} data={data} hl={hl} setHl={setHl} ocupado={ocupado}
                   vigentes={vigentes(circuito)}
                   onToggle={(it) => toggle(circuito, it)}
-                  onCantidad={(n) => {
-                    if (n < vigentes(circuito)) {
-                      setAviso({ tipo: 'info', texto: `Tienes ${vigentes(circuito)} elegidos. Quita uno para bajar la cantidad.` });
-                      return;
-                    }
-                    const id = circuito.id;
-                    qc.setQueryData<VistaCliente>(key, (prev) => prev && {
-                      ...prev, circuitos: prev.circuitos.map((x) => (x.id === id ? { ...x, cantidad: n } : x)),
-                    });
-                    svc.cantidad(token, id, n)
-                      .catch((e) => setAviso({ tipo: 'error', texto: (e as Error).message }))
-                      .finally(refrescar);
-                  }}
                 />
               )}
 
@@ -337,9 +325,9 @@ function Pantalla({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCantidad }: {
+function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle }: {
   c: CircuitoCliente; data: VistaCliente; hl: number | null; setHl: (k: number | null) => void; ocupado: boolean;
-  vigentes: number; onToggle: (it: ItemCliente) => void; onCantidad: (n: number) => void;
+  vigentes: number; onToggle: (it: ItemCliente) => void;
 }) {
   const piezas = data.piezas.length ? data.piezas : ['fichas'];
   const sel = new Set(c.seleccion);
@@ -378,13 +366,10 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCant
               <p className={`mt-0.5 text-[11px] font-medium ${poco ? 'text-amber-700/80' : 'text-emerald-700/80'}`}>disponibles · {sinElegir} sin elegir</p>
             </div>
 
-            <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-200 px-3 py-2">
-              <p className="text-[11px] font-medium text-zinc-500 mb-1">Llevas <span className="font-semibold text-zinc-900">{vigentes}</span> de</p>
-              <div className="inline-flex items-center rounded-lg bg-white ring-1 ring-zinc-200">
-                <button aria-label="Menos" disabled={ocupado || c.cantidad <= 1} onClick={() => onCantidad(c.cantidad - 1)} className="px-2 py-1 text-zinc-600 hover:text-marca-primario disabled:opacity-30"><Minus className="h-3.5 w-3.5" /></button>
-                <span className="px-1.5 font-bold min-w-[28px] text-center tabular-nums text-zinc-900">{c.cantidad}</span>
-                <button aria-label="Más" disabled={ocupado || c.cantidad >= c.max_cantidad} onClick={() => onCantidad(c.cantidad + 1)} className="px-2 py-1 text-zinc-600 hover:text-marca-primario disabled:opacity-30"><Plus className="h-3.5 w-3.5" /></button>
-              </div>
+            {/* La cantidad la define la cotización: si el cliente quiere más o menos, lo pide por el chat. */}
+            <div className="rounded-2xl bg-zinc-50 ring-1 ring-zinc-200 px-3.5 py-2" title="¿Necesitas más o menos espacios? Pídeselo a tu asesor por el chat.">
+              <p className="text-2xl font-bold tabular-nums leading-none text-zinc-900">{vigentes}<span className="text-base font-semibold text-zinc-400"> / {c.cantidad}</span></p>
+              <p className="mt-0.5 text-[11px] font-medium text-zinc-500">elegidos · ¿otra cantidad? pídela en el chat</p>
             </div>
           </div>
         </div>
@@ -412,7 +397,7 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCant
         <div className={`grid gap-0 ${piezas.includes('mapa') && piezas.length > 1 ? 'xl:grid-cols-[1.1fr_1fr]' : ''}`}>
           {piezas.includes('mapa') && (
             <div className="h-[360px] xl:h-[560px] border-b xl:border-b-0 xl:border-r border-zinc-100">
-              <Mapa items={c.items} sel={sel} hl={hl} onPin={(it) => { setHl(it.id); onToggle(it); }} />
+              <Mapa items={c.items} sel={sel} hl={hl} zona={c.zona} onPin={(it) => { setHl(it.id); onToggle(it); }} />
             </div>
           )}
           {(piezas.includes('fichas') || piezas.includes('lista')) && (
@@ -434,9 +419,10 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onCant
   );
 }
 
-function Mapa({ items, sel, hl, onPin }: { items: ItemCliente[]; sel: Set<number>; hl: number | null; onPin: (it: ItemCliente) => void }) {
+function Mapa({ items, sel, hl, zona, onPin }: { items: ItemCliente[]; sel: Set<number>; hl: number | null; zona: ZonaMapa | null; onPin: (it: ItemCliente) => void }) {
   const { isLoaded } = useLoadScript(GOOGLE_MAPS_LOADER_OPTIONS);
   const mapRef = useRef<google.maps.Map | null>(null);
+  const [verZona, setVerZona] = useState(true);
   const claveItems = items.map((i) => i.id).join(',');
   const centro = useMemo(() => (items[0] ? { lat: items[0].latitud, lng: items[0].longitud } : { lat: 20.67, lng: -103.35 }), [claveItems]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -459,6 +445,19 @@ function Mapa({ items, sel, hl, onPin }: { items: ItemCliente[]; sel: Set<number
         options={{ styles: MAPA_ESTILOS, disableDefaultUI: true, zoomControl: true, clickableIcons: false }}
         onLoad={(m) => { mapRef.current = m; encuadrar(); }}
       >
+        {verZona && zona?.pines.map((p, i) => (
+          <Circle
+            key={`zona-${i}`}
+            center={{ lat: p.lat, lng: p.lng }}
+            radius={p.range}
+            options={{ strokeColor: COLOR_PRIMARIO, strokeOpacity: 0.55, strokeWeight: 1.5, fillColor: COLOR_PRIMARIO, fillOpacity: 0.07, clickable: false }}
+          />
+        ))}
+        {verZona && zona?.pines.map((p, i) => (
+          <Marker key={`zpin-${i}`} position={{ lat: p.lat, lng: p.lng }} clickable={false} zIndex={0}
+            title={p.name?.replace(/^· /, '') || 'Zona'}
+            icon={{ path: 'M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7-7.75 7-13C19,5.13 15.87,2 12,2z', fillColor: COLOR_ACENTO, fillOpacity: 0.9, strokeColor: '#ffffff', strokeWeight: 1.2, scale: 1, anchor: new google.maps.Point(12, 22) }} />
+        ))}
         {items.map((it) => {
           const on = sel.has(it.id);
           const h = hl === it.id;
@@ -475,7 +474,7 @@ function Mapa({ items, sel, hl, onPin }: { items: ItemCliente[]; sel: Set<number
                 scale: h ? 12 : on ? 10 : 7,
                 fillColor: it.vendido ? '#a1a1aa' : on ? COLOR_PRIMARIO : '#ffffff',
                 fillOpacity: 1,
-                strokeColor: h ? COLOR_ACENTO : it.vendido ? '#71717a' : COLOR_PRIMARIO,
+                strokeColor: h ? COLOR_ACENTO : it.vendido ? '#71717a' : it.fuera_zona ? '#ea580c' : COLOR_PRIMARIO,
                 strokeWeight: h ? 4 : on ? 3 : 2.5,
                 labelOrigin: new google.maps.Point(0, -2.6),
               }}
@@ -487,7 +486,14 @@ function Mapa({ items, sel, hl, onPin }: { items: ItemCliente[]; sel: Set<number
       <div className="pointer-events-none absolute left-3 bottom-3 flex items-center gap-3 rounded-xl bg-white/95 px-3 py-1.5 text-[11px] text-zinc-600 shadow-md ring-1 ring-zinc-200">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-marca-primario bg-white" />Disponible</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-marca-primario" />Elegido</span>
+        {zona && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-marca-primario/60 bg-marca-primario/10" />Zona</span>}
       </div>
+      {zona && zona.pines.length > 0 && (
+        <button type="button" onClick={() => setVerZona((v) => !v)}
+          className="absolute right-3 top-3 rounded-xl bg-white/95 px-3 py-1.5 text-[11px] font-medium text-zinc-700 shadow-md ring-1 ring-zinc-200 hover:bg-white">
+          {verZona ? 'Ocultar zona' : 'Mostrar zona'}
+        </button>
+      )}
     </div>
   );
 }
@@ -528,6 +534,7 @@ function Ficha({ it, sel, hl, datos, onClick, onHover }: {
         )}
         {datos.includes('coordenadas') && <p className="mt-1 font-mono text-[10px] text-zinc-400 flex items-center gap-1"><MapPin className="h-3 w-3" />{it.latitud.toFixed(5)}, {it.longitud.toFixed(5)}</p>}
         {vendidoSel && <p className="mt-2 text-[11px] font-medium text-red-600">Ya se vendió · tócala para quitarla</p>}
+        {it.fuera_zona && !it.vendido && <p className="mt-2 text-[11px] font-medium text-orange-600">Fuera de la zona actual · se conserva</p>}
       </div>
     </button>
   );
