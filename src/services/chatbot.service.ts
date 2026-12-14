@@ -12,6 +12,21 @@ export interface ChatReply {
   acciones: AccionQEBooh[];
 }
 
+/** Una conversación anterior del usuario, para retomarla. */
+export interface ConversacionResumen {
+  id: string;
+  titulo: string;
+  mensajes: number;
+  inicio: string;
+  ultima: string;
+}
+
+export interface MensajeGuardado {
+  role: 'user' | 'assistant';
+  content: string;
+  acciones?: AccionQEBooh[];
+}
+
 interface ChatResponse {
   success: boolean;
   data?: { reply: string; acciones?: AccionQEBooh[] };
@@ -31,6 +46,8 @@ export const chatbotService = {
      * lo mismo que antes.
      */
     contextoFormulario?: string | null,
+    /** Identifica la conversación para poder retomarla después. */
+    conversacionId?: string | null,
   ): Promise<ChatReply> {
     const response = await api.post<ChatResponse>('/chatbot', {
       messages,
@@ -39,6 +56,7 @@ export const chatbotService = {
       permisos: permisos || null,
       contextoUI: contextoUI || null,
       ...(contextoFormulario ? { contextoFormulario } : {}),
+      ...(conversacionId ? { conversacionId } : {}),
     });
     if (!response.data.success || !response.data.data) {
       throw new Error(response.data.error || 'Error al enviar mensaje');
@@ -47,5 +65,17 @@ export const chatbotService = {
       reply: response.data.data.reply,
       acciones: Array.isArray(response.data.data.acciones) ? response.data.data.acciones : [],
     };
+  },
+
+  /** Mis conversaciones anteriores, la más reciente primero. */
+  async conversaciones(): Promise<ConversacionResumen[]> {
+    const r = await api.get<{ success: boolean; data?: ConversacionResumen[] }>('/chatbot/conversaciones');
+    return Array.isArray(r.data.data) ? r.data.data : [];
+  },
+
+  /** Mensajes de una conversación mía (con los botones que traía cada respuesta). */
+  async conversacion(id: string): Promise<MensajeGuardado[]> {
+    const r = await api.get<{ success: boolean; data?: { mensajes: MensajeGuardado[] } }>(`/chatbot/conversaciones/${encodeURIComponent(id)}`);
+    return Array.isArray(r.data.data?.mensajes) ? r.data.data!.mensajes : [];
   },
 };

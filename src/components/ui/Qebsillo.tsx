@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, Send, Loader2, Bot, Trash2, ExternalLink, FilePlus, ListPlus } from 'lucide-react';
-import { chatbotService } from '../../services/chatbot.service';
+import { X, Send, Loader2, Bot, ExternalLink, FilePlus, ListPlus, History, MessageSquarePlus, ArrowLeft } from 'lucide-react';
+import { chatbotService, type ConversacionResumen } from '../../services/chatbot.service';
 import { useThemeStore } from '../../store/themeStore';
 import { useChatStore } from '../../store/chatStore';
 import { useModalStore } from '../../store/modalStore';
@@ -157,6 +157,25 @@ function buildPermsSummary(perms: RolePermissions): string {
 
 interface Message { role: 'user' | 'assistant'; content: string; acciones?: AccionQEBooh[]; }
 
+// --- Retomar conversaciones ----------------------------------------------------
+// Cada conversación lleva un id que genera el chat; el back lo guarda con cada
+// pregunta/respuesta. El id de la conversación en curso se recuerda por usuario para
+// retomarla sola al recargar la página.
+/** Al modelo se le manda como máximo este tramo final de la conversación (costo y límite de contexto). */
+const MAX_MENSAJES_CONTEXTO = 30;
+const claveConversacion = (userId?: number | string) => `qeb_qebooh_conv_${userId ?? 'anon'}`;
+function nuevoIdConversacion(): string {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  } catch { /* sin crypto: se arma a mano */ }
+  return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
+function fechaCorta(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
 function RichText({ text, onNavigate, isDark }: { text: string; onNavigate: (route: string) => void; isDark: boolean }) {
   const matches: { index: number; length: number; route: string; original: string }[] = [];
   for (const mod of MODULE_LINKS) {
@@ -203,6 +222,12 @@ export function QEBooh() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Retomar conversaciones: id de la conversación en curso y panel de anteriores.
+  const [conversacionId, setConversacionId] = useState<string>(() => nuevoIdConversacion());
+  const [verHistorial, setVerHistorial] = useState(false);
+  const [conversaciones, setConversaciones] = useState<ConversacionResumen[] | null>(null);
+  const [cargandoHistorial, setCargandoHistorial] = useState(false);
+  const retomadaRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isDark = useThemeStore(s => s.theme === 'dark');
@@ -241,6 +266,60 @@ export function QEBooh() {
   }, [input, isOpen]);
 
   const handleNavigate = (route: string) => { navigate(route); closeChat(); };
+
+  const recordarConversacion = (id: string | null) => {
+    try {
+      if (id) localStorage.setItem(claveConversacion(user?.id), id);
+      else localStorage.removeItem(claveConversacion(user?.id));
+    } catch { /* sin localStorage: no se retoma sola, nada más */ }
+  };
+
+  const cargarConversacion = async (id: string) => {
+    setCargandoHistorial(true);
+    try {
+      const mensajes = await chatbotService.conversacion(id);
+      if (mensajes.length === 0) return false;
+      setMessages(mensajes.map(m => ({ role: m.role, content: m.content, acciones: m.acciones })));
+      setConversacionId(id);
+      recordarConversacion(id);
+      setVerHistorial(false);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setCargandoHistorial(false);
+    }
+  };
+
+  const nuevaConversacion = () => {
+    setMessages([]);
+    setConversacionId(nuevoIdConversacion());
+    recordarConversacion(null);
+    setVerHistorial(false);
+  };
+
+  const abrirHistorial = async () => {
+    setVerHistorial(true);
+    setCargandoHistorial(true);
+    try {
+      setConversaciones(await chatbotService.conversaciones());
+    } catch {
+      setConversaciones([]);
+    } finally {
+      setCargandoHistorial(false);
+    }
+  };
+
+  // Al abrir el chat por primera vez tras cargar la página, retoma la conversación
+  // que estaba en curso (si la hay y sigue guardada).
+  useEffect(() => {
+    if (!isOpen || retomadaRef.current || !user?.id) return;
+    retomadaRef.current = true;
+    let guardada: string | null = null;
+    try { guardada = localStorage.getItem(claveConversacion(user.id)); } catch { /* nada */ }
+    if (guardada && messages.length === 0) void cargarConversacion(guardada);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, user?.id]);
 
   const formularioSolicitudAbierto = activeModal === 'Nueva Solicitud' || activeModal === 'Editar Solicitud';
 
@@ -301,9 +380,13 @@ export function QEBooh() {
     setIsLoading(true);
 
     try {
+      // Se manda el tramo final de la conversación, empezando en un mensaje del usuario.
+      let tramo = newMessages.slice(-MAX_MENSAJES_CONTEXTO);
+      while (tramo.length > 1 && tramo[0].role !== 'user') tramo = tramo.slice(1);
+      recordarConversacion(conversacionId);
       const { reply, acciones } = await chatbotService.send(
-        newMessages.map(({ role, content }) => ({ role, content })),
-        location.pathname, activeModal, permsSummary, uiContext, contextoFormulario,
+        tramo.map(({ role, content }) => ({ role, content })),
+        location.pathname, activeModal, permsSummary, uiContext, contextoFormulario, conversacionId,
       );
       setMessages(prev => [...prev, { role: 'assistant', content: reply, acciones }]);
     } catch {
@@ -385,19 +468,60 @@ export function QEBooh() {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              {messages.length > 0 && (
-                <button onClick={() => setMessages([])} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors" title="Limpiar conversacion">
-                  <Trash2 className="h-3.5 w-3.5 text-white/70" />
+              {messages.length > 0 && !verHistorial && (
+                <button onClick={nuevaConversacion} disabled={isLoading} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors disabled:opacity-40" title="Nueva conversación (la actual queda guardada en el historial)">
+                  <MessageSquarePlus className="h-4 w-4 text-white/80" />
                 </button>
               )}
+              <button onClick={() => (verHistorial ? setVerHistorial(false) : void abrirHistorial())} disabled={isLoading}
+                className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 ${verHistorial ? 'bg-white/25' : 'hover:bg-white/20'}`} title="Mis conversaciones anteriores">
+                <History className="h-4 w-4 text-white/80" />
+              </button>
               <button onClick={closeChat} className="p-1.5 rounded-lg hover:bg-white/20 transition-colors" title="Cerrar">
                 <X className="h-4 w-4 text-white/80" />
               </button>
             </div>
           </div>
 
+          {/* Conversaciones anteriores (para retomar una) */}
+          {verHistorial && (
+            <div className="flex-1 overflow-y-auto p-3 min-h-0">
+              <div className="flex items-center justify-between mb-2">
+                <button onClick={() => setVerHistorial(false)}
+                  className={`inline-flex items-center gap-1 text-xs font-medium ${isDark ? 'text-purple-300 hover:text-purple-200' : 'text-purple-600 hover:text-purple-500'}`}>
+                  <ArrowLeft className="h-3.5 w-3.5" /> Volver al chat
+                </button>
+                <button onClick={nuevaConversacion}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-white bg-purple-600 hover:bg-purple-700">
+                  <MessageSquarePlus className="h-3.5 w-3.5" /> Nueva conversación
+                </button>
+              </div>
+              {cargandoHistorial && (
+                <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-purple-400" /></div>
+              )}
+              {!cargandoHistorial && conversaciones?.length === 0 && (
+                <p className={`text-sm text-center py-8 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
+                  Aún no tienes conversaciones guardadas para retomar.
+                </p>
+              )}
+              {!cargandoHistorial && (conversaciones || []).map(c => (
+                <button key={c.id} onClick={() => void cargarConversacion(c.id)}
+                  className={`w-full text-left px-3 py-2 mb-1.5 rounded-xl border transition-colors ${
+                    c.id === conversacionId
+                      ? (isDark ? 'bg-purple-500/20 border-purple-500/40' : 'bg-purple-50 border-purple-300')
+                      : (isDark ? 'bg-zinc-800/60 border-zinc-700 hover:bg-zinc-800' : 'bg-gray-50 border-gray-200 hover:bg-gray-100')
+                  }`}>
+                  <span className={`block text-sm truncate ${isDark ? 'text-zinc-200' : 'text-gray-800'}`}>{c.titulo || 'Conversación'}</span>
+                  <span className={`block text-xs mt-0.5 ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
+                    {fechaCorta(c.ultima)} · {c.mensajes} {c.mensajes === 1 ? 'pregunta' : 'preguntas'}{c.id === conversacionId ? ' · en curso' : ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
+          <div className={`flex-1 overflow-y-auto p-4 space-y-3 min-h-0 ${verHistorial ? 'hidden' : ''}`}>
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center h-full text-center py-8">
                 <Bot className={`h-12 w-12 mb-3 ${isDark ? 'text-purple-400/30' : 'text-purple-300'}`} />
@@ -451,7 +575,7 @@ export function QEBooh() {
           </div>
 
           {/* Input */}
-          <div className={`flex items-end gap-2 p-3 border-t flex-shrink-0 ${
+          <div className={`${verHistorial ? 'hidden' : 'flex'} items-end gap-2 p-3 border-t flex-shrink-0 ${
             isDark ? 'border-zinc-800 bg-zinc-900/50' : 'border-gray-200 bg-gray-50'
           }`}>
             <textarea ref={inputRef} rows={1} value={input}
