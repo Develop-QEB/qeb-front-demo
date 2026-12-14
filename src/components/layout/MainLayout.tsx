@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 import { LoadingScreen } from '../ui/LoadingScreen';
 import { QEBooh } from '../ui/Qebsillo'; // Se abre desde el boton del header (sin burbuja flotante)
 import { usePrefetch } from '../../hooks/usePrefetch';
+import { usePrefillEnlace } from '../../hooks/usePrefillEnlace';
 import { useThemeStore } from '../../store/themeStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSidebarStore } from '../../store/sidebarStore';
@@ -23,6 +24,9 @@ export function MainLayout() {
   const mobileOpen = useSidebarStore((s) => s.mobileOpen);
   const closeMobile = useSidebarStore((s) => s.closeMobile);
   const location = useLocation();
+
+  // Enlaces ?prefill=<id> del conector MCP: abren la cotización prellenada.
+  usePrefillEnlace();
 
   useEffect(() => {
     let cancelled = false;

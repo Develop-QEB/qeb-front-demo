@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,6 +22,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const setAuth = useAuthStore((state) => state.setAuth);
   const isDark = useThemeStore((s) => s.theme === 'dark');
@@ -46,7 +47,10 @@ export function LoginPage() {
       setAuth(response.user, response.accessToken, response.refreshToken);
       // El landing por rol lo decide HomeRoute ("/"): Dirección → centro de
       // tareas; el resto → Dashboard / su primera ruta disponible.
-      navigate('/');
+      // Excepción: si venía de un enlace de cotización prellenada (?prefill=<id>,
+      // del conector MCP), se regresa a ese enlace para que se abra tras el login.
+      const origen = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+      navigate(origen?.pathname && origen.search?.includes('prefill=') ? `${origen.pathname}${origen.search}` : '/');
     } catch (err: any) {
       const message = err?.response?.data?.error || err?.message || 'Error al iniciar sesion';
       setError(message);

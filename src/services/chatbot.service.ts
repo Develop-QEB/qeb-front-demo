@@ -1,5 +1,5 @@
 import api from '../lib/api';
-import type { AccionQEBooh } from '../lib/solicitudPrefill';
+import type { AccionQEBooh, PrefillSolicitud } from '../lib/solicitudPrefill';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -77,5 +77,15 @@ export const chatbotService = {
   async conversacion(id: string): Promise<MensajeGuardado[]> {
     const r = await api.get<{ success: boolean; data?: { mensajes: MensajeGuardado[] } }>(`/chatbot/conversaciones/${encodeURIComponent(id)}`);
     return Array.isArray(r.data.data?.mensajes) ? r.data.data!.mensajes : [];
+  },
+
+  /**
+   * Prellenado preparado desde Claude o ChatGPT (conector MCP): llega como enlace
+   * ?prefill=<id>. El back solo lo entrega al usuario que lo preparó.
+   */
+  async prefill(id: string): Promise<PrefillSolicitud> {
+    const r = await api.get<{ success: boolean; data?: PrefillSolicitud; error?: string }>(`/chatbot/prefill/${encodeURIComponent(id)}`);
+    if (!r.data.success || !r.data.data) throw new Error(r.data.error || 'No se pudo abrir el prellenado');
+    return r.data.data;
   },
 };
