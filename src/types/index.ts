@@ -105,6 +105,11 @@ export interface Proveedor {
 export interface Inventario {
   id: number;
   codigo_unico: string | null;
+  // Métricas de audiencia del operador por periodo base (dato, no cálculo).
+  aud_impactos?: number | null;
+  aud_alcance?: number | null;
+  aud_frecuencia?: number | string | null;
+  aud_nivel?: 'cara' | 'ubicacion' | string | null;
   ubicacion: string | null;
   tipo_de_cara: string | null;
   cara: string | null;

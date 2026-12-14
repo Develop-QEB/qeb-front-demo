@@ -8,9 +8,12 @@ import {
 } from 'lucide-react';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../config/googleMaps';
 import type { ZonaMapa } from '../circuitos/zonaMapa';
-import { MetricasProveedor, MiniaturaSitio } from './fichasProveedor';
+import { MiniaturaSitio } from './fichasProveedor';
 import { useFichaLightbox } from './useFichaLightbox';
-import { calcularMetricas, hayMetricas, fmtNum } from './metricasProveedor';
+import { audienciaDisponibilidadPublica } from '../../services/audiencia.service';
+import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
+import { useAudienciaEnVivo } from '../audiencia/useAudienciaEnVivo';
+import { fmtCorto } from '../audiencia/formato';
 import { MARCA } from '../../config/marca';
 import { formatCurrency } from '../../lib/utils';
 import { useSocketDisponibilidad } from '../../hooks/useSocket';
@@ -83,16 +86,17 @@ export function ClienteDisponibilidadPage() {
   useEffect(() => { if (data) document.title = `Disponibilidad · ${data.campania}`; }, [data]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
 
-  // Métricas del proveedor sobre lo que el cliente lleva elegido (todos los
-  // circuitos). La selección se actualiza optimista, así que se recalculan al
-  // instante al marcar o desmarcar. null = el inventario no trae métricas.
-  const metricasSel = useMemo(() => {
-    if (!data) return null;
-    const todos = data.circuitos.flatMap((c) => c.items);
-    if (!hayMetricas(todos)) return null;
-    const elegidos = data.circuitos.flatMap((c) => c.items.filter((i) => !i.vendido && c.seleccion.includes(i.id)));
-    return calcularMetricas(elegidos);
-  }, [data]);
+  // Audiencia de lo que el cliente lleva elegido (todos los circuitos), del
+  // servicio único. La selección se pinta optimista y el request sale con
+  // debounce de 300 ms; solo si la propuesta muestra métricas.
+  const seleccionAud = useMemo(() => (data?.circuitos || []).map((c) => ({
+    circuito_id: c.id,
+    inventario_ids: c.items.filter((i) => !i.vendido && c.seleccion.includes(i.id)).map((i) => i.id),
+  })), [data]);
+  const claveAud = seleccionAud.map((s) => `${s.circuito_id}:${[...s.inventario_ids].sort((a, b) => a - b).join('.')}`).join('|');
+  const { data: audiencia, cargando: cargandoAud } = useAudienciaEnVivo(
+    seleccionAud, claveAud, (sel, signal) => audienciaDisponibilidadPublica(token, sel, signal), !!data?.audiencia_visible,
+  );
 
   const accion = async (fn: () => Promise<unknown>, ok?: string) => {
     setOcupado(true);
@@ -277,10 +281,10 @@ export function ClienteDisponibilidadPage() {
                 />
               )}
 
-              {metricasSel && (
-                <MetricasProveedor m={metricasSel} titulo="Audiencia de tu selección"
-                  subtitulo={data.circuitos.length > 1 ? 'Todos tus circuitos · se actualiza al elegir' : 'Se actualiza al elegir'}
-                  vacio="Elige espacios y aquí verás su alcance, impactos y frecuencia." />
+              {data.audiencia_visible && (
+                <AudienciaSeccion data={audiencia} cargando={cargandoAud} titulo="Audiencia de tu selección"
+                  subtitulo={data.circuitos.length > 1 ? 'Todos tus circuitos' : undefined}
+                  vacio="Elige espacios y aquí verás sus impactos, alcance acumulado y frecuencia." />
               )}
 
               {/* Barra de envío */}
@@ -571,9 +575,11 @@ function Ficha({ it, sel, hl, datos, onClick, onHover, onFicha }: {
         <p className="mt-1 text-zinc-500">{[lugar(it), it.tipo_de_cara, it.nivel_socioeconomico && `NSE ${it.nivel_socioeconomico}`].filter(Boolean).join(' · ')}</p>
         {it.entre_calles && <p className="text-zinc-400 mt-0.5 line-clamp-1">Entre {it.entre_calles}</p>}
         {it.medidas && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-400"><Ruler className="h-3 w-3" />{it.medidas}</p>}
-        {(it.alcance != null || it.impactos != null) && (
-          <p className="mt-1 text-[11px] text-zinc-500 tabular-nums" title="Por sitio, según el proveedor">
-            <span className="font-semibold text-zinc-700">{fmtNum(it.alcance)}</span> alcance · <span className="font-semibold text-zinc-700">{fmtNum(it.impactos)}</span> impactos
+        {(it.aud_impactos != null || it.aud_alcance != null) && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-zinc-500 tabular-nums" title="Por periodo base, según el operador">
+            <span><span className="font-semibold text-zinc-700">{fmtCorto(it.aud_impactos)}</span> impactos</span>·
+            <span><span className="font-semibold text-zinc-700">{fmtCorto(it.aud_alcance)}</span> alcance</span>
+            <InsigniaUbicacion nivel={it.aud_nivel} />
           </p>
         )}
         {it.tarifa_publica != null && (
