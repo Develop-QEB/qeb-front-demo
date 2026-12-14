@@ -177,6 +177,13 @@ export interface ItemCliente {
   nivel_socioeconomico: string | null;
   vendido: boolean;
   fuera_zona?: boolean;
+  // Ficha y métricas del proveedor (por sitio = cto). Ver features/propuestas/fichasProveedor.tsx.
+  cto?: string | null;
+  imagen_url?: string | null;
+  ficha_url?: string | null;
+  alcance?: number | null;
+  frecuencia?: number | null;
+  impactos?: number | null;
 }
 
 export interface CircuitoCliente {

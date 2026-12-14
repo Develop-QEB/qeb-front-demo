@@ -122,6 +122,13 @@ export interface InventarioReservado {
   // Origen en campañas: 'propuesta' cruzo en el pase a ventas, 'campana' se
   // agrego despues. Ver features/propuestas/origenReserva.ts.
   origen_reserva?: 'propuesta' | 'campana' | null;
+  // Ficha y métricas del proveedor (por sitio = cto). Ver features/propuestas/fichasProveedor.tsx.
+  cto?: string | null;
+  imagen_url?: string | null;
+  ficha_url?: string | null;
+  alcance?: number | null;
+  frecuencia?: number | null;
+  impactos?: number | null;
 }
 
 export interface PropuestaFullDetails {

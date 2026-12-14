@@ -48,6 +48,9 @@ import { PoiBuscadorMapa, PoiMapaOverlay } from './PoiBuscadorMapa';
 import { DisponibilidadModal } from './DisponibilidadModal';
 import { disponibilidadService, enlaceDisponibilidad } from '../../services/disponibilidad.service';
 import type { POIEncontrado } from './poiBusqueda';
+import { MetricasProveedor, MiniaturaSitio } from './fichasProveedor';
+import { useFichaLightbox } from './useFichaLightbox';
+import { calcularMetricas, hayMetricas, fmtNum, fmtFrec } from './metricasProveedor';
 
 // Purple Brand Colors for Compartir
 const PURPLE_PRIMARY = '#8B5CF6';
@@ -242,8 +245,10 @@ const MapMarker = memo(function MapMarker({ item, isSelected, mostrarOrigen, onS
 
 // Fila de detalle memoizada: togglear un checkbox solo re-renderiza la fila afectada,
 // no las miles de filas de los grupos expandidos.
-const DetailRow = memo(function DetailRow({ item, isSelected, isDark, mostrarOrigen, onToggle }: {
+const DetailRow = memo(function DetailRow({ item, isSelected, isDark, mostrarOrigen, onToggle, onFicha }: {
   item: InventarioReservado;
+  /** Abre la ficha técnica del proveedor en grande (lightbox). */
+  onFicha: (url: string | null | undefined, titulo?: string | null) => void;
   isSelected: boolean;
   isDark: boolean;
   /** Contexto campaña: marcar origen (azul propuesta / verde campaña). */
@@ -275,6 +280,7 @@ const DetailRow = memo(function DetailRow({ item, isSelected, isDark, mostrarOri
             style={{ backgroundColor: colorOrigen }}
           />
         )}
+        <MiniaturaSitio fila={item} onAbrir={onFicha} className="h-8 w-12 mr-2 align-middle not-italic" />
         {item.codigo_unico}
         {noVigente && (
           <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold not-italic font-sans border ${isDark ? 'bg-zinc-700 text-zinc-200 border-zinc-500' : 'bg-gray-200 text-gray-700 border-gray-400'}`}>
@@ -407,6 +413,15 @@ export function CompartirPropuestaPage() {
     if (selectedCatorcenas.size === 0) return inventario as InventarioReservado[];
     return (inventario as InventarioReservado[]).filter(i => selectedCatorcenas.has(catKeyOf(i, tipoPeriodo)));
   }, [inventario, selectedCatorcenas, tipoPeriodo]);
+
+  // Ficha técnica del proveedor en grande + métricas de audiencia (SANKOFA).
+  // Lo no vigente (gris) no cuenta: ya no es parte de lo que se compra.
+  const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
+  const metricasProveedor = useMemo(() => {
+    const vivas = catorcenaFilteredInventario.filter(i => !esNoVigente(i));
+    if (!hayMetricas(vivas)) return null;
+    return calcularMetricas(vivas, i => Number(i.caras_totales || 1));
+  }, [catorcenaFilteredInventario]);
 
   // Computed data
   const kpis = useMemo(() => {
@@ -1626,6 +1641,7 @@ export function CompartirPropuestaPage() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-gradient-to-br from-zinc-950 via-purple-950/20 to-zinc-950' : 'bg-white'}`}>
+      {lightboxFicha}
       {/* Header */}
       <header className={`sticky top-0 z-50 backdrop-blur ${isDark ? 'bg-gradient-to-r from-zinc-900/95 via-purple-900/20 to-zinc-900/95 border-b border-purple-500/20' : 'bg-white/95 border-b border-gray-200'}`}>
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -1926,6 +1942,12 @@ export function CompartirPropuestaPage() {
             </div>
           ))}
         </div>
+
+        {/* Métricas de audiencia del proveedor (solo si el inventario las trae) */}
+        {metricasProveedor && (
+          <MetricasProveedor m={metricasProveedor} inversion={kpis.inversion} isDark={isDark}
+            subtitulo={selectedCatorcenas.size ? 'Periodo filtrado' : undefined} />
+        )}
 
         {/* Resumen de Caras - Tabla principal (UDC = ficha técnica de reservados + mapa AICM) */}
         {esUDC ? (
@@ -2259,6 +2281,7 @@ export function CompartirPropuestaPage() {
                                             isDark={isDark}
                                             mostrarOrigen={mostrarOrigen}
                                             onToggle={toggleItemSelection}
+                                            onFicha={abrirFicha}
                                           />
                                         );
                                       })}
@@ -2389,7 +2412,13 @@ export function CompartirPropuestaPage() {
                     position={{ lat: selectedMarker.latitud, lng: selectedMarker.longitud }}
                     onCloseClick={() => setSelectedMarker(null)}
                   >
-                    <div className="p-2 min-w-[200px]" style={{ color: '#000' }}>
+                    <div className="p-2 min-w-[200px] max-w-[260px]" style={{ color: '#000' }}>
+                      {selectedMarker.imagen_url && (
+                        <img src={selectedMarker.imagen_url} alt={selectedMarker.codigo_unico}
+                          onClick={() => abrirFicha(selectedMarker.ficha_url || selectedMarker.imagen_url, selectedMarker.codigo_unico)}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          className="w-full h-28 object-cover rounded mb-2 cursor-zoom-in" title="Ver ficha técnica" />
+                      )}
                       <h4 className="font-bold text-sm mb-2" style={{ color: '#1a1a2e' }}>{selectedMarker.codigo_unico}</h4>
                       <div className="text-xs space-y-1">
                         <p><strong>Plaza:</strong> {selectedMarker.plaza || 'N/A'}</p>
@@ -2398,6 +2427,9 @@ export function CompartirPropuestaPage() {
                         <p><strong>Ubicación:</strong> {selectedMarker.ubicacion || 'N/A'}</p>
                         <p><strong>{(selectedMarker.mueble || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes' : 'Caras'}:</strong> {selectedMarker.caras_totales}</p>
                         <p><strong>Tarifa:</strong> {formatCurrency(tarifaBruta(selectedMarker))}</p>
+                        {(selectedMarker.alcance != null || selectedMarker.impactos != null) && (
+                          <p><strong>Alcance:</strong> {fmtNum(selectedMarker.alcance)} · <strong>Frec.:</strong> {fmtFrec(selectedMarker.frecuencia != null ? Number(selectedMarker.frecuencia) : null)} · <strong>Impactos:</strong> {fmtNum(selectedMarker.impactos)}</p>
+                        )}
                         {esNoVigente(selectedMarker) && (
                           <p className="text-gray-500 italic"><strong>Estado:</strong> {NO_VIGENTE_LABEL}{selectedMarker.motivo_no_vigente ? ` (${selectedMarker.motivo_no_vigente})` : ''}</p>
                         )}

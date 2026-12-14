@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Circle, GoogleMap, useLoadScript, Marker } from '@react-google-maps/api';
 import {
   Check, Send, MessageSquare, AlertTriangle, Loader2, MapPin, Ruler, CheckCircle2, X,
-  CalendarDays, Layers, Sparkles, MonitorPlay, Signpost,
+  CalendarDays, Layers, Sparkles, MonitorPlay, Signpost, Expand,
 } from 'lucide-react';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../config/googleMaps';
 import type { ZonaMapa } from '../circuitos/zonaMapa';
+import { MetricasProveedor, MiniaturaSitio } from './fichasProveedor';
+import { useFichaLightbox } from './useFichaLightbox';
+import { calcularMetricas, hayMetricas, fmtNum } from './metricasProveedor';
 import { MARCA } from '../../config/marca';
 import { formatCurrency } from '../../lib/utils';
 import { useSocketDisponibilidad } from '../../hooks/useSocket';
@@ -59,6 +62,7 @@ export function ClienteDisponibilidadPage() {
   const [aviso, setAviso] = useState<Aviso>(null);
   const [ocupado, setOcupado] = useState(false);
   const [enviado, setEnviado] = useState<{ creadas: number; cambios: string[]; at: number } | null>(null);
+  const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
 
   const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: key,
@@ -78,6 +82,17 @@ export function ClienteDisponibilidadPage() {
   }, [enviado, data?.ajuste, dataUpdatedAt]);
   useEffect(() => { if (data) document.title = `Disponibilidad · ${data.campania}`; }, [data]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
+
+  // Métricas del proveedor sobre lo que el cliente lleva elegido (todos los
+  // circuitos). La selección se actualiza optimista, así que se recalculan al
+  // instante al marcar o desmarcar. null = el inventario no trae métricas.
+  const metricasSel = useMemo(() => {
+    if (!data) return null;
+    const todos = data.circuitos.flatMap((c) => c.items);
+    if (!hayMetricas(todos)) return null;
+    const elegidos = data.circuitos.flatMap((c) => c.items.filter((i) => !i.vendido && c.seleccion.includes(i.id)));
+    return calcularMetricas(elegidos);
+  }, [data]);
 
   const accion = async (fn: () => Promise<unknown>, ok?: string) => {
     setOcupado(true);
@@ -143,6 +158,7 @@ export function ClienteDisponibilidadPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F3F8] text-zinc-800">
+      {lightboxFicha}
       {/* Encabezado QEB */}
       <header className="relative overflow-hidden bg-marca-oscuro text-white">
         <div className="absolute inset-0 bg-[url('/images/fondo.png')] bg-cover bg-center opacity-60" aria-hidden />
@@ -257,7 +273,14 @@ export function ClienteDisponibilidadPage() {
                   c={circuito} data={data} hl={hl} setHl={setHl} ocupado={ocupado}
                   vigentes={vigentes(circuito)}
                   onToggle={(it) => toggle(circuito, it)}
+                  onFicha={abrirFicha}
                 />
+              )}
+
+              {metricasSel && (
+                <MetricasProveedor m={metricasSel} titulo="Audiencia de tu selección"
+                  subtitulo={data.circuitos.length > 1 ? 'Todos tus circuitos · se actualiza al elegir' : 'Se actualiza al elegir'}
+                  vacio="Elige espacios y aquí verás su alcance, impactos y frecuencia." />
               )}
 
               {/* Barra de envío */}
@@ -325,9 +348,11 @@ function Pantalla({ children }: { children: React.ReactNode }) {
   );
 }
 
-function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle }: {
+type AbrirFicha = (url: string | null | undefined, titulo?: string | null) => void;
+
+function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle, onFicha }: {
   c: CircuitoCliente; data: VistaCliente; hl: number | null; setHl: (k: number | null) => void; ocupado: boolean;
-  vigentes: number; onToggle: (it: ItemCliente) => void;
+  vigentes: number; onToggle: (it: ItemCliente) => void; onFicha: AbrirFicha;
 }) {
   const piezas = data.piezas.length ? data.piezas : ['fichas'];
   const sel = new Set(c.seleccion);
@@ -406,11 +431,11 @@ function CircuitoVista({ c, data, hl, setHl, ocupado, vigentes, onToggle }: {
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
                   {c.items.map((it) => (
                     <Ficha key={it.id} it={it} sel={sel.has(it.id)} hl={hl === it.id} datos={data.datos}
-                      onClick={() => onToggle(it)} onHover={(on) => setHl(on ? it.id : null)} />
+                      onClick={() => onToggle(it)} onHover={(on) => setHl(on ? it.id : null)} onFicha={onFicha} />
                   ))}
                 </div>
               )}
-              {piezas.includes('lista') && <Lista items={c.items} sel={sel} hl={hl} datos={data.datos} onToggle={onToggle} setHl={setHl} />}
+              {piezas.includes('lista') && <Lista items={c.items} sel={sel} hl={hl} datos={data.datos} onToggle={onToggle} setHl={setHl} onFicha={onFicha} />}
             </div>
           )}
         </div>
@@ -498,9 +523,11 @@ function Mapa({ items, sel, hl, zona, onPin }: { items: ItemCliente[]; sel: Set<
   );
 }
 
-function Ficha({ it, sel, hl, datos, onClick, onHover }: {
-  it: ItemCliente; sel: boolean; hl: boolean; datos: string[]; onClick: () => void; onHover: (on: boolean) => void;
+function Ficha({ it, sel, hl, datos, onClick, onHover, onFicha }: {
+  it: ItemCliente; sel: boolean; hl: boolean; datos: string[]; onClick: () => void; onHover: (on: boolean) => void; onFicha: AbrirFicha;
 }) {
+  const [fotoRota, setFotoRota] = useState(false);
+  const foto = !fotoRota ? it.imagen_url : null;
   const vendidoSel = it.vendido && sel;
   const digital = (it.tradicional_digital || '').toLowerCase() === 'digital';
   const Icono = digital ? MonitorPlay : Signpost;
@@ -513,9 +540,24 @@ function Ficha({ it, sel, hl, datos, onClick, onHover }: {
         : sel ? 'border-transparent ring-2 ring-marca-primario shadow-lg shadow-marca-primario/10'
           : hl ? 'border-marca-acento/40 shadow-md' : 'border-zinc-200 hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5'}`}
     >
-      <div className="relative h-[68px] rounded-xl overflow-hidden flex items-end p-2.5 bg-gradient-to-br from-zinc-800 to-marca-oscuro">
+      <div className={`relative ${foto ? 'h-[104px]' : 'h-[68px]'} rounded-xl overflow-hidden flex items-end p-2.5 bg-gradient-to-br from-zinc-800 to-marca-oscuro`}>
+        {foto ? (
+          <>
+            <img src={foto} alt="" loading="lazy" onError={() => setFotoRota(true)} className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <span
+              role="button" tabIndex={0} title="Ver ficha técnica"
+              onClick={(e) => { e.stopPropagation(); onFicha(it.ficha_url || foto, it.codigo_unico); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onFicha(it.ficha_url || foto, it.codigo_unico); } }}
+              className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur hover:bg-black/65 cursor-zoom-in"
+            >
+              <Expand className="h-3 w-3" />Ficha
+            </span>
+          </>
+        ) : (
+          <Icono className="absolute right-2 top-2 h-14 w-14 text-white/10" strokeWidth={1.5} />
+        )}
         {sel && !it.vendido && <span className={`absolute inset-x-0 bottom-0 h-1 ${DEGRADADO}`} />}
-        <Icono className="absolute right-2 top-2 h-14 w-14 text-white/10" strokeWidth={1.5} />
         <div className="relative text-white">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-white/70">{it.mueble}</p>
           <p className="font-mono text-sm font-bold">{it.codigo_unico}</p>
@@ -529,6 +571,11 @@ function Ficha({ it, sel, hl, datos, onClick, onHover }: {
         <p className="mt-1 text-zinc-500">{[lugar(it), it.tipo_de_cara, it.nivel_socioeconomico && `NSE ${it.nivel_socioeconomico}`].filter(Boolean).join(' · ')}</p>
         {it.entre_calles && <p className="text-zinc-400 mt-0.5 line-clamp-1">Entre {it.entre_calles}</p>}
         {it.medidas && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-400"><Ruler className="h-3 w-3" />{it.medidas}</p>}
+        {(it.alcance != null || it.impactos != null) && (
+          <p className="mt-1 text-[11px] text-zinc-500 tabular-nums" title="Por sitio, según el proveedor">
+            <span className="font-semibold text-zinc-700">{fmtNum(it.alcance)}</span> alcance · <span className="font-semibold text-zinc-700">{fmtNum(it.impactos)}</span> impactos
+          </p>
+        )}
         {it.tarifa_publica != null && (
           <p className="mt-1.5 whitespace-nowrap"><span className="text-sm font-bold text-zinc-900">{formatCurrency(it.tarifa_publica)}</span> <span className="text-zinc-400">/ periodo</span></p>
         )}
@@ -540,8 +587,8 @@ function Ficha({ it, sel, hl, datos, onClick, onHover }: {
   );
 }
 
-function Lista({ items, sel, hl, datos, onToggle, setHl }: {
-  items: ItemCliente[]; sel: Set<number>; hl: number | null; datos: string[]; onToggle: (it: ItemCliente) => void; setHl: (k: number | null) => void;
+function Lista({ items, sel, hl, datos, onToggle, setHl, onFicha }: {
+  items: ItemCliente[]; sel: Set<number>; hl: number | null; datos: string[]; onToggle: (it: ItemCliente) => void; setHl: (k: number | null) => void; onFicha: AbrirFicha;
 }) {
   const tarifa = datos.includes('tarifa');
   return (
@@ -566,7 +613,9 @@ function Lista({ items, sel, hl, datos, onToggle, setHl }: {
                   {it.vendido ? <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Vendido</span>
                     : on ? <CheckCircle2 className="h-4 w-4 text-marca-primario" /> : <span className="block h-4 w-4 rounded-full border-2 border-zinc-300" />}
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs font-semibold text-zinc-900">{it.codigo_unico}</td>
+                <td className="px-3 py-2.5 font-mono text-xs font-semibold text-zinc-900 whitespace-nowrap">
+                  <MiniaturaSitio fila={it} onAbrir={onFicha} className="h-8 w-12 mr-2 align-middle" />{it.codigo_unico}
+                </td>
                 <td className="px-3 py-2.5 text-zinc-700">{it.ubicacion ?? '—'}</td>
                 <td className="px-3 py-2.5 text-zinc-500">{lugar(it)}</td>
                 {tarifa && <td className="px-3 py-2.5 text-right tabular-nums font-medium">{it.tarifa_publica != null ? formatCurrency(it.tarifa_publica) : '—'}</td>}
