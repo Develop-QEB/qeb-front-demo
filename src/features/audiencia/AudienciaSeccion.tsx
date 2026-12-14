@@ -48,7 +48,7 @@ export function AudienciaSeccion({ data, cargando, isDark = false, titulo = 'Aud
       ) : (
         <>
           <div className={`grid gap-2 ${completa ? 'sm:grid-cols-[1.4fr_1fr_1fr]' : 'grid-cols-[1.3fr_1fr_1fr]'}`}>
-            <div className={`rounded-xl ${completa ? 'px-4 py-3' : 'px-3 py-2'} bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white`}>
+            <div className={`rounded-xl ${completa ? 'px-4 py-3' : 'px-3 py-2'} bg-marca-primario text-white`}>
               <p className={`${completa ? 'text-3xl' : 'text-xl'} font-bold tabular-nums leading-tight`}>{fmtEntero(t.impactos)}</p>
               <p className="text-[11px] font-medium text-white/80">Impactos</p>
             </div>
