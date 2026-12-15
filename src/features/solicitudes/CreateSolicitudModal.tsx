@@ -1478,7 +1478,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const esCircuitoNew = newCara.articulo ? !!parseCircuitoDigital(newCara.articulo.ItemCode) : false;
     const esArtUDCNew = newCara.articulo ? esArticuloUDC(newCara.articulo.ItemCode, newCara.articulo.ItemName) : false;
     if (!newCara.articulo || !newCara.estado || !newCara.formato || !newCara.tipo) return;
-    if (!esCircuitoNew && !esUDC && !esArtUDCNew && newCara.nse.length === 0) return;
+    // Demo: NSE opcional (el inventario SANKOFA casi no trae NSE).
     if (zonaIncompleta(newCara.zonaMapa)) {
       showToast('Zona por mapa: agrega al menos un pin (o cambia a "Por campos").', 'error');
       return;
@@ -3117,7 +3117,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       if (!newCara.estado) faltanC.push('plaza');
       if (!newCara.formato) faltanC.push('formato');
       if (!newCara.tipo) faltanC.push('tipo');
-      if (newCara.nse.length === 0) faltanC.push('NSE');
       if (!newCara.periodo || !newCara.periodoInicioCustom || !newCara.periodoFinCustom) faltanC.push('fechas');
       lineas.push(
         `Circuito en captura (aún sin agregar): operación ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
@@ -4030,6 +4029,28 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   </div>
                 </div>
 
+                {/* Row 4: NSE */}
+                {filteredNse.length > 0 && (
+                <div className="mb-4">
+                  <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Nivel socioeconómico <span className={isDark ? 'text-zinc-600' : 'text-gray-400'}>(opcional)</span></label>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {filteredNse.map(n => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => toggleNse(n)}
+                        className={`px-3 py-1 rounded-full text-xs transition-all ${newCara.nse.includes(n)
+                          ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                          : isDark ? 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/50 hover:border-zinc-500' : 'bg-gray-100 text-gray-500 border border-gray-200 hover:border-gray-300'
+                          }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                )}
+
                 {/* Disponibilidad: autoselección o elegir en el mapa */}
                 {!editingCaraId && (
                   <div className="mb-4">
@@ -4065,26 +4086,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                     />
                   </div>
                 )}
-
-                {/* Row 4: NSE */}
-                <div className="mb-4">
-                  <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Nivel Socioeconómico</label>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    {filteredNse.map(n => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => toggleNse(n)}
-                        className={`px-3 py-1 rounded-full text-xs transition-all ${newCara.nse.includes(n)
-                          ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                          : isDark ? 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/50 hover:border-zinc-500' : 'bg-gray-100 text-gray-500 border border-gray-200 hover:border-gray-300'
-                          }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
                 {/* Preview: Cortesia info */}
                 {newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') && newCara.bonificacion > 0 && (
@@ -4143,7 +4144,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       const baseInvalid = !newCara.articulo || !newCara.estado || !newCara.formato || !newCara.tipo || !newCara.periodo || (tipoPeriodo === 'mensual' && (!newCara.periodoInicioCustom || !newCara.periodoFinCustom));
                       // NSE solo requerido si NO es circuito y NO es UDC (por cliente/tab
                       // o por el propio artículo). El inventario UDC del aeropuerto no tiene NSE.
-                      const nseInvalid = !esCirc && !esUDC && !esArtUDCBtn && newCara.nse.length === 0;
+                      const nseInvalid = false; // Demo: NSE opcional
                       // Bloqueo: con autorización de dirección pendiente no se
                       // pueden AGREGAR circuitos nuevos (editar uno existente sí).
                       return baseInvalid || nseInvalid || (authBlocked && !editingCaraId);
@@ -4249,8 +4250,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                               onClick={() => toggleCatorcena(key)}
                               className="flex items-center gap-4 text-sm"
                             >
-                              <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} renta</span>
-                              <span className="text-emerald-400">{groupBonif} bonif.</span>
+                              <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} {groupRenta === 1 ? 'cara' : 'caras'}</span>
                               <span className="text-amber-400 font-medium">{formatCurrency(groupTotal)}</span>
                             </button>
                           </div>
@@ -4593,8 +4593,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                               <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({Object.keys(byArticulo).length} operaciones)</span>
                             </div>
                             <div className="flex items-center gap-4 text-sm">
-                              <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} renta</span>
-                              <span className="text-emerald-400">{groupBonif} bonif.</span>
+                              <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} {groupRenta === 1 ? 'cara' : 'caras'}</span>
                               <span className="text-amber-400 font-medium">{formatCurrency(groupTotal)}</span>
                             </div>
                           </div>
@@ -4607,8 +4606,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                   <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'} truncate max-w-[200px]`}>{data.articulo.ItemCode}</span>
                                 </div>
                                 <div className="flex items-center gap-3 text-xs">
-                                  <span className={isDark ? 'text-white' : 'text-gray-900'}>{data.renta} renta</span>
-                                  <span className="text-emerald-400">{data.bonificacion} bonif.</span>
+                                  <span className={isDark ? 'text-white' : 'text-gray-900'}>{data.renta} {data.renta === 1 ? 'cara' : 'caras'}</span>
                                   <span className="text-amber-400">{formatCurrency(data.precioTotal)}</span>
                                 </div>
                               </div>
