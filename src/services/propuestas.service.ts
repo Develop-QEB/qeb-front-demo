@@ -485,6 +485,8 @@ export const propuestasService = {
 };
 
 export interface CaraUpdateData {
+  /** Demo: cómo se cobra el circuito ('inventario' | 'articulo'). */
+  modo_tarifa?: string | null;
   /** Zona por mapa (pines y radios), JSON. null = por campos. */
   zona_mapa?: string | null;
   ciudad?: string;

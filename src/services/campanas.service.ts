@@ -1254,6 +1254,8 @@ export interface ReservaModalItem {
 }
 
 export interface CaraUpdateData {
+  /** Demo: cómo se cobra el circuito ('inventario' | 'articulo'). */
+  modo_tarifa?: string | null;
   ciudad?: string;
   estados?: string;
   tipo?: string;

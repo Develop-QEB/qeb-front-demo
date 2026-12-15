@@ -62,6 +62,7 @@ import { NotasDireccionBitacora } from '../notificaciones/NotasDireccionBitacora
 import { NuevaNotaDireccionModal } from '../notificaciones/NuevaNotaDireccionModal';
 import { notasDireccionService } from '../../services/notasDireccion.service';
 import { BitacoraEstatusInline, type BitacoraEstatusInlineHandle, type StatusValidation } from '../../components/BitacoraEstatusInline';
+import { ModoTarifaSelector } from '../../components/ModoTarifaSelector';
 
 // GOOGLE_MAPS_API_KEY / LIBRARIES centralizados en src/config/googleMaps.ts
 // (evita que la API de Google Maps se cargue dos veces y trabe la pantalla).
@@ -110,6 +111,8 @@ interface CaraItem {
   formato: string;
   costo: number;
   tarifa_publica: number;
+  /** Demo: 'inventario' | 'articulo' | null (tarifa manual). */
+  modo_tarifa?: string | null;
   inicio_periodo: string;
   fin_periodo: string;
   // Horario diario (solo circuitos DIGITALES en periodo mensual): franja "HH:MM"
@@ -669,6 +672,7 @@ const EMPTY_CARA: Omit<CaraItem, 'localId'> = {
   formato: '',
   costo: 0,
   tarifa_publica: 0,
+  modo_tarifa: 'inventario',
   inicio_periodo: '',
   fin_periodo: '',
   hora_inicio: '',
@@ -1635,6 +1639,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
           formato: cara.formato || '',
           costo: Number(cara.costo) || 0,
           tarifa_publica: tarifaBd,
+          modo_tarifa: (cara as { modo_tarifa?: string | null }).modo_tarifa ?? null,
           // Truncar a YYYY-MM-DD para que <input type="date"> autocomplete al editar
           inicio_periodo: String(cara.inicio_periodo || '').slice(0, 10),
           fin_periodo: String(cara.fin_periodo || '').slice(0, 10),
@@ -2936,6 +2941,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       formato: cara.formato,
       costo: cara.costo,
       tarifa_publica: cara.tarifa_publica,
+      modo_tarifa: cara.modo_tarifa ?? null,
       // Truncar a YYYY-MM-DD para que <input type="date"> lo reconozca
       inicio_periodo: String(cara.inicio_periodo || '').slice(0, 10),
       fin_periodo: String(cara.fin_periodo || '').slice(0, 10),
@@ -2981,7 +2987,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     const esImpresion = artCode.startsWith('IM');
     const esIntercambio = artCode.startsWith('IN');
     const esServicio = isServicioCFArticle(artCode);
-    if (newCara.tarifa_publica <= 0 && !esCortesia && !esBonificacion && !esImpresion && !esIntercambio && !esServicio) {
+    if (newCara.modo_tarifa !== 'inventario' && newCara.tarifa_publica <= 0 && !esCortesia && !esBonificacion && !esImpresion && !esIntercambio && !esServicio) {
       alert('La tarifa pública no puede ser 0. Por favor ingresa una tarifa válida.');
       return;
     }
@@ -3062,6 +3068,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       formato: newCara.formato,
       costo: costoCalculado,
       tarifa_publica: newCara.tarifa_publica,
+      modo_tarifa: newCara.modo_tarifa ?? null,
       inicio_periodo: inicioPeriodoUsar,
       fin_periodo: finPeriodoUsar,
       hora_inicio: newCara.tipo === 'Digital' ? (newCara.hora_inicio || undefined) : undefined,
@@ -3469,6 +3476,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                   caras: newCara.caras,
                   bonificacion: rtBonificacion,
                   tarifa_publica: newCara.tarifa_publica,
+                  modo_tarifa: newCara.modo_tarifa ?? null,
                   costo: costoCalculado,
                   descuento: newCara.descuento,
                   caras_flujo: newCara.caras_flujo,
@@ -6528,7 +6536,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                     </div>
                   ) : (
                     <div className={`flex ${isDark ? 'bg-zinc-800/80 border-zinc-700/50' : 'bg-gray-100 border-gray-200'} rounded-lg p-0.5 border`}>
-                      {(['Todos', 'Flujo', 'Contraflujo'] as const).map(opt => (
+                      {(['Todos', 'Flujo'] as const).map(opt => (
                         <button
                           key={opt}
                           onClick={() => setFlujoFilter(opt)}
@@ -7383,6 +7391,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                 {sortColumn !== 'aud_frecuencia' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
                               </div>
                             </th>
+                            <th className={`px-3 py-2 text-right text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'} font-medium whitespace-nowrap`} title="Tarifa publicada de la cara (inventario)">
+                              Tarifa
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -7395,7 +7406,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                   className="bg-zinc-800/70 cursor-pointer hover:bg-zinc-800"
                                   onClick={() => toggleGroupExpansion(groupName)}
                                 >
-                                  <td colSpan={hasDigitalInventory ? 11 : 10} className="px-3 py-2">
+                                  <td colSpan={hasDigitalInventory ? 12 : 11} className="px-3 py-2">
                                     <div className="flex items-center gap-3">
                                       {expandedGroups.has(groupName) ? (
                                         <ChevronDown className="h-4 w-4 text-purple-400" />
@@ -7475,6 +7486,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                     </td>
                                     <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_alcance != null ? fmtEntero(inv.aud_alcance) : '—'}</td>
                                     <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_frecuencia != null ? fmtFrecuencia(inv.aud_frecuencia) : '—'}</td>
+                                    <td className={`px-3 py-2 text-right text-sm tabular-nums whitespace-nowrap ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{inv.tarifa_publica ? Number(inv.tarifa_publica).toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }) : 'Sin tarifa'}</td>
                                   </tr>
                                 ))}
                               </React.Fragment>
@@ -7537,6 +7549,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                 </td>
                                 <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_alcance != null ? fmtEntero(inv.aud_alcance) : '—'}</td>
                                 <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_frecuencia != null ? fmtFrecuencia(inv.aud_frecuencia) : '—'}</td>
+                                <td className={`px-3 py-2 text-right text-sm tabular-nums whitespace-nowrap ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{inv.tarifa_publica ? Number(inv.tarifa_publica).toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }) : 'Sin tarifa'}</td>
                               </tr>
                             ))
                           )}
@@ -7730,7 +7743,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                   <div className="flex items-center gap-2 flex-wrap">
                     {/* Type Filter - Toggle Buttons */}
                     <div className="flex items-center gap-0.5 bg-zinc-800 border border-zinc-700 rounded-lg p-0.5">
-                      {(['Todos', 'Flujo', 'Contraflujo', 'Bonificacion'] as const).map(opt => (
+                      {(['Todos', 'Flujo', 'Bonificacion'] as const).map(opt => (
                         <button
                           key={opt}
                           onClick={() => setReservadosTipoFilter(opt)}
@@ -8412,9 +8425,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                           <span className="text-blue-400 font-medium">{currentCaraReservas.filter(r => r.tipo === 'Flujo').length}</span> Flujo
                         </span>
                         <span className={`${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                          <span className="text-blue-400 font-medium">{currentCaraReservas.filter(r => r.tipo === 'Contraflujo').length}</span> Contraflujo
-                        </span>
-                        <span className={`${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
                           <span className={`${(selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'text-cyan-400' : 'text-emerald-400'} font-medium`}>{currentCaraReservas.filter(r => r.tipo === 'Bonificacion').length}</span> {(selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'Cortesía' : 'Bonificación'}
                         </span>
                       </div>
@@ -8492,10 +8502,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         <div className="flex items-center gap-2">
                           <div className="w-3 h-3 rounded-full bg-blue-500 ring-1 ring-blue-400/30" />
                           <span className="text-zinc-300">Flujo</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full bg-cyan-500 ring-1 ring-cyan-400/30" />
-                          <span className="text-zinc-300">Contraflujo</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="w-3 h-3 rounded-full bg-purple-500 ring-1 ring-purple-400/30" />
@@ -9573,7 +9579,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                           className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-gray-300 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/50 ${(!canEditTarifaCaras || newCara.articulo?.toUpperCase().startsWith('CT')) ? 'opacity-40 cursor-not-allowed' : ''}`}
                           min="0"
                         />
-                        <span className="text-[10px] text-zinc-600">Flujo: {newCara.caras_flujo || 0} | Contraflujo: {newCara.caras_contraflujo || 0}</span>
+                        <span className="text-[10px] text-zinc-600">Caras: {(newCara.caras_flujo || 0) + (newCara.caras_contraflujo || 0)}</span>
                       </div>
                       {!newCara.articulo?.toUpperCase().startsWith('CT') && (
                       <div className="space-y-1">
@@ -9592,8 +9598,32 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         />
                       </div>
                       )}
+                      <div className="space-y-1 sm:col-span-2">
+                        <ModoTarifaSelector
+                          modo={newCara.modo_tarifa === 'articulo' ? 'articulo' : 'inventario'}
+                          onModo={(modo) => setNewCara({ ...newCara, modo_tarifa: modo, tarifa_publica: modo === 'inventario' ? 0 : newCara.tarifa_publica })}
+                          articuloClave={newCara.modo_tarifa === 'articulo' ? ((newCara.articulo || '').split('-').slice(1).join('-') || null) : null}
+                          onArticulo={(art) => {
+                            const pref = (newCara.articulo || '').split('-')[0] || 'RT';
+                            setNewCara({ ...newCara, modo_tarifa: 'articulo', articulo: `${pref}-${art.clave}`, formato: art.formato, tipo: art.tipo || newCara.tipo, tarifa_publica: art.tarifa });
+                          }}
+                          plaza={newCara.plaza || newCara.estados || undefined}
+                          formato={newCara.formato || undefined}
+                          tipo={newCara.tipo || undefined}
+                          isDark={isDark}
+                          disabled={!canEditTarifaCaras}
+                        />
+                      </div>
+                      {newCara.modo_tarifa === 'inventario' ? (
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública</label>
+                        <div className={`w-full px-3 py-2 rounded-lg text-sm border ${isDark ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`} title="Cada cara reservada cobra la tarifa de su inventario">
+                          Por inventario{(newCara.costo || 0) > 0 ? ` · ${Number(newCara.costo).toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })} reservado` : ''}
+                        </div>
+                      </div>
+                      ) : (
+                      <div className="space-y-1">
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública{newCara.modo_tarifa === 'articulo' ? ' (fija)' : ''}</label>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -9614,10 +9644,12 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             setNewCara({ ...newCara, tarifa_publica: parseFloat(normalized) || 0 });
                           }}
                           placeholder="0.00"
+                        readOnly={newCara.modo_tarifa === 'articulo'}
                           disabled={!canEditTarifaCaras || newCara.articulo?.toUpperCase().startsWith('CT')}
                           className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-gray-300 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/50 ${(!canEditTarifaCaras || newCara.articulo?.toUpperCase().startsWith('CT')) ? 'opacity-40 cursor-not-allowed' : ''}`}
                         />
                       </div>
+                      )}
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>NSE {newCara.nivel_socioeconomico && <span className="text-purple-400">({newCara.nivel_socioeconomico.split(',').filter(Boolean).length})</span>}</label>
                         <MultiSelectDropdown
@@ -10699,10 +10731,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                 <div className="flex items-center gap-2">
                                   <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
                                   <span className="text-zinc-300">Flujo</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <div className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
-                                  <span className="text-zinc-300">Contraflujo</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <div className="w-2.5 h-2.5 rounded-full bg-purple-500" />

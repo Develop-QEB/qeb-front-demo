@@ -10,7 +10,9 @@ import { clientesService } from '../../services/clientes.service';
 import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { componerBf, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
+import { ModoTarifaSelector } from '../../components/ModoTarifaSelector';
+import { modoTarifaDe, type ModoTarifa } from '../../services/tarifaInventario.service';
+import { componerBf, componerArticulo, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 import type { OrdenCircuito } from '../../lib/solicitudPrefill';
 import { useQeboohStore } from '../../store/qeboohStore';
 import { useChatStore } from '../../store/chatStore';
@@ -349,6 +351,8 @@ interface CaraEntry {
   renta: number;
   bonificacion: number;
   tarifaPublica: number;
+  /** Demo: 'inventario' (cada cara cobra su tarifa) o 'articulo' (tarifa fija). */
+  modoTarifa?: ModoTarifa | null;
   tarifaEfectiva?: number;
   descuento: number;
   precioTotal: number;
@@ -878,6 +882,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     renta: 0,
     bonificacion: 0,
     tarifaPublica: 0,
+    modoTarifa: 'inventario' as ModoTarifa,
     articuloBf: null as SAPArticulo | null,
   });
   const [tarifaPublicaInput, setTarifaPublicaInput] = useState<string>('');
@@ -1204,6 +1209,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         renta: 0,
         bonificacion: 0,
         tarifaPublica: 0,
+        modoTarifa: 'inventario',
         articuloBf: null,
       });
     }
@@ -1475,7 +1481,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const esIntercambio = artCode.startsWith('IN');
     const esEspecial = isEspecialArticle(artCode);
     const esServicio = isServicioCFArticle(artCode);
-    if (newCara.tarifaPublica <= 0 && !esCortesia && !esBonificacion && !esImpresion && !esIntercambio && !esEspecial && !esServicio) {
+    if (newCara.modoTarifa !== 'inventario' && newCara.tarifaPublica <= 0 && !esCortesia && !esBonificacion && !esImpresion && !esIntercambio && !esEspecial && !esServicio) {
       alert('La tarifa pública no puede ser 0. Por favor ingresa una tarifa válida.');
       return;
     }
@@ -1522,7 +1528,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // Calculate descuento: if renta=100, bonif=10, then descuento is 10/(100+10) = 9.09%
     const totalCaras = newCara.renta + newCara.bonificacion;
     const descuento = totalCaras > 0 ? (newCara.bonificacion / totalCaras) : 0;
-    const precioTotal = newCara.tarifaPublica * newCara.renta;
+    // Por inventario: el costo lo pone el back con la tarifa de cada cara reservada.
+    const precioTotal = newCara.modoTarifa === 'inventario' ? 0 : newCara.tarifaPublica * newCara.renta;
     // When BF pair: save tarifa efectiva (inversión ÷ total caras) instead of raw tarifa pública
     const hasBfPair = newCara.bonificacion > 0 && !!newCara.articuloBf;
     const tarifaToSave = (hasBfPair && totalCaras > 0)
@@ -1674,8 +1681,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         zonaMapa: zonaParaGuardar(newCara.zonaMapa),
         renta: rentaRT,
         bonificacion: grupoRtBf ? 0 : newCara.bonificacion, // If BF separate, RT has 0 bonif
-        tarifaPublica: newCara.tarifaPublica,
-        tarifaEfectiva: tarifaToSave,
+        tarifaPublica: newCara.modoTarifa === 'inventario' ? 0 : newCara.tarifaPublica,
+        modoTarifa: newCara.modoTarifa,
+        tarifaEfectiva: newCara.modoTarifa === 'inventario' ? 0 : tarifaToSave,
         descuento: descuento * 100,
         precioTotal,
         autorizacion_dg,
@@ -1823,6 +1831,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       renta: 0,
       bonificacion: 0,
       tarifaPublica: 0,
+      modoTarifa: 'inventario',
       articuloBf: null,
     });
   };
@@ -2002,6 +2011,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       renta: cara.renta,
       bonificacion: bfPair ? bfPair.renta : cara.bonificacion,
       tarifaPublica: cara.tarifaPublica,
+      modoTarifa: cara.modoTarifa ?? 'inventario',
       articuloBf: bfPair ? bfPair.articulo : null,
     });
     setTimeout(() => circuitFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
@@ -2029,6 +2039,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       renta: 0,
       bonificacion: 0,
       tarifaPublica: 0,
+      modoTarifa: 'inventario',
       articuloBf: null,
     });
   };
@@ -2315,8 +2326,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         caras: treatAsBf ? 0 : c.renta,
         nivel_socioeconomico: c.nse.join(','),
         formato: c.formato,
-        costo: c.precioTotal,
-        tarifa_publica: c.tarifaPublica,
+        costo: c.modoTarifa === 'inventario' ? 0 : c.precioTotal,
+        tarifa_publica: c.modoTarifa === 'inventario' ? 0 : c.tarifaPublica,
+        modo_tarifa: c.modoTarifa ?? null,
         inicio_periodo: c.periodoInicio,
         fin_periodo: c.periodoFin,
         // Horario diario solo para circuitos digitales (feature Horario inicio/fin).
@@ -2605,6 +2617,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
               : (Number(cara.bonificacion) || 0),
             tarifaPublica: (cara.caras || 0) > 0 ? (Number(cara.costo) || 0) / (cara.caras || 1) : Number(cara.tarifa_publica) || 0,
             tarifaEfectiva: Number(cara.tarifa_publica) || 0, // recalculated below with grupo_rt_bf
+            modoTarifa: modoTarifaDe((cara as { modo_tarifa?: unknown }).modo_tarifa),
             descuento: Number(cara.descuento) || 0,
             precioTotal: Number(cara.costo) || 0,
             grupo_rt_bf: cara.grupo_rt_bf || undefined,
@@ -3611,7 +3624,30 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   )}
                 </div>
 
-                {/* Row 1: Artículo (captura manual: operación + clave) */}
+                {/* Cómo se cobra (demo SANKOFA): por inventario o por artículo de tarifa fija */}
+                <div className="mb-4">
+                  <ModoTarifaSelector
+                    modo={newCara.modoTarifa}
+                    onModo={(modo) => setNewCara({ ...newCara, modoTarifa: modo, tarifaPublica: modo === 'inventario' ? 0 : newCara.tarifaPublica })}
+                    articuloClave={newCara.modoTarifa === 'articulo' ? (parsearArticulo(newCara.articulo?.ItemCode).clave || null) : null}
+                    onArticulo={(art) => {
+                      const op = newCara.articulo ? parsearArticulo(newCara.articulo.ItemCode).operacion : 'RT';
+                      setNewCara({
+                        ...newCara,
+                        articulo: componerArticulo(op, art.clave),
+                        formato: art.formato,
+                        tipo: (art.tipo === 'Digital' || art.tipo === 'Tradicional') ? art.tipo : newCara.tipo,
+                        tarifaPublica: art.tarifa,
+                      });
+                    }}
+                    plaza={newCara.plaza || undefined}
+                    formato={newCara.formato || undefined}
+                    tipo={newCara.tipo || undefined}
+                    isDark={isDark}
+                  />
+                </div>
+
+                {/* Row 1: Operación (captura manual: tipo + clave) */}
                 <div className="mb-4">
                   <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'} flex items-center gap-1 mb-1`}>
                     <Package className="h-3 w-3" />
@@ -3977,8 +4013,16 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
                   {/* Tarifa Publica - Editable. Display siempre con 2 decimales (6127 → 6127.00).
                       Usa type="text" porque type="number" descarta trailing zeros del valor mostrado. */}
+                  {newCara.modoTarifa === 'inventario' ? (
                   <div>
                     <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública</label>
+                    <div className={`w-full px-3 py-2 rounded-lg text-sm border ${isDark ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`} title="Cada cara reservada cobra la tarifa de su inventario">
+                      Por inventario
+                    </div>
+                  </div>
+                  ) : (
+                  <div>
+                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública{newCara.modoTarifa === 'articulo' ? ' (fija)' : ''}</label>
                     <input
                       type="text"
                       inputMode="decimal"
@@ -4001,10 +4045,12 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                         setNewCara({ ...newCara, tarifaPublica: parseFloat(normalized) || 0 });
                       }}
                       placeholder="0.00"
+                      readOnly={newCara.modoTarifa === 'articulo'}
                       disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT')}
                       className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-100 border-gray-200'} border rounded-lg text-emerald-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/50 disabled:opacity-40 disabled:cursor-not-allowed`}
                     />
                   </div>
+                  )}
                 </div>
 
                 {/* Row 4: NSE */}
@@ -4302,9 +4348,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                             );
                                           })()}
                                         </td>
-                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{formatCurrency(cara.tarifaPublica)}</td>
-                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>{formatCurrency(cara.tarifaEfectiva ?? cara.tarifaPublica)}</td>
-                                        <td className="px-2 py-2 text-xs text-right text-emerald-400 font-medium">{formatCurrency(precioTotal)}</td>
+                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{cara.modoTarifa === 'inventario' && !cara.esBf ? <span title="Cada cara reservada cobra la tarifa de su inventario">Por inventario</span> : formatCurrency(cara.tarifaPublica)}</td>
+                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>{cara.modoTarifa === 'inventario' && !cara.esBf ? '—' : formatCurrency(cara.tarifaEfectiva ?? cara.tarifaPublica)}</td>
+                                        <td className="px-2 py-2 text-xs text-right text-emerald-400 font-medium">{cara.modoTarifa === 'inventario' && !cara.esBf && !precioTotal ? <span title="Se calcula al reservar las caras">Al reservar</span> : formatCurrency(precioTotal)}</td>
                                         <td className="px-2 py-2 text-center">
                                           {(() => {
                                             // Mostrar estado real de cada circuito tal como esta en BD.
