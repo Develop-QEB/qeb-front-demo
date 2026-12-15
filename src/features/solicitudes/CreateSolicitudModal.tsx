@@ -1836,7 +1836,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       renta: 0,
       bonificacion: 0,
       articuloBf: null,
-      // Keep articulo, estado, ciudades, formato, tipo, nse, tarifaPublica
+      inventarioIds: [],
+      tarifasSel: [],
+      // Keep articulo, estado, ciudades, formato, tipo, nse, tarifaPublica, descuento, modoSeleccion
     });
   };
 
@@ -4070,6 +4072,16 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                           inicio_periodo: String(ini).slice(0, 10),
                           fin_periodo: String(fin).slice(0, 10),
                         };
+                      })()}
+                      excluir={(() => {
+                        // Caras ya elegidas en otros circuitos de esta propuesta que se enciman en fechas.
+                        const per = newCara.periodo ? availablePeriods.find(p => `${p.a_o}-${p.numero_catorcena}` === newCara.periodo) : undefined;
+                        const ini = String((tipoPeriodo === 'mensual' ? newCara.periodoInicioCustom : per?.fecha_inicio) || '').slice(0, 10);
+                        const fin = String((tipoPeriodo === 'mensual' ? newCara.periodoFinCustom : per?.fecha_fin) || '').slice(0, 10);
+                        if (!ini || !fin) return [];
+                        return caras
+                          .filter(c => c.id !== editingCaraId && String(c.periodoInicio).slice(0, 10) <= fin && String(c.periodoFin).slice(0, 10) >= ini)
+                          .flatMap(c => c.inventarioIds || []);
                       })()}
                       modo={newCara.modoSeleccion}
                       onModo={(modo) => setNewCara(prev => ({ ...prev, modoSeleccion: modo, inventarioIds: [], tarifasSel: [] }))}

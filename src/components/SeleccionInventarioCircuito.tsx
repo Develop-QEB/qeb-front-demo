@@ -24,6 +24,8 @@ interface Props {
   /** Se llama con las caras apartadas y sus tarifas. */
   onSeleccion: (ids: number[], piezas: PiezaLibre[]) => void;
   isDark: boolean;
+  /** Caras ya apartadas por otros circuitos de la misma propuesta (mismas fechas). */
+  excluir?: number[];
 }
 
 /** Un sitio = un punto en el mapa (las caras A/B de un muro comparten coordenadas). */
@@ -105,14 +107,20 @@ const etiquetaCara = (p: PiezaLibre, sitio: Sitio) => {
  *    (si pides 10 y solo hay 1, se aparta 1).
  *  - Elegir en el mapa: lista de sitios + mapa; tú eliges cuáles.
  */
-export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, descuento, seleccion, onSeleccion, isDark }: Props) {
+export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, descuento, seleccion, onSeleccion, isDark, excluir = [] }: Props) {
   const clave = circuito ? JSON.stringify(circuito) : '';
-  const { data: libres = [], isFetching } = useQuery({
+  const { data: libresTodas = [], isFetching } = useQuery({
     queryKey: ['disponibles-circuito', clave],
     queryFn: () => disponiblesDeCircuito(circuito!),
     enabled: !!circuito,
     staleTime: 30_000,
   });
+  const claveExcluir = excluir.join(',');
+  const libres = useMemo(() => {
+    const fuera = new Set(excluir);
+    return libresTodas.filter((p) => !fuera.has(p.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libresTodas, claveExcluir]);
 
   // Autoselección: las primeras N libres. Se avisa hacia arriba solo si cambia.
   const onSeleccionRef = useRef(onSeleccion);
