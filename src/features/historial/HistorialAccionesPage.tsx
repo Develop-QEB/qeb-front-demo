@@ -15,6 +15,7 @@ import { formatHistorialDetalles, formatValue, isPlainObject, limpiarMotivo } fr
 import { etiquetarEstatusEnTexto } from '../../lib/estatusLabels';
 import { ActividadComercialBoard } from './ActividadComercialBoard';
 import { FiltroMultiple } from '../../components/FiltroMultiple';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 function formatFechaHora(fecha: string): string {
   const d = new Date(fecha);
@@ -976,7 +977,7 @@ export function HistorialAccionesPage() {
                     const isPP = String(cara.formato ?? '').toUpperCase().includes('PUENTE PEATONAL');
                     return (
                       <Campo label={isPP ? 'Puente' : 'Cara'}>
-                        Artículo: {formatValue(cara.articulo)} · {formatValue(cara.caras)} {isPP ? 'puentes' : 'caras'}
+                        Operación: {cara.articulo ? mostrarOperacion(String(cara.articulo)) : formatValue(cara.articulo)} · {formatValue(cara.caras)} {isPP ? 'puentes' : 'caras'}
                       </Campo>
                     );
                   })()}
@@ -998,7 +999,7 @@ export function HistorialAccionesPage() {
                   )}
 
                   {!!obj['campaña'] && <Campo label="Campaña">{formatValue(obj['campaña'])}</Campo>}
-                  {!!obj.articulo && <Campo label="Artículo">{formatValue(obj.articulo)}</Campo>}
+                  {!!obj.articulo && <Campo label="Operación">{mostrarOperacion(String(obj.articulo))}</Campo>}
                   {!obj.rechazadoPor && !!obj.motivo && <Campo label="Motivo">{limpiarMotivo(obj.motivo) || 'no especificado'}</Campo>}
                   {obj.reservas_eliminadas != null && (
                     <Campo label="Reservas eliminadas"><span className="text-red-400 font-medium">{formatValue(obj.reservas_eliminadas)}</span></Campo>

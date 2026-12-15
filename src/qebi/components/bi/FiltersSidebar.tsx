@@ -83,7 +83,7 @@ export function FiltersSidebar({
         <p className="mt-1.5 text-[11px] leading-snug text-zinc-400 dark:text-zinc-500">{(filtros.bases ?? []).length ? '' : 'Vacío = todas las bases.'}</p>
       </Filtro>
 
-      <Filtro etiqueta="Tipo de artículo">
+      <Filtro etiqueta="Tipo de operación">
         <div className="grid grid-cols-2 gap-2">
           {TIPOS_OPC.map(([v, l]) => (
             <BotonFiltro key={v} activo={(filtros.tipos ?? []).includes(v)} onClick={() => toggleArr('tipos', v)}>{l}</BotonFiltro>

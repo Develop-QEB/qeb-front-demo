@@ -110,6 +110,7 @@ import { exportVersionarioArtesMulti } from '../../utils/exportVersionarioArtes'
 import * as XLSX from 'xlsx';
 import { CargaCsvModal } from './CargaCsvModal';
 import { MARCA } from '../../config/marca';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Convierte URLs en texto plano a <a> clickables. Mantiene el texto restante
 // como string para no escapar el contenido. Usado en la bitácora de comentarios
@@ -7472,13 +7473,13 @@ function TaskDetailModal({
               {task.contenido && (
                 <div className="bg-zinc-900/50 rounded-lg border border-blue-500/20">
                   <div className="px-4 py-3 border-b border-border">
-                    <h4 className="text-sm font-medium text-blue-300">Artículos de la Orden</h4>
+                    <h4 className="text-sm font-medium text-blue-300">Operaciones de la Orden</h4>
                   </div>
                   <div className="p-3">
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b border-border/30 text-left">
-                          <th className="p-2 font-medium text-blue-300">Artículo</th>
+                          <th className="p-2 font-medium text-blue-300">Operación</th>
                           <th className="p-2 font-medium text-blue-300">Formato</th>
                           <th className="p-2 font-medium text-blue-300">Impresiones</th>
                           <th className="p-2 font-medium text-blue-300">Ciudad</th>
@@ -13212,18 +13213,18 @@ function OrdenImpresionModal({
             </div>
             <button onClick={onClose} className="p-1 hover:bg-zinc-700 rounded"><X className="h-4 w-4" /></button>
           </div>
-          <p className="text-xs text-zinc-400 mt-1">{selectedItems.length} artículo(s) seleccionado(s)</p>
+          <p className="text-xs text-zinc-400 mt-1">{selectedItems.length} operación(s) seleccionado(s)</p>
         </div>
 
         <div className="p-5 space-y-4">
           {/* Artículos seleccionados */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Artículos</label>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Operaciones</label>
             <div className="bg-zinc-900/50 rounded-lg border border-border max-h-32 overflow-y-auto">
               {selectedItems.map(item => (
                 <div key={item.id} className="flex items-center gap-2 px-3 py-1.5 border-b border-border/30 last:border-0">
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/20 text-blue-300">
-                    {item.articulo || item.codigo_unico}
+                    {mostrarOperacion(item.articulo) || item.codigo_unico}
                   </span>
                   <span className="text-[10px] text-zinc-400">{item.mueble || '-'}</span>
                   <span className="ml-auto text-[10px] font-bold text-amber-300">{item.caras_totales} imp.</span>
@@ -20341,7 +20342,7 @@ export function TareaSeguimientoPage() {
                     ? 'Sin artes para revisar'
                     : activeMainTab === 'impresiones'
                     ? activeEstadoImpresionTab === 'orden_impresion'
-                      ? 'Sin artículos de impresión'
+                      ? 'Sin operaciones de impresión'
                       : 'Sin impresiones pendientes'
                     : inventoryArteData.length > 0
                       ? 'Aun no hay artes aprobados'
@@ -20362,7 +20363,7 @@ export function TareaSeguimientoPage() {
                       : 'No hay artes de tipo ' + activeFormat + ' para revisar'
                     : activeMainTab === 'impresiones'
                     ? activeEstadoImpresionTab === 'orden_impresion'
-                      ? 'Los artículos de impresión aparecerán aquí cuando tengan APS asignado'
+                      ? 'Las operaciones de impresión aparecerán aquí cuando tengan APS asignado'
                       : 'Crea una tarea de Impresion desde "Revisar y Aprobar" para ver items aqui'
                     : inventoryArteData.length > 0
                       ? 'Primero aprueba los artes en "Revisar y Aprobar" para que aparezcan aqui'
@@ -20381,7 +20382,7 @@ export function TareaSeguimientoPage() {
                       <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-500/20 rounded-lg border border-blue-500/30">
                         <CheckCircle2 className="h-4 w-4 text-blue-400" />
                         <span className="text-sm font-medium text-blue-300">
-                          {selectedInventoryIds.size} artículo(s) seleccionado(s)
+                          {selectedInventoryIds.size} operación(s) seleccionado(s)
                         </span>
                       </div>
                       <button
@@ -20428,7 +20429,7 @@ export function TareaSeguimientoPage() {
                         </th>
                         {[
                           { field: 'codigo_unico', label: 'Código Único' },
-                          { field: 'articulo', label: 'Artículo' },
+                          { field: 'articulo', label: 'Operación' },
                           { field: 'mueble', label: 'Formato' },
                           { field: 'caras_totales', label: 'Impresiones' },
                           { field: 'plaza', label: 'Ciudad' },
@@ -20469,7 +20470,7 @@ export function TareaSeguimientoPage() {
                           </td>
                           <td className="p-2">
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/20 text-blue-300">
-                              {item.articulo || item.codigo_unico || '-'}
+                              {mostrarOperacion(item.articulo) || item.codigo_unico || '-'}
                             </span>
                           </td>
                           <td className="p-2 text-zinc-300 text-[10px]">{item.mueble || '-'}</td>

@@ -505,7 +505,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
           { header: 'Estatus', key: 'estatus', width: 18 },
           { header: '¿Ocupa?', key: 'ocupa', width: 9 },
           { header: 'Arte', key: 'arte', width: 22 },
-          { header: 'Artículo', key: 'articulo', width: 16 },
+          { header: 'Operación', key: 'articulo', width: 16 },
           { header: 'Dónde está', key: 'donde', width: 40 },
           { header: 'Campaña ID', key: 'campana_id', width: 12 },
           { header: 'Propuesta ID', key: 'propuesta_id', width: 13 },
@@ -834,7 +834,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                   · <strong>Sólo las ventas ({ESTATUS_VENTA.join(' / ')}) cuentan aquí.</strong> Los {ESTATUS_TENTATIVO.length} apartados
                   {' '}({ESTATUS_TENTATIVO.join(' / ')}) no bloquean nada y pueden encimarse a propósito: eso no es conflicto.
                 </div>
-                <div>· <strong>Impresión (artículos IM-)</strong> no ocupa la cara: es producción, no renta. Queda fuera del conteo y el botón de limpieza nunca la toca.</div>
+                <div>· <strong>Impresión (operaciones IM-)</strong> no ocupa la cara: es producción, no renta. Queda fuera del conteo y el botón de limpieza nunca la toca.</div>
                 <div>· <strong>Digitales</strong> quedan fuera: varias campañas comparten pantalla, es normal.</div>
                 <div>
                   · <strong>«Con Arte» y «Sin Arte» no son formas de ocupar:</strong> son estado del arte
@@ -1187,7 +1187,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                                   <tr>
                                     <th className="px-2 py-1.5 text-left font-medium w-32" title="Como esta vendida la cara. Es lo unico que define la ocupacion.">Estatus</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-32" title="Estado del arte (gestor de artes). No influye en la ocupacion.">Arte</th>
-                                    <th className="px-2 py-1.5 text-left font-medium w-28">Articulo</th>
+                                    <th className="px-2 py-1.5 text-left font-medium w-28">Operación</th>
                                     <th className="px-2 py-1.5 text-left font-medium">Donde esta</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-44">Periodo del circuito</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-32" title="Cuándo se apartó o vendió la pieza (reservas.fecha_reserva). En una doble venta dice quién llegó primero.">Fecha reserva</th>

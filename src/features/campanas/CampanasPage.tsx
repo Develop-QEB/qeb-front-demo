@@ -65,6 +65,7 @@ import { loadVistaFijaModulo, saveVistaFijaModulo } from '../../lib/vistaFija';
 import { CampanaAcciones } from './CampanaAcciones';
 import { DisponibilidadModal } from '../propuestas/DisponibilidadModal';
 import api from '../../lib/api';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 const STATIC_URL = API_URL.replace(/\/api$/, '');
@@ -312,7 +313,7 @@ const CAMPANA_FILTER_FIELDS: FilterFieldConfig[] = [
   { field: 'nombre', label: 'Nombre', type: 'string' },
   { field: 'cliente_nombre', label: 'Cliente', type: 'string' },
   { field: 'status', label: 'Estatus', type: 'string' },
-  { field: 'articulo', label: 'Artículo', type: 'string' },
+  { field: 'articulo', label: 'Operación', type: 'string' },
   { field: 'formatos', label: 'Formato', type: 'string' },
   { field: 'creador_nombre', label: 'Creador', type: 'string' },
   { field: 'T0_U_Asesor', label: 'Asesor', type: 'string' },
@@ -2680,7 +2681,7 @@ export function CampanasPage() {
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Articulo', 'Vendedor',
+        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas'
@@ -2746,7 +2747,7 @@ export function CampanasPage() {
                 String(aps),
                 String(item.aps ?? ''),
                 String(cuic),
-                item.articulo || '',
+                mostrarOperacion(item.articulo),
                 vendedor,
                 descripcion,
                 ...periodoCols(item.inicio_periodo || campana.fecha_inicio, item.fin_periodo || campana.fecha_fin),
@@ -3444,7 +3445,7 @@ export function CampanasPage() {
                 ))}
                 <input
                   type="text"
-                  placeholder={searchTags.length === 0 ? 'Buscar campaña, cliente, asesor, artículo, marca, plaza, código inventario... (Enter para agregar)' : 'Agregar filtro...'}
+                  placeholder={searchTags.length === 0 ? 'Buscar campaña, cliente, asesor, operación, marca, plaza, código inventario... (Enter para agregar)' : 'Agregar filtro...'}
                   className={`flex-1 min-w-[120px] bg-transparent border-none outline-none text-sm ${isDark ? 'text-white placeholder:text-zinc-500' : 'text-gray-900 placeholder:text-gray-400'}`}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}

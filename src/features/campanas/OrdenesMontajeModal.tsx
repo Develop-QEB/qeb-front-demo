@@ -16,6 +16,7 @@ import { useThemeStore } from '../../store/themeStore';
 import { udcZonaDeArticulo, esArticuloUDC } from '../../lib/udc';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import * as XLSX from 'xlsx';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Una fila es digital según el tipo del inventario (`tradicional_digital`); si
 // no viene (dato sucio), según el código del artículo (contiene "DIG").
@@ -363,7 +364,7 @@ const CAT_FILTER_FIELDS: FilterFieldConfig[] = [
   { field: 'asesor', label: 'Asesor' },
   { field: 'cliente', label: 'Cliente' },
   { field: 'campania', label: 'Campaña' },
-  { field: 'numero_articulo', label: 'Artículo' },
+  { field: 'numero_articulo', label: 'Operación' },
   { field: 'negociacion', label: 'Negociación' },
 ];
 
@@ -392,7 +393,7 @@ const CAT_GROUPINGS: { field: CATGroupByField; label: string }[] = [
   { field: 'plaza', label: 'Plaza' },
   { field: 'cliente', label: 'Cliente' },
   { field: 'campania', label: 'Campaña' },
-  { field: 'numero_articulo', label: 'Artículo' },
+  { field: 'numero_articulo', label: 'Operación' },
 ];
 
 // INVIAN Grouping options
@@ -1437,8 +1438,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Cliente Comercial': item.cliente || '',
         'Marca': item.marca || '',
         'Campaña': item.campania || '',
-        'Número de artículo': item.numero_articulo || '',
-        'Articulo': negociacionLabel(item.negociacion),
+        'Detalle de operación': mostrarOperacion(item.numero_articulo),
+        'Operación': negociacionLabel(item.negociacion),
         [carasKeyCAT]: Number(item.caras) || 0,
         'Suma de Tarifa': Number(item.tarifa) || 0,
         'Suma de Monto Total': Number(item.monto_total) || 0,
@@ -1463,7 +1464,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Cliente': item.cliente || '',
         'Marca': item.marca || '',
         'Campaña': item.campania || '',
-        'Artículo': item.numero_articulo || '',
+        'Operación': mostrarOperacion(item.numero_articulo),
         'Negociación': item.negociacion || '',
         [carasKeyOD]: Number(item.caras) || 0,
         'Tarifa': Number(item.tarifa) || 0,
@@ -1489,7 +1490,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Cliente': item.cliente || '',
         'Marca': item.marca || '',
         'Campaña': item.campania || '',
-        'Artículo': item.numero_articulo || '',
+        'Operación': mostrarOperacion(item.numero_articulo),
         'Negociación': item.negociacion || '',
         'Caras': Number(item.caras) || 0,
         'ZONA': udcZonaDeArticulo(item.numero_articulo),
@@ -1517,7 +1518,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Cliente': item.cliente || '',
         'Marca': item.marca || '',
         'Campaña': item.campania || '',
-        'No. Artículo': item.numero_articulo || '',
+        'Operación': mostrarOperacion(item.numero_articulo),
         'Negociación': item.negociacion || '',
         [carasKeyDig]: item.caras || 0,
         'Tarifa': Number(item.tarifa) || 0,
@@ -1595,7 +1596,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
           'Tipo Inventario': item.tradicional_digital || '',
           'Tipo de Distribución': item.TipoDistribucion || '',
           'Reproducciones': item.Reproducciones || '',
-          'Artículo': item.numero_articulo || '',
+          'Detalle de operación': mostrarOperacion(item.numero_articulo),
         };
       });
 
@@ -2301,7 +2302,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
             ))}
             <input
               type="text"
-              placeholder={searchTags.length === 0 ? 'Buscar por id, cliente, asesor, campaña, artículo, plaza... (Enter para agregar)' : 'Agregar filtro...'}
+              placeholder={searchTags.length === 0 ? 'Buscar por id, cliente, asesor, campaña, operación, plaza... (Enter para agregar)' : 'Agregar filtro...'}
               className={`flex-1 min-w-[120px] bg-transparent border-none outline-none text-sm ${isDark ? 'text-white placeholder:text-zinc-500' : 'text-gray-900 placeholder:text-gray-400'}`}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -2354,8 +2355,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Marca</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Campaña</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Nº Artículo</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Artículo</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Nº Operación</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Operación</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-purple-300 uppercase tracking-wider">{filteredCATData.length > 0 && filteredCATData.every(i => (i.tipo || '').toUpperCase().includes('PUENTE PEATONAL')) ? 'Puentes' : 'Caras'}</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Tarifa</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Monto Total</th>
@@ -2448,7 +2449,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Marca</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">U. Negocio</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Campaña</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Artículo</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Operación</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Negociación</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-sky-300 uppercase tracking-wider">{filteredOcupacionDigitalData.length > 0 && filteredOcupacionDigitalData.every(i => (i.tipo || '').toUpperCase().includes('PUENTE PEATONAL')) ? 'Puentes' : 'Caras'}</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Tarifa</th>
@@ -2540,7 +2541,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Marca</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Campaña</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Artículo</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Operación</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Negociación</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Caras</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Zona</th>
@@ -2635,8 +2636,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Marca</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Campaña</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Nº Artículo</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Artículo</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Nº Operación</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Operación</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-orange-300 uppercase tracking-wider">{filteredDigitalData.length > 0 && filteredDigitalData.every(i => (i.tipo || '').toUpperCase().includes('PUENTE PEATONAL')) ? 'Puentes' : 'Caras'}</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Tarifa</th>
                     <th className="px-3 py-3 text-right text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Monto Total</th>
@@ -2883,7 +2884,7 @@ const CATRow = React.memo(function CATRow({ item, isDark, showApsEspecifico = fa
       <td className={`px-3 py-2 text-xs ${isDark ? 'text-zinc-300' : 'text-gray-700'} max-w-[120px] truncate`} title={item.cliente || ''}>{item.cliente || '-'}</td>
       <td className={`px-3 py-2 text-xs ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{item.marca || '-'}</td>
       <td className={`px-3 py-2 text-xs ${isDark ? 'text-white' : 'text-gray-900'} font-medium max-w-[150px] truncate`} title={item.campania || ''}>{item.campania || '-'}</td>
-      <td className="px-3 py-2 text-xs text-violet-300 font-mono">{item.numero_articulo || '-'}</td>
+      <td className="px-3 py-2 text-xs text-violet-300 ">{mostrarOperacion(item.numero_articulo) || '-'}</td>
       <td className="px-3 py-2">
         <span className={`px-2 py-0.5 rounded-full text-[10px] border ${negociacionColor}`}>
           {negociacionLabel}

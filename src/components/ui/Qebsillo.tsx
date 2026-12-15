@@ -430,7 +430,7 @@ export function QEBooh() {
                   ? (a.datos.modo === 'disponibilidad' ? 'Abrir disponibilidad prellenada' : 'Abrir cotización prellenada')
                   : a.tipo === 'agregar_circuitos'
                   ? `Agregar ${a.datos.circuitos.length} circuitos al formulario`
-                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}
+                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar esta operación')}
               </span>
               <span className="block text-xs text-white/80 truncate">
                 {a.tipo === 'prefill_solicitud'

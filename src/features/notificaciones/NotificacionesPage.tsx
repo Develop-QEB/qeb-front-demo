@@ -38,6 +38,7 @@ import { inventariosService } from '../../services/inventarios.service';
 import { TAREA_TIPO_VIGENCIA_BLOQUEO, esInventarioBloqueado, describirVigencia } from '../../lib/bloqueoInventario';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { MESES_LARGO } from '../../lib/periodos';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Clave de periodo de una cara de autorización. Con PERIODOS_LIBRES el back no
 // resuelve catorcena (llega null), así que se agrupa por el rango exacto de fechas.
@@ -2390,7 +2391,7 @@ function ApprovalModal({
               <div className="flex flex-wrap gap-1.5">
                 {carasAEliminar.map(c => (
                   <span key={c.id} className={`text-[10px] sm:text-xs px-2 py-0.5 rounded border font-medium ${isDark ? 'bg-red-500/10 border-red-500/30 text-red-200' : 'bg-white border-red-200 text-red-700'}`}>
-                    {c.articulo || c.clave || `#${c.id}`}{(c.estados || c.ciudad) ? ` · ${c.estados || c.ciudad}` : ''}{c.catorcena ? ` · ${c.catorcena}` : ''}
+                    {mostrarOperacion(c.articulo) || c.clave || `#${c.id}`}{(c.estados || c.ciudad) ? ` · ${c.estados || c.ciudad}` : ''}{c.catorcena ? ` · ${c.catorcena}` : ''}
                   </span>
                 ))}
               </div>
@@ -2450,7 +2451,7 @@ function ApprovalModal({
                   <table className="w-full min-w-[820px]">
                     <thead className={isDark ? 'bg-zinc-800/70' : 'bg-gray-50'}>
                       <tr>
-                        <th className={`px-3 py-2.5 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-400'} uppercase`}>Artículo</th>
+                        <th className={`px-3 py-2.5 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-400'} uppercase`}>Operación</th>
                         <th className={`px-3 py-2.5 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-400'} uppercase`}>Plaza</th>
                         <th className={`px-3 py-2.5 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-400'} uppercase`}>Tipo</th>
                         <th className={`px-3 py-2.5 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-400'} uppercase`}>Caras</th>
@@ -2557,7 +2558,7 @@ function ApprovalModal({
                             {(entry.detalles.cambios as { articulo: string; label: string; antes: string; despues: string }[]).map((c: { articulo: string; label: string; antes: string; despues: string }, i: number) => (
                               <div key={i} className={`rounded-lg border ${isDark ? 'border-zinc-700/50' : 'border-gray-200'} overflow-hidden`}>
                                 <div className={`px-2.5 py-1 text-[10px] font-medium ${isDark ? 'bg-zinc-800/50 text-zinc-400' : 'bg-gray-50 text-gray-500'}`}>
-                                  {c.articulo} · {c.label}
+                                  {mostrarOperacion(c.articulo)} · {c.label}
                                 </div>
                                 <div className="grid grid-cols-2 divide-x divide-zinc-700/30">
                                   <div className="px-2.5 py-1.5 bg-red-500/5">

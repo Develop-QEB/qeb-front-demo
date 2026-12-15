@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useThemeStore } from '../../store/themeStore';
 import { campanasService } from '../../services/campanas.service';
+import { mostrarOperacion } from '../../lib/articuloManual';
 import {
   reorganizarOcupacionService,
   CampanaRO,
@@ -556,7 +557,7 @@ export function ReorganizarOcupacionModal({ open, onClose }: Props) {
                             {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                             <div>
                               <div className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                                {c.formato || 'Sin formato'} · {c.articulo || 'sin artículo'}
+                                {c.formato || 'Sin formato'} · {mostrarOperacion(c.articulo) || 'sin operación'}
                               </div>
                               <div className={`text-[11px] ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
                                 {fmtDate(c.inicio_periodo)} – {fmtDate(c.fin_periodo)} · {c.tipo || 'Tradicional'}
@@ -620,7 +621,7 @@ export function ReorganizarOcupacionModal({ open, onClose }: Props) {
                   <Layers className={`h-4 w-4 ${isDark ? 'text-cyan-400' : 'text-cyan-600'}`} />
                   <div className="flex-1">
                     <div className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                      {circuitoSeleccionado.formato} · {circuitoSeleccionado.articulo}
+                      {circuitoSeleccionado.formato} · {mostrarOperacion(circuitoSeleccionado.articulo)}
                     </div>
                     <div className={`text-[11px] ${isDark ? 'text-cyan-300/70' : 'text-cyan-700/80'}`}>
                       {fmtDate(circuitoSeleccionado.inicio_periodo)} – {fmtDate(circuitoSeleccionado.fin_periodo)} · {circuitoSeleccionado.inventarios_actuales}/{circuitoSeleccionado.caras_totales} caras

@@ -64,17 +64,17 @@ PASO 2 - Campaña:
 - Descripción Tráfico (requerido) y Notas Dirección (requerido, texto libre).
 
 PASO 3 - Asignar Circuitos (formulario 'Agregar Circuito'):
-- Artículo de captura manual: se elige la Operación (Renta, Cortesía, Intercambio, Impresión o Ejecución especial) y se escribe una Clave libre (ej. 'Parabús Zona Norte'). Se guarda como PREFIJO-CLAVE con RT, CT, IN, IM o ES (ej. RT-PARABUS-ZONA-NORTE). En Renta la bonificación se registra sola como su pareja BF-<clave>.
+- Operación de captura manual: se elige el tipo (Renta, Cortesía, Intercambio, Impresión o Producción activación) y se escribe una Clave libre (ej. 'Parabús Zona Norte'). Se guarda como PREFIJO-CLAVE con RT, CT, IN, IM o ES (ej. RT-PARABUS-ZONA-NORTE). En Renta la bonificación se registra sola como su pareja BF-<clave>.
 - Plaza, Ciudad (opcional), Formato (multi-select) y Tipo (Tradicional o Digital), todos a mano.
 - Mes (dentro de los meses de la campaña) y Fecha Inicio / Fecha Fin del circuito (fechas libres). Si el tipo es Digital también se piden Hora inicio y Hora fin.
-- Caras: la etiqueta cambia según la operación ('Caras', 'Caras en Cortesía', 'Impresiones', 'Intercambio', 'Ejec. Especiales').
+- Caras: la etiqueta cambia según la operación ('Caras', 'Caras en Cortesía', 'Impresiones', 'Intercambio', 'Producción activación').
 - Bonificación: se oculta en Cortesía y se deshabilita en Impresión, Intercambio y Ejecución especial; máximo = caras de renta.
 - Tarifa Pública: se captura a mano (deshabilitada en Cortesía).
 - Nivel Socioeconómico: multi-toggle.
 - Vista previa del cálculo: Inversión (caras × tarifa), caras totales (renta + bonificación) y Tarifa Efectiva. Botones 'Agregar Circuito' / 'Actualizar Circuito' y 'Limpiar Campos'.
 
 PASO 4 - Resumen:
-- Cliente (ID Cliente, Marca, Producto), Campaña (nombre, número de circuitos y fechas 'Mes año a Mes año'), totales (Renta, Bonificación, Total Caras, Inversión), 'Desglose por Periodo' con los artículos de cada periodo, y Asignados.
+- Cliente (ID Cliente, Marca, Producto), Campaña (nombre, número de circuitos y fechas 'Mes año a Mes año'), totales (Renta, Bonificación, Total Caras, Inversión), 'Desglose por Periodo' con las operaciones de cada periodo, y Asignados.
 - Archivo (opcional; las imágenes muestran vista previa) y casilla 'Impresión incluida' (indica que la solicitud incluye la impresión del material).
 - 'Crear Solicitud' (verde) deshabilitado si falta cliente, circuitos o asignados, o si hay circuitos fuera del rango de la campaña.
 No hay autorizaciones por precio ni por descuento: los circuitos quedan aprobados al guardar.
@@ -104,7 +104,7 @@ TABLERO: una columna por estatus (Abierto, Atendido, Ajuste Comercial, Ajuste CT
 MENÚ 'ORDENAR' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja), 'Presupuesto' (Alto / Bajo, por inversión) y 'Último cambio' (Nueva / Vieja; default del tablero: arriba lo que cambió de estatus o se editó más recientemente; dentro se elige qué cambios cuentan). Además el chip 'Solo incompletos' (menos reservas que caras esperadas). Al elegir un orden distinto de 'Fecha de creación · Nueva' la tabla deja de paginar y muestra todo el universo ordenado, porque ordenar solo la página visible daría un orden falso.
 VISTAS GUARDADAS (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Desglose y Tablero): una vista guarda con nombre TODO lo configurado: filtros de la barra (estatus, historial, agrupación, filtros avanzados, búsqueda), orden, 'Solo incompletos' y columnas del tablero (el selector de columnas sigue sobre el tablero). Puede aplicarlas (dejan la barra exactamente así), renombrarlas, actualizarlas y borrarlas, y marcar UNA como FIJA (estrella): esa se aplica sola cada vez que entra al módulo. Se guardan por usuario en localStorage del navegador, así que NO lo siguen si cambia de equipo o navegador.
 Columnas de la tabla: ID (morado), Fecha Creación, Marca, Creador (avatar), Campaña, Asignados (primeros 2 + '+N'), Inversión (ámbar, moneda), Inicio, Fin (fechas del periodo), Estatus (badge clickeable; puede llevar el aviso 'Incompleta' si faltan reservas), Acciones.
-EDITAR CIRCUITO (modal de inventario, también en Campañas): Plazas y Formatos se bloquean cuando el circuito ya tiene inventario reservado, porque las reservas se eligieron con esos filtros. EXCEPCIÓN: los roles de Tráfico SÍ pueden editar FORMATOS con reservas (la etiqueta dice '(con inventario reservado)'); Plazas sigue bloqueado para todos. Cambiar el formato NO libera reservas (cambiar fechas o artículo sí las libera).
+EDITAR CIRCUITO (modal de inventario, también en Campañas): Plazas y Formatos se bloquean cuando el circuito ya tiene inventario reservado, porque las reservas se eligieron con esos filtros. EXCEPCIÓN: los roles de Tráfico SÍ pueden editar FORMATOS con reservas (la etiqueta dice '(con inventario reservado)'); Plazas sigue bloqueado para todos. Cambiar el formato NO libera reservas (cambiar fechas o operación sí las libera).
 
 Estatus de la propuesta:
 - Abierto: recién creada desde una solicitud atendida; Tráfico empieza a asignar inventario.
@@ -131,7 +131,7 @@ BLOQUEOS:
 Flujo: la solicitud Aprobada se atiende > se crea la Propuesta (Abierto) > Tráfico asigna inventario > ajustes si hacen falta > Confirmar venta > se comparte con el cliente > se Aprueba > el sistema crea la Campaña automáticamente.`,
 
   'Propuestas:Asignar Inventario Propuesta': `El usuario tiene abierto el modal de asignación de inventario de una propuesta.
-Panel de circuitos: lista de circuitos (artículo, plaza, formato, tipo, NSE, fechas) con totales de caras (Flujo, Contraflujo, Bonificación) e indicador de completitud: check verde (completo), alerta amarilla (parcial), X roja (sin reservas). Botón 'Agregar Circuito' y edición/eliminación por circuito.
+Panel de circuitos: lista de circuitos (operación, plaza, formato, tipo, NSE, fechas) con totales de caras (Flujo, Contraflujo, Bonificación) e indicador de completitud: check verde (completo), alerta amarilla (parcial), X roja (sin reservas). Botón 'Agregar Circuito' y edición/eliminación por circuito.
 'Buscar Inventario' (por circuito): tabla + mapa del inventario disponible en las fechas del circuito. Filtros: búsqueda, Flujo (con periodos por fechas se reserva como Flujo), Únicos, Únicos Digitales, Spot único, Isla, filtros avanzados, Agrupar (modo Distancia por GPS con radios de 100 m a 3 km, o modo Listado; tamaño de grupo 2-50, default 10), Filtro POI, carga por CSV (con plantilla) y exclusión por categoría de cliente (por distancia o contracara). Botón 'Reservar' para los seleccionados; pestañas Historial y Capas.
 Mapa interactivo: espacios como pins. Verde = disponible, naranja = reservado por esta propuesta, gris = reservado por otra o No Disponible/Inhabilitado.
 
@@ -143,7 +143,7 @@ REGLAS IMPORTANTES DEL MODAL:
 - Eliminar un circuito es directo; no requiere autorización.
 - No hay autorizaciones por precio ni por descuento: editar tarifas o caras no dispara aprobaciones.
 
-Reservas incompletas: no bloquean pasar a 'Confirmar venta'; solo muestran un aviso ámbar informativo. Los artículos de Impresión (IM) nunca requieren reservas.`,
+Reservas incompletas: no bloquean pasar a 'Confirmar venta'; solo muestran un aviso ámbar informativo. Las operaciones de Impresión (IM) nunca requieren reservas.`,
 
   // ─────────────────────────── CAMPAÑAS ───────────────────────────
   'Campanas': `El usuario está en el módulo de Campañas (lista de campañas activas y pasadas).
@@ -213,7 +213,7 @@ Botón 'Filtros' con:
 - 'Aplicar mes actual' (llena Desde/Hasta con el mes en curso) y Periodo de Fechas (Desde / Hasta).
 - Ordenar por y Agrupar por.
 Además: buscador, contador de registros y botón 'Exportar' (Excel de la pestaña activa).
-Las tablas de ocupación muestran plaza, tipo, asesor comercial, APS, ID Cliente, fechas de inicio y fin, cliente, marca, campaña, artículo, tarifa y monto total, entre otras columnas.`,
+Las tablas de ocupación muestran plaza, tipo, asesor comercial, APS, ID Cliente, fechas de inicio y fin, cliente, marca, campaña, operación, tarifa y monto total, entre otras columnas.`,
 
   'Campanas:Re-impresión': `El usuario tiene abierto el modal 'Re-impresión por Incidencia'.
 Se usa cuando un arte ya instalado necesita reimprimirse por un daño o incidencia.
@@ -247,7 +247,7 @@ Son 5 PESTAÑAS (cada rol ve las que su permiso le permite), en este orden:
 
 3. PROGRAMACIÓN (ícono Monitor): solo espacios DIGITALES. Sub-pestañas En Programación / Programado. Tareas de programación de artes digitales con indicaciones por archivo.
 
-4. IMPRESIONES (ícono Printer): solo espacios TRADICIONALES. Sub-pestañas Orden de Impresión / En Impresión / Pendiente Recepción / Recibido. Desde aquí se crea la Orden de Impresión para los artículos de Impresión (IM).
+4. IMPRESIONES (ícono Printer): solo espacios TRADICIONALES. Sub-pestañas Orden de Impresión / En Impresión / Pendiente Recepción / Recibido. Desde aquí se crea la Orden de Impresión para las operaciones de Impresión (IM).
 
 5. VALIDAR INSTALACIÓN (ícono Camera): sub-pestañas Por Instalar / Instaladas / Testigo. Se suben y revisan las fotos testigo (evidencia fotográfica de la instalación) para confirmar que el arte se instaló bien. Desde aquí también se crean tareas de Re-impresión por incidencia.
 
@@ -406,7 +406,7 @@ NO requiere autenticación: cualquiera con el link puede ver.
 
 ELEMENTOS:
 - Encabezado con la marca configurada (logo genérico de QEB o el logo del cliente) y colores neutros, nombre de la propuesta, cliente y periodo.
-- Resumen de la propuesta y listado de ubicaciones/circuitos (código, formato, ciudad, caras, tarifa) agrupado por periodo y por artículo.
+- Resumen de la propuesta y listado de ubicaciones/circuitos (código, formato, ciudad, caras, tarifa) agrupado por periodo y por operación.
 - Filtros y búsqueda rápida.
 - Acceso a la vista de mapa (/cliente/propuesta/:id/mapa).
 

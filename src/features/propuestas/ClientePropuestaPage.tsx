@@ -38,6 +38,7 @@ import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
 import { colorImpactos, fmtEntero, fmtFrecuencia, ESCALA_IMPACTOS } from '../audiencia/formato';
 import { MiniaturaSitio } from './fichasProveedor';
 import { useFichaLightbox } from './useFichaLightbox';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Paleta de marca (config/marca.ts)
 const COLOR_PRIMARIO = MARCA.colores.primario;
@@ -166,7 +167,7 @@ const FILTER_FIELDS_TODOS: FilterFieldConfig[] = [
   { field: 'plaza', label: 'Plaza', type: 'string' },
   { field: 'tipo_de_cara', label: 'Tipo', type: 'string' },
   { field: 'formato', label: 'Formato', type: 'string' },
-  { field: 'articulo', label: 'Articulo', type: 'string' },
+  { field: 'articulo', label: 'Operación', type: 'string' },
   { field: 'numero_catorcena', label: 'Catorcena', type: 'number' },
   { field: 'caras_totales', label: 'Caras', type: 'number' },
   { field: 'tarifa_publica', label: 'Tarifa', type: 'number' },
@@ -433,7 +434,7 @@ export function ClientePropuestaPage() {
 
     filteredInventario.forEach(item => {
       const catKey = formatInicioPeriodo(item, tipoPeriodo);
-      const artKey = item.articulo || 'Sin articulo';
+      const artKey = item.articulo || 'Sin operación';
       if (!catorcenaMap.has(catKey)) catorcenaMap.set(catKey, new Map());
       const artMap = catorcenaMap.get(catKey)!;
       if (!artMap.has(artKey)) artMap.set(artKey, []);
@@ -831,7 +832,7 @@ export function ClientePropuestaPage() {
       const grouped: Record<string, Record<string, typeof inventario>> = {};
       inventario.forEach(item => {
         const catKey = formatInicioPeriodo(item, tipoPeriodo);
-        const artKey = item.articulo || 'Sin articulo';
+        const artKey = item.articulo || 'Sin operación';
         if (!grouped[catKey]) grouped[catKey] = {};
         if (!grouped[catKey][artKey]) grouped[catKey][artKey] = [];
         grouped[catKey][artKey].push(item);
@@ -871,7 +872,7 @@ export function ClientePropuestaPage() {
           doc.setFont('helvetica', 'bold');
           doc.setTextColor(255, 255, 255);
           const groupTarifaUnit = items.length > 0 ? tarifaBruta(items[0]) : 0;
-          doc.text(`${articulo}`, marginX + 10, y + 4);
+          doc.text(mostrarOperacion(articulo), marginX + 10, y + 4);
           doc.setFont('helvetica', 'normal');
           doc.text(`Renta: ${groupCaras}${groupBonif > 0 ? `  |  Bonif: ${groupBonif}` : ''}  |  Tarifa: ${formatCurrency(groupTarifaUnit)}  |  Inversion: ${formatCurrency(groupTarifa)}`, pageWidth - marginX - 10, y + 4, { align: 'right' });
           y += 8;
@@ -1356,7 +1357,7 @@ export function ClientePropuestaPage() {
                         return <span className="text-gray-500 text-xs">{fromLabel} – {toLabel}</span>;
                       })()}
                       <span className="text-gray-400 text-xs">
-                        ({catGroup.articulos.length} articulo{catGroup.articulos.length > 1 ? 's' : ''})
+                        ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'operaciones' : 'operación'})
                       </span>
                     </div>
                     <div className="flex items-center gap-4">

@@ -10,7 +10,7 @@ import { clientesService } from '../../services/clientes.service';
 import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { componerBf, parsearArticulo, articuloDesdeCodigo } from '../../lib/articuloManual';
+import { componerBf, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 import type { OrdenCircuito } from '../../lib/solicitudPrefill';
 import { useQeboohStore } from '../../store/qeboohStore';
 import { useChatStore } from '../../store/chatStore';
@@ -329,7 +329,7 @@ interface CaraEntry {
   estado: string;
   ciudades: string[];
   plaza?: string; // display-only (derived from plaza selection); backend still uses estado+ciudades
-  circuito?: CircuitoInfo; // marcado si el artículo es un circuito digital (RT-DIG-NN-XX)
+  circuito?: CircuitoInfo; // marcado si la operación es un circuito digital (RT-DIG-NN-XX)
   circuitoTotal?: number; // total de inventarios del circuito (para fijar caras)
   circuitoFlujo?: number; // count real de inventarios tipo Flujo del circuito
   circuitoContraflujo?: number; // count real de inventarios tipo Contraflujo del circuito
@@ -1232,6 +1232,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
   // Filter cities by estado
   const filteredCiudades = useMemo(() => {
     if (!inventarioFilters?.ciudades || !newCara.estado) return [];
+    // Plaza del inventario: sus ciudades reales (puede abarcar varios estados,
+    // p. ej. CIUDAD DE MÉXICO incluye Tlalnepantla en Estado de México).
+    const plazaInv = inventarioFilters.plazas?.find(p => p.plaza === newCara.plaza);
+    if (plazaInv) return plazaInv.ciudades.filter((c): c is string => !!c);
     const estadosReales = resolveEstados(newCara.estado);
     const isAM = newCara.estado === CDMX_AM_LABEL;
     return inventarioFilters.ciudades
@@ -1247,7 +1251,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         const isEdoMex = estadoCiudad.toUpperCase().includes('ESTADO DE M');
         return !isEdoMex || CDMX_AM_EDO_MEX_CITIES.includes(ciudadUpper);
       });
-  }, [inventarioFilters, newCara.estado]);
+  }, [inventarioFilters, newCara.estado, newCara.plaza]);
 
   // Cascade-filtered formatos/tipos/NSE from inventario-options API
   const filteredFormatos = useMemo(() => {
@@ -1479,7 +1483,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // BF validation: if bonificacion > 0 on a regular RT article, require articuloBf
     const needsBfArticle = newCara.bonificacion > 0 && !esCortesia && !esBonificacion && !esImpresion && !esEspecial && !esServicio;
     if (needsBfArticle && !newCara.articuloBf) {
-      alert('Captura el artículo de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0.');
+      alert('Captura la operación de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0.');
       return;
     }
 
@@ -3052,14 +3056,14 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
     if (newCara.articulo || newCara.renta > 0 || newCara.plaza) {
       const faltanC: string[] = [];
-      if (!newCara.articulo) faltanC.push('artículo');
+      if (!newCara.articulo) faltanC.push('operación');
       if (!newCara.estado) faltanC.push('plaza');
       if (!newCara.formato) faltanC.push('formato');
       if (!newCara.tipo) faltanC.push('tipo');
       if (newCara.nse.length === 0) faltanC.push('NSE');
       if (!newCara.periodo || !newCara.periodoInicioCustom || !newCara.periodoFinCustom) faltanC.push('fechas');
       lineas.push(
-        `Circuito en captura (aún sin agregar): artículo ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
+        `Circuito en captura (aún sin agregar): operación ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
         `plaza ${newCara.plaza || newCara.estado || 'sin elegir'} · formato ${newCara.formato || 'sin elegir'} · tipo ${newCara.tipo || 'sin elegir'} · ` +
         `NSE ${newCara.nse.join(', ') || 'sin elegir'} · fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · renta ${newCara.renta} · bonif ${newCara.bonificacion} · ` +
         `tarifa ${formatCurrency(newCara.tarifaPublica)} · importe ${formatCurrency(newCara.tarifaPublica * newCara.renta)}` +
@@ -3611,7 +3615,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 <div className="mb-4">
                   <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'} flex items-center gap-1 mb-1`}>
                     <Package className="h-3 w-3" />
-                    Artículo
+                    Operación
                   </label>
                   <ArticuloManualInput
                     value={newCara.articulo}
@@ -3640,14 +3644,14 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
                 {/* UDC: pantallas que mapea el artículo (auto-selección visual; es
                     inventario digital, sin reserva real). Con mapeo se listan con su
-                    ficha; sin mapeo, el artículo corre en todas las pantallas. */}
+                    ficha; sin mapeo, la operación corre en todas las pantallas. */}
                 {esUDC && newCara.articulo && !newCaraEsGranFormato && (
                   <div className={`mb-4 rounded-lg border px-3 py-2.5 ${isDark ? 'border-cyan-500/25 bg-cyan-500/5' : 'border-cyan-200 bg-cyan-50/60'}`}>
                     <div className="flex items-center gap-1.5 mb-2">
                       <MapPin className={`h-3.5 w-3.5 ${isDark ? 'text-cyan-400' : 'text-cyan-600'}`} />
                       <span className={`text-xs font-semibold ${isDark ? 'text-cyan-200' : 'text-cyan-800'}`}>
                         {udcRentaLocked
-                          ? `Pantallas de este artículo (${udcPantallasNewCara!.length})`
+                          ? `Pantallas de esta operación (${udcPantallasNewCara!.length})`
                           : 'Pantallas del aeropuerto'}
                       </span>
                     </div>
@@ -3679,7 +3683,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       </div>
                     ) : (
                       <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
-                        Este artículo corre en todas las pantallas del aeropuerto; las “caras” se capturan a mano.
+                        Esta operación corre en todas las pantallas del aeropuerto; las “caras” se capturan a mano.
                       </p>
                     )}
                   </div>
@@ -3717,7 +3721,11 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-gray-100 border-gray-200 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50`}
                     >
                       <option value="">Seleccionar</option>
-                      <option value={CDMX_AM_LABEL}>{CDMX_AM_LABEL}</option>
+                      {/* Demo: las plazas salen solo del inventario. La firma "CDMX / AM" de
+                          QEB se ofrece únicamente si un circuito viejo ya la trae. */}
+                      {(newCara.plaza === CDMX_AM_LABEL || newCara.estado === CDMX_AM_LABEL) && (
+                        <option value={CDMX_AM_LABEL}>{CDMX_AM_LABEL}</option>
+                      )}
                       {(inventarioFilters?.plazas && inventarioFilters.plazas.length > 0
                         ? inventarioFilters.plazas.map(p => p.plaza)
                         : (inventarioFilters?.estados || [])
@@ -3928,7 +3936,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   {/* Renta */}
                   <div>
                     <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                      {newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo?.ItemCode) ? 'Servicios' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo?.ItemCode || '') ? 'Ejec. Especiales' : 'Caras'}
+                      {newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo?.ItemCode) ? 'Servicios' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo?.ItemCode || '') ? 'Producción activación' : 'Caras'}
                     </label>
                     <input
                       type="number"
@@ -3940,7 +3948,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       }}
                       placeholder='0'
                       disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') || udcRentaLocked}
-                      title={udcRentaLocked ? 'Fijo: una cara por cada pantalla del artículo' : undefined}
+                      title={udcRentaLocked ? 'Fijo: una cara por cada pantalla de la operación' : undefined}
                       className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-gray-100 border-gray-200 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 disabled:opacity-40 disabled:cursor-not-allowed`}
                     />
                   </div>
@@ -4062,7 +4070,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 {/* Bonificación: se registra sola como la pareja BF del artículo de renta */}
                 {newCara.bonificacion > 0 && newCara.articuloBf && (
                   <div className={`mt-3 p-3 ${isDark ? 'bg-emerald-900/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'} rounded-lg border text-xs ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                    La bonificación se registrará como <span className="font-mono">{newCara.articuloBf.ItemCode}</span>
+                    La bonificación se registrará como <span className="font-medium">{mostrarOperacion(newCara.articuloBf.ItemCode)}</span>
                   </div>
                 )}
 
@@ -4230,7 +4238,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                     {BULK_DELETE_ENABLED && permissions.canEditCircuitoExistente && !authBlocked && (
                                       <th className="px-2 py-2 w-8"></th>
                                     )}
-                                    <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Artículo</th>
+                                    <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Operación</th>
                                     <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Plaza</th>
                                     <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tipo</th>
                                     <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Formato</th>
@@ -4263,8 +4271,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                           </td>
                                         )}
                                         <td className={`px-2 py-2 text-xs ${isDark ? 'text-white' : 'text-gray-900'} max-w-[140px]`} title={`${cara.articulo.ItemCode} - ${cara.articulo.ItemName}`}>
-                                          <div className="truncate font-medium">{cara.articulo.ItemCode}</div>
-                                          <div className={`truncate text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{cara.articulo.ItemName}</div>
+                                          <div className="truncate font-medium">{mostrarOperacion(cara.articulo.ItemCode)}</div>
+                                          <div className={`truncate text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{cara.articulo.ItemCode}</div>
                                         </td>
                                         <td className={`px-2 py-2 text-xs ${isDark ? 'text-zinc-300' : 'text-gray-700'} max-w-[80px] truncate`} title={cara.plaza || cara.estado}>
                                           {cara.plaza || cara.estado}
@@ -4562,7 +4570,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                           <div className={`flex items-center justify-between px-4 py-3 ${isDark ? 'bg-zinc-800/30' : 'bg-gray-50'}`}>
                             <div className="flex items-center gap-2">
                               <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{getPeriodLabel(key)}</span>
-                              <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({Object.keys(byArticulo).length} artículos)</span>
+                              <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({Object.keys(byArticulo).length} operaciones)</span>
                             </div>
                             <div className="flex items-center gap-4 text-sm">
                               <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} renta</span>
@@ -4575,8 +4583,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                             {Object.entries(byArticulo).map(([artCode, data]) => (
                               <div key={artCode} className={`flex items-center justify-between py-1.5 px-3 ${isDark ? 'bg-zinc-800/20' : 'bg-gray-50'} rounded-lg`}>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs text-purple-400 font-medium">{data.articulo.ItemCode}</span>
-                                  <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'} truncate max-w-[200px]`}>{data.articulo.ItemName}</span>
+                                  <span className="text-xs text-purple-400 font-medium">{mostrarOperacion(data.articulo.ItemCode)}</span>
+                                  <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'} truncate max-w-[200px]`}>{data.articulo.ItemCode}</span>
                                 </div>
                                 <div className="flex items-center gap-3 text-xs">
                                   <span className={isDark ? 'text-white' : 'text-gray-900'}>{data.renta} renta</span>

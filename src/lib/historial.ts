@@ -10,6 +10,7 @@
 // devolver el JSON literal.
 
 import { etiquetarEstatusEnTexto } from './estatusLabels';
+import { mostrarOperacion } from './articuloManual';
 
 interface Cambio {
   campo?: string;
@@ -133,7 +134,7 @@ function formatHistorialDetallesBase(detalles: string | null | undefined): strin
     const noun = (cara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'puentes' : 'caras';
     const trozos: string[] = [];
     if (cara.catorcena) trozos.push(String(cara.catorcena));
-    if (cara.articulo) trozos.push(`Articulo: ${cara.articulo}`);
+    if (cara.articulo) trozos.push(`Operación: ${mostrarOperacion(cara.articulo)}`);
     if (cara.caras !== undefined) trozos.push(`${cara.caras} ${noun}`);
     if (cara.costo !== undefined) trozos.push(`$${Number(cara.costo).toLocaleString('es-MX')}`);
     if (trozos.length > 0) parts.push(trozos.join(', '));

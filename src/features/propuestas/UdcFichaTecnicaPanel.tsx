@@ -252,14 +252,14 @@ export function UdcFichaTecnicaPanel({ isDark, selected, keyByNombre, onToggle, 
         </div>
 
         {/* Prefiltro por artículo del circuito: muestra solo las pantallas que
-            ese artículo representa. Reversible con "Ver todo el inventario". */}
+            ese operación representa. Reversible con "Ver todo el inventario". */}
         {mapeoArticulo && (
           <div className={`flex items-center gap-2 mt-2 px-2.5 py-1.5 rounded-lg border text-[11px] ${isDark ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200' : 'bg-cyan-50 border-cyan-200 text-cyan-800'}`}>
             <Filter className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0">
               {verTodo
-                ? <>Mostrando <b>todo</b> el inventario · el artículo representa {mapeoArticulo.length} pantalla{mapeoArticulo.length !== 1 ? 's' : ''}</>
-                : <>Prefiltrado por el artículo del circuito · <b>{mapeoArticulo.length} pantalla{mapeoArticulo.length !== 1 ? 's' : ''}</b></>}
+                ? <>Mostrando <b>todo</b> el inventario · la operación representa {mapeoArticulo.length} pantalla{mapeoArticulo.length !== 1 ? 's' : ''}</>
+                : <>Prefiltrado por la operación del circuito · <b>{mapeoArticulo.length} pantalla{mapeoArticulo.length !== 1 ? 's' : ''}</b></>}
             </span>
             <button
               type="button"
