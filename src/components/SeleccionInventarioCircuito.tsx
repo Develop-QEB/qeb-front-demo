@@ -199,6 +199,7 @@ function SelectorMapa({ libres, cargando, seleccion, onFijar, isDark }: {
   const [busqueda, setBusqueda] = useState('');
   const [resaltado, setResaltado] = useState<string | null>(null);
   const filas = useRef(new Map<string, HTMLDivElement>());
+  const lista = useRef<HTMLDivElement>(null);
 
   const sitios = useMemo(() => agruparSitios(libres), [libres]);
   const visibles = useMemo(() => {
@@ -228,7 +229,15 @@ function SelectorMapa({ libres, cargando, seleccion, onFijar, isDark }: {
   const clickPin = (s: Sitio) => {
     toggleSitio(s);
     setResaltado(s.key);
-    filas.current.get(s.key)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // Solo se desplaza la lista (scrollIntoView movía también el formulario).
+    const fila = filas.current.get(s.key);
+    const cont = lista.current;
+    if (fila && cont) {
+      const arriba = fila.offsetTop - cont.offsetTop;
+      if (arriba < cont.scrollTop || arriba + fila.offsetHeight > cont.scrollTop + cont.clientHeight) {
+        cont.scrollTo({ top: Math.max(0, arriba - 8), behavior: 'smooth' });
+      }
+    }
   };
   const enfocar = (s: Sitio) => {
     setResaltado(s.key);
@@ -271,7 +280,7 @@ function SelectorMapa({ libres, cargando, seleccion, onFijar, isDark }: {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+        <div ref={lista} className="relative flex-1 overflow-y-auto p-2 space-y-1.5">
           {!cargando && visibles.length === 0 && (
             <p className={`text-xs text-center py-8 ${tenue}`}>
               {total === 0 ? 'No hay caras libres con estos filtros. Prueba quitar la ciudad o cambiar las fechas.' : 'Ningún sitio coincide con la búsqueda.'}
@@ -355,7 +364,7 @@ function SelectorMapa({ libres, cargando, seleccion, onFijar, isDark }: {
             center={CENTRO_CDMX}
             zoom={11}
             onLoad={setMapa}
-            options={{ styles: isDark ? MAPA_OSCURO : MAPA_CLARO, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'greedy' }}
+            options={{ styles: isDark ? MAPA_OSCURO : MAPA_CLARO, disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'cooperative' }}
           >
             {sitios.map((s) => {
               const elegidas = s.caras.filter((c) => sel.has(c.id)).length;
@@ -388,7 +397,7 @@ function SelectorMapa({ libres, cargando, seleccion, onFijar, isDark }: {
             })}
           </GoogleMap>
         )}
-        <div className={`pointer-events-none absolute left-3 bottom-3 flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-[11px] shadow-lg ${isDark ? 'bg-zinc-900/90 text-zinc-300' : 'bg-white/95 text-gray-600'}`}>
+        <div className={`pointer-events-none absolute left-3 top-3 flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-[11px] shadow-lg ${isDark ? 'bg-zinc-900/90 text-zinc-300' : 'bg-white/95 text-gray-600'}`}>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border-[3px] bg-white" style={{ borderColor: MORADO }} /> Libre</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border-2 border-white" style={{ background: MORADO }} /> Elegida</span>
           <span className={tenue}>Toca un pin para elegir el sitio</span>

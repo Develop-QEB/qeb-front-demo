@@ -4242,7 +4242,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                               >
                                 {isExpanded ? <ChevronDown className={`h-4 w-4 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`} /> : <ChevronRight className={`h-4 w-4 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`} />}
                                 <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{getPeriodLabel(key)}</span>
-                                <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({items.filter(c => !c.esBf).length} circuitos)</span>
+                                <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({items.filter(c => !c.esBf).length} {items.filter(c => !c.esBf).length === 1 ? 'circuito' : 'circuitos'})</span>
                               </button>
                             </div>
                             <button
@@ -4590,7 +4590,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                           <div className={`flex items-center justify-between px-4 py-3 ${isDark ? 'bg-zinc-800/30' : 'bg-gray-50'}`}>
                             <div className="flex items-center gap-2">
                               <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{getPeriodLabel(key)}</span>
-                              <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({Object.keys(byArticulo).length} operaciones)</span>
+                              <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>({Object.keys(byArticulo).length} {Object.keys(byArticulo).length === 1 ? 'operación' : 'operaciones'})</span>
                             </div>
                             <div className="flex items-center gap-4 text-sm">
                               <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{groupRenta} {groupRenta === 1 ? 'cara' : 'caras'}</span>
@@ -4698,15 +4698,23 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             </span>
           )}
 
+          {/* Demo: caras elegidas en un circuito que aún no se agrega → no dejar pasar sin avisar */}
+          {step === 3 && !editingCaraId && newCara.inventarioIds.length > 0 && (
+            <span className="flex-1 min-w-[200px] text-xs text-amber-400">
+              Tienes {newCara.inventarioIds.length} {newCara.inventarioIds.length === 1 ? 'cara elegida' : 'caras elegidas'} sin agregar. Presiona «Agregar Circuito» o «Limpiar Campos».
+            </span>
+          )}
+
           {step < 4 ? (
             (() => {
-              const blockNext = (enforceStepLock && !isStepComplete(step)) || (step === 3 && bloqueoDisponibilidad);
+              const circuitoPendiente = step === 3 && !editingCaraId && newCara.inventarioIds.length > 0;
+              const blockNext = (enforceStepLock && !isStepComplete(step)) || (step === 3 && bloqueoDisponibilidad) || circuitoPendiente;
               const missingHint = step === 1
                 ? 'Selecciona un cliente y al menos un asignado'
                 : step === 2
                   ? 'Completa nombre, rango de fechas, descripcion y notas'
                   : step === 3
-                    ? (bloqueoDisponibilidad ? 'No alcanza la disponibilidad: baja la cantidad o cambia el circuito' : 'Agrega al menos un circuito')
+                    ? (circuitoPendiente ? 'Agrega el circuito que estás capturando' : bloqueoDisponibilidad ? 'No alcanza la disponibilidad: baja la cantidad o cambia el circuito' : 'Agrega al menos un circuito')
                     : '';
               return (
                 <button
