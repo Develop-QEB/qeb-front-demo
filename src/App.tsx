@@ -16,7 +16,6 @@ const ProveedoresPage = lazy(() => import('./features/proveedores/ProveedoresPag
 const InventariosPage = lazy(() => import('./features/inventarios/InventariosPage').then(m => ({ default: m.InventariosPage })));
 const AlmacenArtesPage = lazy(() => import('./features/almacen-artes/AlmacenArtesPage').then(m => ({ default: m.AlmacenArtesPage })));
 const AnalisisOcupacionCompartidoPage = lazy(() => import('./features/inventarios/AnalisisOcupacionCompartidoPage').then(m => ({ default: m.AnalisisOcupacionCompartidoPage })));
-const SolicitudesPage = lazy(() => import('./features/solicitudes/SolicitudesPage').then(m => ({ default: m.SolicitudesPage })));
 const PropuestasPage = lazy(() => import('./features/propuestas/PropuestasPage').then(m => ({ default: m.PropuestasPage })));
 const CompartirPropuestaPage = lazy(() => import('./features/propuestas/CompartirPropuestaPage').then(m => ({ default: m.CompartirPropuestaPage })));
 const ClientePropuestaPage = lazy(() => import('./features/propuestas/ClientePropuestaPage').then(m => ({ default: m.ClientePropuestaPage })));
@@ -71,7 +70,6 @@ const ROLES_LAND_ON_TAREAS = ['Director General', 'Director Comercial'];
 function getFirstAvailableRoute(permissions: ReturnType<typeof getPermissions>, rol?: string): string {
   if (rol && ROLES_LAND_ON_TAREAS.includes(rol)) return '/notificaciones';
   if (permissions.canSeeDashboard) return '/';
-  if (permissions.canSeeSolicitudes) return '/solicitudes';
   if (permissions.canSeePropuestas) return '/propuestas';
   if (permissions.canSeeCampanas) return '/campanas';
   if (permissions.canSeeClientes) return '/clientes';
@@ -242,7 +240,8 @@ function App() {
             <Route path="/inventarios" element={<Suspense fallback={null}><InventariosRoute /></Suspense>} />
             <Route path="/inventarios/analisis/:analisisId" element={<Suspense fallback={null}><InventariosRoute /></Suspense>} />
             <Route path="/almacen-artes" element={<Suspense fallback={null}><AlmacenArtesPage /></Suspense>} />
-            <Route path="/solicitudes" element={<Suspense fallback={null}><SolicitudesPage /></Suspense>} />
+            {/* Demo: ya no hay vista de cotizaciones; la propuesta se crea desde Propuestas. */}
+            <Route path="/solicitudes" element={<Navigate to="/propuestas" replace />} />
             <Route path="/propuestas" element={<Suspense fallback={null}><PropuestasPage /></Suspense>} />
             <Route path="/propuestas/compartir/:id" element={<Suspense fallback={null}><CompartirPropuestaPage /></Suspense>} />
             <Route path="/campanas" element={<Suspense fallback={null}><CampanasPage /></Suspense>} />

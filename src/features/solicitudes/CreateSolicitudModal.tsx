@@ -10,8 +10,8 @@ import { clientesService } from '../../services/clientes.service';
 import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { ModoTarifaSelector } from '../../components/ModoTarifaSelector';
-import { modoTarifaDe, type ModoTarifa } from '../../services/tarifaInventario.service';
+import { modoTarifaDe, importeConDescuento, type ModoTarifa, type PiezaLibre } from '../../services/tarifaInventario.service';
+import { SeleccionInventarioCircuito, type ModoSeleccion } from '../../components/SeleccionInventarioCircuito';
 import { componerBf, componerArticulo, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 import type { OrdenCircuito } from '../../lib/solicitudPrefill';
 import { useQeboohStore } from '../../store/qeboohStore';
@@ -356,6 +356,10 @@ interface CaraEntry {
   tarifaEfectiva?: number;
   descuento: number;
   precioTotal: number;
+  /** Demo: caras apartadas para el circuito (se reservan al crear la propuesta). */
+  inventarioIds?: number[];
+  /** Suma de tarifas de las caras apartadas, antes del descuento. */
+  importeBruto?: number;
   autorizacion_dg?: 'aprobado' | 'pendiente' | 'rechazado' | 'correccion';
   autorizacion_dcm?: 'aprobado' | 'pendiente' | 'rechazado' | 'correccion';
   // true si hay una tarea 'Filtro Autorización DG' abierta — pinta embudo cyan junto al "Pend. DG".
@@ -884,6 +888,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     tarifaPublica: 0,
     modoTarifa: 'inventario' as ModoTarifa,
     articuloBf: null as SAPArticulo | null,
+    descuento: 0,
+    modoSeleccion: 'auto' as ModoSeleccion,
+    inventarioIds: [] as number[],
+    tarifasSel: [] as number[],
   });
   const [tarifaPublicaInput, setTarifaPublicaInput] = useState<string>('');
   const [tarifaPublicaFocused, setTarifaPublicaFocused] = useState(false);
@@ -1210,6 +1218,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         bonificacion: 0,
         tarifaPublica: 0,
         modoTarifa: 'inventario',
+        descuento: 0,
+        modoSeleccion: 'auto' as ModoSeleccion,
+        inventarioIds: [],
+        tarifasSel: [],
         articuloBf: null,
       });
     }
@@ -1481,6 +1493,14 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const esIntercambio = artCode.startsWith('IN');
     const esEspecial = isEspecialArticle(artCode);
     const esServicio = isServicioCFArticle(artCode);
+    if (!isEditMode || !editingCaraId) {
+      if (newCara.inventarioIds.length === 0) {
+        alert(newCara.modoSeleccion === 'mapa'
+          ? 'Elige en el mapa al menos una cara para el circuito.'
+          : 'No hay caras libres que cumplan el circuito en esas fechas.');
+        return;
+      }
+    }
     if (newCara.modoTarifa !== 'inventario' && newCara.tarifaPublica <= 0 && !esCortesia && !esBonificacion && !esImpresion && !esIntercambio && !esEspecial && !esServicio) {
       alert('La tarifa pública no puede ser 0. Por favor ingresa una tarifa válida.');
       return;
@@ -1527,9 +1547,16 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
     // Calculate descuento: if renta=100, bonif=10, then descuento is 10/(100+10) = 9.09%
     const totalCaras = newCara.renta + newCara.bonificacion;
-    const descuento = totalCaras > 0 ? (newCara.bonificacion / totalCaras) : 0;
-    // Por inventario: el costo lo pone el back con la tarifa de cada cara reservada.
-    const precioTotal = newCara.modoTarifa === 'inventario' ? 0 : newCara.tarifaPublica * newCara.renta;
+    // Demo: el descuento lo captura el usuario (%) y se aplica a la suma de
+    // tarifas de las caras apartadas. Sin bonificación.
+    const descuento = (Number(newCara.descuento) || 0) / 100;
+    // Al editar un circuito ya guardado no se vuelven a elegir caras: se toma su importe sin descuento.
+    const caraEditada = editingCaraId ? caras.find(c => c.id === editingCaraId) : null;
+    const brutoPrevio = caraEditada ? (caraEditada.importeBruto ?? (Number(caraEditada.descuento) < 100 ? caraEditada.precioTotal / (1 - (Number(caraEditada.descuento) || 0) / 100) : 0)) : 0;
+    const importe = newCara.tarifasSel.length > 0 || !caraEditada
+      ? importeConDescuento(newCara.tarifasSel, newCara.descuento)
+      : importeConDescuento([brutoPrevio], newCara.descuento);
+    const precioTotal = importe.neto;
     // When BF pair: save tarifa efectiva (inversión ÷ total caras) instead of raw tarifa pública
     const hasBfPair = newCara.bonificacion > 0 && !!newCara.articuloBf;
     const tarifaToSave = (hasBfPair && totalCaras > 0)
@@ -1679,8 +1706,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         horaInicio: newCara.tipo === 'Digital' ? newCara.horaInicio : undefined,
         horaFin: newCara.tipo === 'Digital' ? newCara.horaFin : undefined,
         zonaMapa: zonaParaGuardar(newCara.zonaMapa),
-        renta: rentaRT,
-        bonificacion: grupoRtBf ? 0 : newCara.bonificacion, // If BF separate, RT has 0 bonif
+        renta: newCara.inventarioIds.length > 0 ? newCara.inventarioIds.length : rentaRT,
+        bonificacion: 0,
+        inventarioIds: newCara.inventarioIds,
+        importeBruto: importe.bruto,
         tarifaPublica: newCara.modoTarifa === 'inventario' ? 0 : newCara.tarifaPublica,
         modoTarifa: newCara.modoTarifa,
         tarifaEfectiva: newCara.modoTarifa === 'inventario' ? 0 : tarifaToSave,
@@ -1832,6 +1861,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       bonificacion: 0,
       tarifaPublica: 0,
       modoTarifa: 'inventario',
+      descuento: 0,
+      modoSeleccion: 'auto' as ModoSeleccion,
+      inventarioIds: [],
+      tarifasSel: [],
       articuloBf: null,
     });
   };
@@ -2012,6 +2045,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       bonificacion: bfPair ? bfPair.renta : cara.bonificacion,
       tarifaPublica: cara.tarifaPublica,
       modoTarifa: cara.modoTarifa ?? 'inventario',
+      descuento: Number(cara.descuento) || 0,
+      modoSeleccion: 'auto' as ModoSeleccion,
+      inventarioIds: cara.inventarioIds || [],
+      tarifasSel: [],
       articuloBf: bfPair ? bfPair.articulo : null,
     });
     setTimeout(() => circuitFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
@@ -2040,6 +2077,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       bonificacion: 0,
       tarifaPublica: 0,
       modoTarifa: 'inventario',
+      descuento: 0,
+      modoSeleccion: 'auto' as ModoSeleccion,
+      inventarioIds: [],
+      tarifasSel: [],
       articuloBf: null,
     });
   };
@@ -2113,7 +2154,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const totalCarasImpar = totalCarasAll > 0 && totalCarasAll % 2 !== 0;
     // Si TODAS las caras son puente peatonal, los labels dicen "Puentes" en vez de "Caras"
     const allPuentePeatonal = caras.length > 0 && caras.every(c => (c.formato || '').toUpperCase().includes('PUENTE PEATONAL'));
-    return { totalRenta, totalBonificacion, totalCaras: totalRenta, totalPrecio, tarifaEfectiva, totalCarasImpar, allPuentePeatonal };
+    const totalBruto = caras.reduce((acc, c) => acc + (c.importeBruto ?? c.precioTotal), 0);
+    const totalDescuento = Math.max(0, totalBruto - totalPrecio);
+    return { totalRenta, totalBonificacion, totalCaras: totalRenta, totalPrecio, totalBruto, totalDescuento, tarifaEfectiva, totalCarasImpar, allPuentePeatonal };
   }, [caras]);
 
   // Handle file upload
@@ -2127,11 +2170,11 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
   // Create mutation
   const createMutation = useMutation({
-    mutationFn: (data: any) => solicitudesService.create(esDisponibilidad ? { ...data, crear_disponibilidad: true } : data),
+    mutationFn: (data: any) => solicitudesService.create(esDisponibilidad ? { ...data, crear_disponibilidad: true } : { ...data, crear_propuesta: true }),
     onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ['solicitudes'] });
       queryClient.invalidateQueries({ queryKey: ['solicitudes-stats'] });
-      if (esDisponibilidad) queryClient.invalidateQueries({ queryKey: ['propuestas'] });
+      queryClient.invalidateQueries({ queryKey: ['propuestas'] });
 
       // Check for pending authorizations and show appropriate toast
       if (response?.autorizacion?.tienePendientes) {
@@ -2140,7 +2183,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
           ? `Disponibilidad creada. ${total} cara(s) requieren autorización de DG/DCM antes de pasar a Propuestas.`
           : `Cotización creada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
       } else {
-        showToast(esDisponibilidad ? 'Disponibilidad creada: el switch quedó encendido' : 'Cotización creada exitosamente', 'success');
+        showToast(esDisponibilidad ? 'Disponibilidad creada: el switch quedó encendido' : (response?.message || 'Propuesta creada'), 'success');
       }
 
       onCreated?.(response);
@@ -2326,8 +2369,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         caras: treatAsBf ? 0 : c.renta,
         nivel_socioeconomico: c.nse.join(','),
         formato: c.formato,
-        costo: c.modoTarifa === 'inventario' ? 0 : c.precioTotal,
+        costo: c.precioTotal,
         tarifa_publica: c.modoTarifa === 'inventario' ? 0 : c.tarifaPublica,
+        inventario_ids: c._dbId ? undefined : c.inventarioIds,
         modo_tarifa: c.modoTarifa ?? null,
         inicio_periodo: c.periodoInicio,
         fin_periodo: c.periodoFin,
@@ -3101,7 +3145,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         <div className={`flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 max-lg:landscape:py-2 max-lg:landscape:px-3 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
           <div className="flex items-center gap-4">
             <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              {isEditMode ? 'Editar Cotización' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva Cotización'}
+              {isEditMode ? 'Editar propuesta' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva propuesta'}
             </h2>
             {esDisponibilidad && (
               <span className={`hidden md:inline text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
@@ -3576,15 +3620,15 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="text-center">
                     <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{totals.totalRenta}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Renta</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{totals.allPuentePeatonal ? 'Puentes' : 'Caras'}</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-emerald-400">{totals.totalBonificacion}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Bonificación</div>
+                    <div className={`text-2xl font-bold ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{formatCurrency(totals.totalBruto)}</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Tarifas</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-400">{totals.totalRenta + totals.totalBonificacion}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Total {totals.allPuentePeatonal ? 'Puentes' : 'Caras'}</div>
+                    <div className="text-2xl font-bold text-emerald-400">{totals.totalDescuento > 0 ? `−${formatCurrency(totals.totalDescuento)}` : '—'}</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Descuento</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-amber-400">{formatCurrency(totals.totalPrecio)}</div>
@@ -3622,29 +3666,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       </span>
                     </label>
                   )}
-                </div>
-
-                {/* Cómo se cobra (demo SANKOFA): por inventario o por artículo de tarifa fija */}
-                <div className="mb-4">
-                  <ModoTarifaSelector
-                    modo={newCara.modoTarifa}
-                    onModo={(modo) => setNewCara({ ...newCara, modoTarifa: modo, tarifaPublica: modo === 'inventario' ? 0 : newCara.tarifaPublica })}
-                    articuloClave={newCara.modoTarifa === 'articulo' ? (parsearArticulo(newCara.articulo?.ItemCode).clave || null) : null}
-                    onArticulo={(art) => {
-                      const op = newCara.articulo ? parsearArticulo(newCara.articulo.ItemCode).operacion : 'RT';
-                      setNewCara({
-                        ...newCara,
-                        articulo: componerArticulo(op, art.clave),
-                        formato: art.formato,
-                        tipo: (art.tipo === 'Digital' || art.tipo === 'Tradicional') ? art.tipo : newCara.tipo,
-                        tarifaPublica: art.tarifa,
-                      });
-                    }}
-                    plaza={newCara.plaza || undefined}
-                    formato={newCara.formato || undefined}
-                    tipo={newCara.tipo || undefined}
-                    isDark={isDark}
-                  />
                 </div>
 
                 {/* Row 1: Operación (captura manual: tipo + clave) */}
@@ -3858,7 +3879,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   />
                 </div>
 
-                {/* Row 3: Periodo, Renta, Bonificación, Tarifa Pública */}
+                {/* Row 3: Periodo, Caras, Descuento */}
                 <div className={`grid grid-cols-1 sm:grid-cols-2 ${tipoPeriodo === 'mensual' ? 'md:grid-cols-3 lg:grid-cols-6' : 'md:grid-cols-4'} gap-3 mb-4`}>
                   {/* Periodo */}
                   {tipoPeriodo === 'mensual' ? (
@@ -3983,75 +4004,67 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                         setNewCara({ ...newCara, renta: v });
                       }}
                       placeholder='0'
-                      disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') || udcRentaLocked}
+                      disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') || udcRentaLocked || (newCara.modoSeleccion === 'mapa' && !editingCaraId)}
                       title={udcRentaLocked ? 'Fijo: una cara por cada pantalla de la operación' : undefined}
                       className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-gray-100 border-gray-200 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 disabled:opacity-40 disabled:cursor-not-allowed`}
                     />
                   </div>
 
-                  {/* Bonificacion (oculto para CT: el campo de Caras ya es la cortesía) */}
-                  {!newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') && (
+                  {/* Demo: en vez de tarifa pública, descuento % sobre la tarifa de cada cara */}
                   <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                      Bonificación
-                    </label>
+                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Descuento (%)</label>
                     <input
                       type="number"
                       min={0}
-                      max={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') ? undefined : newCara.renta}
-                      value={newCara.bonificacion || ''}
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value) || 0;
-                        setNewCara({ ...newCara, bonificacion: v });
-                      }}
-                      placeholder='0'
-                      disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') || newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') || isEspecialArticle(newCara.articulo?.ItemCode || '') || isServicioCFArticle(newCara.articulo?.ItemCode)}
-                      className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-gray-100 border-gray-200 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 ${(newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') || newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') || isEspecialArticle(newCara.articulo?.ItemCode || '') || isServicioCFArticle(newCara.articulo?.ItemCode)) ? 'opacity-40 cursor-not-allowed' : ''}`}
-                    />
-                  </div>
-                  )}
-
-                  {/* Tarifa Publica - Editable. Display siempre con 2 decimales (6127 → 6127.00).
-                      Usa type="text" porque type="number" descarta trailing zeros del valor mostrado. */}
-                  {newCara.modoTarifa === 'inventario' ? (
-                  <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública</label>
-                    <div className={`w-full px-3 py-2 rounded-lg text-sm border ${isDark ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`} title="Cada cara reservada cobra la tarifa de su inventario">
-                      Por inventario
-                    </div>
-                  </div>
-                  ) : (
-                  <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Pública{newCara.modoTarifa === 'articulo' ? ' (fija)' : ''}</label>
-                    <input
-                      type="text"
+                      max={100}
+                      step="0.5"
                       inputMode="decimal"
-                      value={tarifaPublicaFocused
-                        ? tarifaPublicaInput
-                        : (newCara.tarifaPublica > 0 ? newCara.tarifaPublica.toFixed(2) : '')}
-                      onFocus={() => {
-                        setTarifaPublicaInput(newCara.tarifaPublica > 0 ? String(newCara.tarifaPublica) : '');
-                        setTarifaPublicaFocused(true);
-                      }}
-                      onBlur={() => setTarifaPublicaFocused(false)}
+                      value={newCara.descuento || ''}
                       onChange={(e) => {
-                        // Permitir solo dígitos, un punto y máximo 2 decimales mientras se escribe
-                        const cleaned = e.target.value.replace(/[^\d.]/g, '');
-                        const parts = cleaned.split('.');
-                        const normalized = parts.length > 1
-                          ? `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`
-                          : cleaned;
-                        setTarifaPublicaInput(normalized);
-                        setNewCara({ ...newCara, tarifaPublica: parseFloat(normalized) || 0 });
+                        const v = Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 100);
+                        setNewCara({ ...newCara, descuento: v });
                       }}
-                      placeholder="0.00"
-                      readOnly={newCara.modoTarifa === 'articulo'}
-                      disabled={newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT')}
-                      className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-100 border-gray-200'} border rounded-lg text-emerald-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/50 disabled:opacity-40 disabled:cursor-not-allowed`}
+                      placeholder="0"
+                      className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700' : 'bg-gray-100 border-gray-200'} border rounded-lg text-emerald-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/50`}
                     />
                   </div>
-                  )}
                 </div>
+
+                {/* Disponibilidad: autoselección o elegir en el mapa */}
+                {!editingCaraId && (
+                  <div className="mb-4">
+                    <SeleccionInventarioCircuito
+                      circuito={(() => {
+                        const per = newCara.periodo ? availablePeriods.find(p => `${p.a_o}-${p.numero_catorcena}` === newCara.periodo) : undefined;
+                        const ini = tipoPeriodo === 'mensual' ? newCara.periodoInicioCustom : per?.fecha_inicio;
+                        const fin = tipoPeriodo === 'mensual' ? newCara.periodoFinCustom : per?.fecha_fin;
+                        if (!newCara.formato || !ini || !fin) return null;
+                        return {
+                          formato: newCara.formato,
+                          tipo: newCara.tipo || undefined,
+                          nivel_socioeconomico: newCara.nse.join(',') || undefined,
+                          estados: newCara.plaza || newCara.estado || undefined,
+                          ciudad: zonaParaGuardar(newCara.zonaMapa) ? '' : newCara.ciudades.join(', '),
+                          zona_mapa: zonaParaGuardar(newCara.zonaMapa),
+                          inicio_periodo: String(ini).slice(0, 10),
+                          fin_periodo: String(fin).slice(0, 10),
+                        };
+                      })()}
+                      modo={newCara.modoSeleccion}
+                      onModo={(modo) => setNewCara(prev => ({ ...prev, modoSeleccion: modo, inventarioIds: [], tarifasSel: [] }))}
+                      caras={newCara.renta}
+                      descuento={newCara.descuento}
+                      seleccion={newCara.inventarioIds}
+                      onSeleccion={(ids: number[], piezas: PiezaLibre[]) => setNewCara(prev => ({
+                        ...prev,
+                        inventarioIds: ids,
+                        tarifasSel: piezas.map(p => Number(p.tarifa_publica) || 0),
+                        ...(prev.modoSeleccion === 'mapa' ? { renta: ids.length } : {}),
+                      }))}
+                      isDark={isDark}
+                    />
+                  </div>
+                )}
 
                 {/* Row 4: NSE */}
                 <div className="mb-4">
@@ -4117,39 +4130,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 {newCara.bonificacion > 0 && newCara.articuloBf && (
                   <div className={`mt-3 p-3 ${isDark ? 'bg-emerald-900/10 border-emerald-500/20' : 'bg-emerald-50 border-emerald-200'} rounded-lg border text-xs ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
                     La bonificación se registrará como <span className="font-medium">{mostrarOperacion(newCara.articuloBf.ItemCode)}</span>
-                  </div>
-                )}
-
-                {/* Preview calculation */}
-                {newCara.renta > 0 && newCara.tarifaPublica > 0 && (
-                  <div className={`mt-4 p-3 ${isDark ? 'bg-zinc-800/50 border-zinc-700/30' : 'bg-gray-50 border-gray-200'} rounded-lg border space-y-2`}>
-                    {(() => {
-                      const isPP = (newCara.articulo?.ItemName || newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL');
-                      const sing = isPP ? 'puentes' : 'caras';
-                      const cap = isPP ? 'Puentes' : 'Caras';
-                      return (
-                        <>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Inversión (Tarifa Cliente):</span>
-                            <span className={isDark ? 'text-zinc-300' : 'text-gray-700'}>
-                              {newCara.renta} {sing} × {formatCurrency(newCara.tarifaPublica)} = <span className="text-emerald-400 font-medium">{formatCurrency(newCara.renta * newCara.tarifaPublica)}</span>
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{cap} Totales:</span>
-                            <span className={isDark ? 'text-zinc-300' : 'text-gray-700'}>
-                              {newCara.renta} {sing} + {newCara.bonificacion} bonif. = <span className="text-blue-400 font-medium">{newCara.renta + newCara.bonificacion} {sing} totales</span>
-                            </span>
-                          </div>
-                        </>
-                      );
-                    })()}
-                    <div className="flex items-center justify-between text-xs">
-                      <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Tarifa Efectiva:</span>
-                      <span className={isDark ? 'text-zinc-300' : 'text-gray-700'}>
-                        {formatCurrency(newCara.renta * newCara.tarifaPublica)} ÷ {newCara.renta + newCara.bonificacion} = <span className="text-purple-400 font-medium">{formatCurrency((newCara.renta * newCara.tarifaPublica) / (newCara.renta + newCara.bonificacion))}</span>
-                      </span>
-                    </div>
                   </div>
                 )}
 
@@ -4289,11 +4269,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                     <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tipo</th>
                                     <th className={`px-2 py-2 text-left text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Formato</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>{carasHeader}</th>
-                                    <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Bonif.</th>
-                                    <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Total</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`} title="Inventario libre que cumple el circuito en su periodo">Disponibles</th>
-                                    <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Púb.</th>
-                                    <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifa Efect.</th>
+                                    <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tarifas</th>
+                                    <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Descuento</th>
                                     <th className={`px-2 py-2 text-right text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Precio Total</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Estado</th>
                                     <th className={`px-2 py-2 text-center text-[10px] font-semibold ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}></th>
@@ -4301,9 +4279,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                 </thead>
                                 <tbody>
                                   {items.map((cara) => {
-                                    const totalCaras = cara.renta + cara.bonificacion;
-                                    const precioTotal = cara.precioTotal || (cara.tarifaPublica * cara.renta);
-                                    const descuento = totalCaras > 0 ? ((cara.bonificacion / totalCaras) * 100) : 0;
+                                    const precioTotal = cara.precioTotal || 0;
 
                                     return (
                                       <tr key={cara.id} className={`border-t ${selectedCaraIds.has(cara.id) ? (isDark ? 'bg-red-500/10' : 'bg-red-50') : ''} ${isDark ? 'border-zinc-800/50 hover:bg-zinc-800/20' : 'border-gray-100 hover:bg-gray-50'}`}>
@@ -4331,8 +4307,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                         </td>
                                         <td className={`px-2 py-2 text-xs ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{cara.formato}</td>
                                         <td className={`px-2 py-2 text-xs text-center ${isDark ? 'text-white' : 'text-gray-900'}`}>{cara.esBf ? 0 : cara.renta}</td>
-                                        <td className="px-2 py-2 text-xs text-center text-emerald-400">{cara.esBf ? cara.renta : cara.bonificacion}</td>
-                                        <td className={`px-2 py-2 text-xs text-center ${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{totalCaras}</td>
                                         <td className="px-2 py-2 text-xs text-center whitespace-nowrap">
                                           {(() => {
                                             if (cara.esBf) return <span className={isDark ? 'text-zinc-600' : 'text-gray-300'}>—</span>;
@@ -4348,9 +4322,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                                             );
                                           })()}
                                         </td>
-                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{cara.modoTarifa === 'inventario' && !cara.esBf ? <span title="Cada cara reservada cobra la tarifa de su inventario">Por inventario</span> : formatCurrency(cara.tarifaPublica)}</td>
-                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>{cara.modoTarifa === 'inventario' && !cara.esBf ? '—' : formatCurrency(cara.tarifaEfectiva ?? cara.tarifaPublica)}</td>
-                                        <td className="px-2 py-2 text-xs text-right text-emerald-400 font-medium">{cara.modoTarifa === 'inventario' && !cara.esBf && !precioTotal ? <span title="Se calcula al reservar las caras">Al reservar</span> : formatCurrency(precioTotal)}</td>
+                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{formatCurrency(cara.importeBruto ?? precioTotal)}</td>
+                                        <td className={`px-2 py-2 text-xs text-right ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>{Number(cara.descuento) > 0 ? `${Number(cara.descuento).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%` : '—'}</td>
+                                        <td className="px-2 py-2 text-xs text-right text-emerald-400 font-medium">{formatCurrency(precioTotal)}</td>
                                         <td className="px-2 py-2 text-center">
                                           {(() => {
                                             // Mostrar estado real de cada circuito tal como esta en BD.
@@ -4476,8 +4450,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                       <div className="flex items-center justify-between">
                         <span className={`text-sm font-medium ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Totales:</span>
                         <div className="flex items-center gap-6 text-sm">
-                          <span className={isDark ? 'text-white' : 'text-gray-900'}>{totals.totalRenta} renta</span>
-                          <span className="text-emerald-400">{totals.totalBonificacion} bonif.</span>
+                          <span className={isDark ? 'text-white' : 'text-gray-900'}>{totals.totalRenta} caras</span>
+                          {totals.totalDescuento > 0 && <span className="text-emerald-400">−{formatCurrency(totals.totalDescuento)} descuento</span>}
                           <span className="text-amber-400 font-bold">{formatCurrency(totals.totalPrecio)}</span>
                         </div>
                       </div>
@@ -4555,15 +4529,15 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="text-center">
                     <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{totals.totalRenta}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Renta</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{totals.allPuentePeatonal ? 'Puentes' : 'Caras'}</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-emerald-400">{totals.totalBonificacion}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Bonificación</div>
+                    <div className={`text-2xl font-bold ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>{formatCurrency(totals.totalBruto)}</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Tarifas</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-400">{totals.totalRenta + totals.totalBonificacion}</div>
-                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Total {totals.allPuentePeatonal ? 'Puentes' : 'Caras'}</div>
+                    <div className="text-2xl font-bold text-emerald-400">{totals.totalDescuento > 0 ? `−${formatCurrency(totals.totalDescuento)}` : '—'}</div>
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Descuento</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-amber-400">{formatCurrency(totals.totalPrecio)}</div>
@@ -4764,7 +4738,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
               ) : (
                 <>
                   <Check className="h-4 w-4" />
-                  {isEditMode ? 'Guardar Cambios' : esDisponibilidad ? 'Crear disponibilidad' : 'Crear Cotización'}
+                  {isEditMode ? 'Guardar Cambios' : esDisponibilidad ? 'Crear disponibilidad' : 'Crear propuesta'}
                 </>
               )}
             </button>

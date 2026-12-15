@@ -6,7 +6,7 @@ import {
   Columns3, Calendar, DollarSign, FileText, Building2, MessageSquare,
   CheckCircle, Users, Send, Loader2, User, Wrench, Clock,
   Pencil, Trash2, Package, MapPin, Plus, AlertTriangle, List, LayoutGrid,
-  Layers, Check, XCircle, Radio
+  Layers, Check, XCircle
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { Header } from '../../components/layout/Header';
@@ -1533,6 +1533,16 @@ export function PropuestasPage() {
   // Switch de disponibilidad: panel por propuesta + "Crear disponibilidad" (sin cotización previa).
   const [disponibilidadPropuesta, setDisponibilidadPropuesta] = useState<Propuesta | null>(null);
   const [showCrearDisponibilidad, setShowCrearDisponibilidad] = useState(false);
+  // Demo: ya no hay vista de cotizaciones; la propuesta se crea aquí con el mismo formulario.
+  const [showCrearPropuesta, setShowCrearPropuesta] = useState(false);
+  const solicitudPendienteQEBooh = useQeboohStore((s) => s.solicitudPendiente);
+  const consumirSolicitudQEBooh = useQeboohStore((s) => s.consumirNuevaSolicitud);
+  useEffect(() => {
+    if (!solicitudPendienteQEBooh) return;
+    consumirSolicitudQEBooh();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShowCrearPropuesta(true);
+  }, [solicitudPendienteQEBooh, consumirSolicitudQEBooh]);
   // QEBooh pidió abrir "Crear disponibilidad" con un borrador prellenado (ya escrito en
   // localStorage; el formulario lo restaura al montarse). Se consume una sola vez.
   const disponibilidadPendienteQEBooh = useQeboohStore((s) => s.disponibilidadPendiente);
@@ -2492,12 +2502,12 @@ export function PropuestasPage() {
               )}
               {permissions.canCreateSolicitudes && (
                 <button
-                  onClick={() => setShowCrearDisponibilidad(true)}
+                  onClick={() => setShowCrearPropuesta(true)}
                   className="flex shrink-0 items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-lg shadow-purple-500/20 transition-all"
-                  title="Crear una propuesta con el switch de disponibilidad encendido, sin cotización previa"
+                  title="Crear una propuesta: circuitos con su disponibilidad y descuento"
                 >
-                  <Radio className="h-4 w-4" />
-                  Crear disponibilidad
+                  <Plus className="h-4 w-4" />
+                  Crear propuesta
                 </button>
               )}
             </div>
@@ -3122,6 +3132,16 @@ export function PropuestasPage() {
             queryClient.invalidateQueries({ queryKey: ['propuestas-disponibilidad-activas'] });
             queryClient.invalidateQueries({ queryKey: ['propuestas'] });
             setDisponibilidadPropuesta(null);
+          }}
+        />
+      )}
+
+      {showCrearPropuesta && (
+        <CreateSolicitudModal
+          isOpen={showCrearPropuesta}
+          onClose={() => setShowCrearPropuesta(false)}
+          onCreated={() => {
+            queryClient.invalidateQueries({ queryKey: ['propuestas'] });
           }}
         />
       )}

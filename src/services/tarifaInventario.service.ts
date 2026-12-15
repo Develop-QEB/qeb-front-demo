@@ -40,3 +40,43 @@ export const tarifaInventarioService = {
     return r.data.data || { min: 0, max: 0, caras: 0 };
   },
 };
+
+/** Cara libre de un circuito todavía sin guardar (POST /solicitudes/disponibilidad-lista). */
+export interface PiezaLibre {
+  id: number;
+  codigo_unico: string | null;
+  ubicacion: string | null;
+  mueble: string | null;
+  municipio: string | null;
+  plaza: string | null;
+  tradicional_digital: string | null;
+  latitud: number;
+  longitud: number;
+  tarifa_publica: number | null;
+  cto: string | null;
+  imagen_url: string | null;
+  aud_impactos: number | null;
+}
+
+export interface CircuitoParaDisponibilidad {
+  formato: string;
+  tipo?: string;
+  nivel_socioeconomico?: string;
+  estados?: string;
+  ciudad?: string;
+  zona_mapa?: string | null;
+  inicio_periodo: string;
+  fin_periodo: string;
+}
+
+export async function disponiblesDeCircuito(cara: CircuitoParaDisponibilidad): Promise<PiezaLibre[]> {
+  const r = await api.post<ApiResponse<PiezaLibre[]>>('/solicitudes/disponibilidad-lista', { cara });
+  return r.data.data || [];
+}
+
+/** Importe de un circuito: suma de tarifas de sus caras con el descuento (%) aplicado. */
+export function importeConDescuento(tarifas: number[], descuentoPct: number): { bruto: number; neto: number } {
+  const bruto = tarifas.reduce((s, t) => s + (Number(t) || 0), 0);
+  const d = Math.min(Math.max(Number(descuentoPct) || 0, 0), 100);
+  return { bruto, neto: Math.round(bruto * (1 - d / 100) * 100) / 100 };
+}

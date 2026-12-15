@@ -27,7 +27,7 @@ export function usePrefillEnlace(): void {
 
     chatbotService.prefill(id).then((datos) => {
       const esDisp = datos.modo === 'disponibilidad';
-      const destino = esDisp ? '/propuestas' : '/solicitudes';
+      const destino = '/propuestas';
       if (hayBorradorSolicitud(datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'cotización'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparaste desde tu asistente?`)) {
         limpiar(location.pathname);
         return;

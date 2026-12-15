@@ -366,7 +366,7 @@ export function QEBooh() {
       return;
     }
     pedirNuevaSolicitud();
-    if (location.pathname !== '/solicitudes') navigate('/solicitudes');
+    if (location.pathname !== '/propuestas') navigate('/propuestas');
   };
 
   const handleSend = async (text?: string) => {
