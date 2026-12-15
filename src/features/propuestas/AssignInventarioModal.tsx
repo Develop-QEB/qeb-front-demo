@@ -35,7 +35,7 @@ import { useAuthStore } from '../../store/authStore';
 import { getPermissions, esAsesorComercial, esTrafico } from '../../lib/permissions';
 import { buildUdcInventarioDisponible, udcPantallaNum, udcFichaDe, UDC_FORMATO } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { componerBf, parsearArticulo, articuloDesdeCodigo } from '../../lib/articuloManual';
+import { componerBf, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 
 // Mini-preview (cuadrito cyan con el aspect-ratio real) para las filas UDC.
 // Solo se pinta si el código corresponde a una pantalla UDC (udcFichaDe la halla).
@@ -426,7 +426,7 @@ interface ReservaItem {
   solicitudCaraId?: number; // For linking to cara
   reservaId?: number; // For existing reservas from DB
   grupo_completo_id?: number | null; // For grouping complete groups
-  articulo?: string; // Artículo SAP de la cara
+  articulo?: string; // Operación SAP de la cara
   grupo?: string; // Distance group name
 }
 
@@ -535,7 +535,7 @@ interface GroupConfigReservas {
 const AVAILABLE_GROUPINGS_RESERVAS: GroupConfigReservas[] = [
   { field: 'catorcena', label: 'Periodo' },
   { field: 'grupo', label: 'Grupo Completo' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'formato', label: 'Formato' },
   { field: 'tipo', label: 'Tipo' },
@@ -2803,7 +2803,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
     // BF validation: bonificacion > 0 on RT article requires articuloBf
     const needsBfArticle = (newCara.bonificacion || 0) > 0 && !esCortesia && !esBonificacion && !esImpresion && !esServicio && !isEspecialArticle(artCode);
     if (needsBfArticle && !newCara.articuloBf) {
-      alert('Captura el artículo de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0.');
+      alert('Captura la operación de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0.');
       return;
     }
 
@@ -2963,7 +2963,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
               grupoLocal.some(g => r.id.startsWith(g.localId) || (g.id && r.solicitudCaraId === g.id))
             );
             if (tieneReservasPeriodo) {
-              const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'el artículo'].filter(Boolean).join(' y ');
+              const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'la operación'].filter(Boolean).join(' y ');
               const ok = window.confirm(
                 `Este circuito tiene inventario reservado.\n\nAl cambiar ${queCambia} se liberará TODO el inventario reservado del circuito (renta y bonificada): las reservas quedan en 0 y hay que volver a reservar el inventario.\n\n¿Deseas continuar?`
               );
@@ -5498,8 +5498,8 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
     type Level4 = ReservaItem[];
     type Level3 = Record<string, Level4>; // Formato -> items
     type Level2 = Record<string, Level3>; // Plaza -> Formato
-    type Level1 = Record<string, Level2>; // Artículo -> Plaza
-    type Level0 = Record<string, Level1>; // Catorcena -> Artículo
+    type Level1 = Record<string, Level2>; // Operación -> Plaza
+    type Level0 = Record<string, Level1>; // Catorcena -> Operación
 
     const hierarchy: Level0 = {};
 
@@ -5507,7 +5507,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
       const catorcenaKey = tipoPeriodo === 'mensual'
         ? `${MESES_LABEL[r.catorcena - 1] || `Mes ${r.catorcena}`} ${r.anio}`
         : `Cat ${r.catorcena}/${r.anio}`;
-      const articuloKey = r.articulo || 'Sin Artículo';
+      const articuloKey = r.articulo || 'Sin Operación';
       const plazaKey = r.plaza || 'Sin Plaza';
       const formatoKey = r.formato || 'Sin Formato';
 
@@ -6085,7 +6085,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
           <div className={`px-6 py-3 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'} ${isDark ? 'bg-gradient-to-r from-zinc-900 via-zinc-900/95 to-zinc-900/90' : 'bg-gradient-to-r from-gray-50 via-gray-50/95 to-gray-50/90'}`}>
             <div className="flex items-center gap-4">
               {/* Si el artículo es BF/CF/CT/IN, el KPI normal de Flujo/Contraflujo se oculta:
-                  esos artículos son 100% bonificación, y el KPI bonificación se renderiza más abajo
+                  esas operaciones son 100% bonificación, y el KPI bonificación se renderiza más abajo
                   dividido en 2 (Bonif. Flujo / Bonif. Contraflujo). */}
               {!isBonifSplitArticle(selectedCaraForSearch?.articulo) && (
               <>
@@ -6094,7 +6094,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                 <div className="flex items-center justify-between mb-1.5">
                   <span className={`text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'} flex items-center gap-1.5`}>
                     <div className={`w-2 h-2 rounded-full ${isNoInventoryArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? (isEspecialArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? 'bg-violet-500' : 'bg-amber-500') : 'bg-blue-500'}`} />
-                    {isEspecialArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? 'Ejec. Especiales' : (selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : 'Flujo'}
+                    {isEspecialArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? 'Producción activación' : (selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : 'Flujo'}
                   </span>
                   <span className="text-sm font-bold text-blue-400">
                     {adjustedCarasFlujo.flujo - remainingToAssign.flujo} / {adjustedCarasFlujo.flujo}
@@ -6258,7 +6258,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
 
               {/* Bonificación/Cortesía KPI — para BF/CF/CT se divide en 2 KPIs (Bonif. Flujo / Bonif. Contraflujo).
                   El total y el botón de reservar siguen creando reservas con tipo='Bonificacion' en BD.
-                  Para artículos no-split (ej. RT/DIG con bonificación opcional) se muestra el KPI único como antes. */}
+                  Para operaciones no-split (ej. RT/DIG con bonificación opcional) se muestra el KPI único como antes. */}
               {isBonifSplitArticle(selectedCaraForSearch?.articulo) ? (
                 <>
                   {(() => {
@@ -7664,7 +7664,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                             : `${isDark ? 'text-zinc-400' : 'text-gray-500'} ${isDark ? 'hover:text-white' : 'hover:text-gray-900'} ${isDark ? 'hover:bg-zinc-700' : 'hover:bg-gray-100'}`
                           }`}
                         >
-                          {opt === 'Bonificacion' ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'Cortesía' : 'Bonif.') : opt === 'Flujo' && isEspecialArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? 'Ejec. Especiales' : opt === 'Flujo' && (selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : opt}
+                          {opt === 'Bonificacion' ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'Cortesía' : 'Bonificación') : opt === 'Flujo' && isEspecialArticle((selectedCaraForSearch?.articulo || '').toUpperCase()) ? 'Producción activación' : opt === 'Flujo' && (selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : opt}
                         </button>
                       ))}
                     </div>
@@ -8999,7 +8999,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     )}
                     {carasKPIs.totalEspeciales > 0 && (
                       <span className={`${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
-                        Ejec. Especiales: <span className={`${isDark ? 'text-violet-300' : 'text-violet-700'} font-medium`}>{carasKPIs.totalEspeciales}</span>
+                        Producción activación: <span className={`${isDark ? 'text-violet-300' : 'text-violet-700'} font-medium`}>{carasKPIs.totalEspeciales}</span>
                       </span>
                     )}
                     <span className={`${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
@@ -9083,7 +9083,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     {/* Artículo (captura manual: operación + clave). Mismo permiso que
                         antes: en edición solo se cambia si canEditArticuloOnEdit. */}
                     <div className="mb-4">
-                      <label className={`text-xs mb-1 block ${(editingCaraId && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Artículo</label>
+                      <label className={`text-xs mb-1 block ${(editingCaraId && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Operación</label>
                       <ArticuloManualInput
                         value={articuloDesdeCodigo(newCara.articulo)}
                         isDark={isDark}
@@ -9448,8 +9448,10 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                             options={(() => {
                               // Preferir lista de plazas del inventario si está disponible
                               const plazas = (solicitudFilters as any)?.plazas?.map((p: any) => p.plaza) as string[] | undefined;
-                              if (plazas && plazas.length > 0) return ['Ciudad de México / AM', ...plazas];
-                              return ['Ciudad de México / AM', ...(solicitudFilters?.estados || [])];
+                              // Demo: solo plazas del inventario; "CDMX / AM" solo si ya venía en el circuito.
+                              const am = (newCara.estados || '').split(',').some(s => s.trim() === 'Ciudad de México / AM') ? ['Ciudad de México / AM'] : [];
+                              if (plazas && plazas.length > 0) return [...am, ...plazas];
+                              return [...am, ...(solicitudFilters?.estados || [])];
                             })()}
                             selected={newCara.estados ? newCara.estados.split(',').map(s => s.trim()).filter(Boolean) : []}
                             onChange={(selected) => {
@@ -9570,7 +9572,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : isEspecialArticle((newCara.articulo || '').toUpperCase()) ? 'Ejec. Especiales' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
+                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : isEspecialArticle((newCara.articulo || '').toUpperCase()) ? 'Producción activación' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
                         </label>
                         <input
                           type="number"
@@ -9900,7 +9902,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                       <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs truncate`} title={cara.plaza || cara.estados || cara.ciudad}>{cara.plaza || cara.estados || cara.ciudad || '-'}</p>
                                     </div>
                                     <div>
-                                      <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Artículo</span>
+                                      <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Operación</span>
                                       <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs`}>{cara.articulo || '-'}</p>
                                     </div>
                                     <div>
@@ -9936,7 +9938,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                       ) : esEspecial ? (
                                         <div className="flex items-center gap-1">
                                           <p className={`${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{cara.caras || 0}</p>
-                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-medium">Ejec. Especiales</span>
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-medium">Producción activación</span>
                                         </div>
                                       ) : (
                                         <div className="flex items-center gap-1">
@@ -10136,7 +10138,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     case 'plaza': return r.plaza || 'Sin Plaza';
                     case 'formato': return r.formato || 'Sin Formato';
                     case 'grupo': return r.grupo_completo_id ? `Grupo ${r.grupo_completo_id}` : 'Sin Grupo';
-                    case 'articulo': return r.articulo || 'Sin Artículo';
+                    case 'articulo': return r.articulo || 'Sin Operación';
                     default: return 'Otros';
                   }
                 };
@@ -10814,7 +10816,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                         }
                         if (obj.motivo && !obj.rechazadoPor) parts.push(`Motivo: ${obj.motivo}`);
                         if (obj.campaña) parts.push(`Campaña: ${obj.campaña}`);
-                        if (obj.articulo) parts.push(`Artículo: ${obj.articulo}`);
+                        if (obj.articulo) parts.push(`Operación: ${mostrarOperacion(obj.articulo)}`);
                         if (obj.reservas_eliminadas != null) parts.push(`${obj.reservas_eliminadas} reserva(s) eliminada(s)`);
                         if (parts.length) detailText = parts.join(' | ');
                       } catch { /* plain text */ }

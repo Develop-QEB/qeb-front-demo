@@ -393,7 +393,7 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
             { h: 'ei_id apuntado', cell: r => <span className="text-red-400 font-mono">{r.ei_id_apuntado}</span> },
             { h: 'cliente', cell: r => r.cliente_nombre || '-' },
             { h: 'cam', cell: r => r.cam_nombre ? `#${r.cam_id} ${r.cam_nombre}` : `#${r.cam_id || '-'}` },
-            { h: 'artículo', cell: r => r.articulo || '-' },
+            { h: 'operación', cell: r => r.articulo || '-' },
             { h: 'estatus', cell: r => r.estatus || '-' },
             { h: 'APS', cell: r => r.APS || '-' },
             { h: 'catorcena', cell: r => formatDate(r.fecha_inicio) },

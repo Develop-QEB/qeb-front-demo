@@ -325,7 +325,7 @@ export function QEBooh() {
               <span className="block text-sm font-medium">
                 {a.tipo === 'prefill_solicitud'
                   ? 'Abrir cotización prellenada'
-                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar este artículo')}
+                  : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar esta operación')}
               </span>
               <span className="block text-xs text-white/80 truncate">
                 {a.tipo === 'prefill_solicitud'

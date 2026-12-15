@@ -20,6 +20,7 @@ import { uploadsService } from '../../services/uploads.service';
 import { campanasService } from '../../services/campanas.service';
 import { notificacionesService } from '../../services/notificaciones.service';
 import { formatDate } from '../../lib/utils';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Valida que un string sea un URL http(s) real. Rechaza basura como
 // 'asdasd', 'mailto:...', 'javascript:...' o paths relativos. Jos
@@ -370,7 +371,7 @@ export function PruebasColorModal({ isOpen, onClose, propuestaId, contextoNombre
     if (!c) return '';
     // Jos 2026-10-23: incluir catorcena para contexto rapido.
     const periodo = formatPeriodo(c.inicio_periodo, c.fin_periodo);
-    const base = `${c.articulo || 'Sin articulo'} · ${c.formato || 'Sin formato'} · ${c.ciudad || c.estados || 'Sin ciudad'}`;
+    const base = `${mostrarOperacion(c.articulo) || 'Sin operación'} · ${c.formato || 'Sin formato'} · ${c.ciudad || c.estados || 'Sin ciudad'}`;
     return periodo ? `${base} · ${periodo}` : base;
   }, [carasQuery.data, initialScId]);
 
@@ -580,7 +581,7 @@ export function PruebasColorModal({ isOpen, onClose, propuestaId, contextoNombre
                             title={[c.articulo, c.formato, c.ciudad || c.estados, periodo].filter(Boolean).join(' · ')}
                           >
                             <span className="font-medium">#{c.id}</span>
-                            <span className="truncate max-w-[180px]">{c.articulo || 'Sin articulo'}</span>
+                            <span className="truncate max-w-[180px]">{mostrarOperacion(c.articulo) || 'Sin operación'}</span>
                             {periodo && (
                               <span className={`text-[10px] opacity-80 ${isDark ? 'text-fuchsia-100' : 'text-fuchsia-600'}`}>
                                 {periodo}
@@ -654,7 +655,7 @@ export function PruebasColorModal({ isOpen, onClose, propuestaId, contextoNombre
                           <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${isDark ? 'text-fuchsia-300' : 'text-fuchsia-600'} ${colapsado ? '-rotate-90' : ''}`} />
                           <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${isDark ? 'bg-fuchsia-500/15 text-fuchsia-300' : 'bg-fuchsia-50 text-fuchsia-700'}`}>#{grupo.scId}</span>
                           <span className={`text-xs font-semibold ${isDark ? 'text-zinc-200' : 'text-gray-800'}`}>
-                            {grupo.cara?.articulo || 'Circuito'}
+                            {mostrarOperacion(grupo.cara?.articulo) || 'Circuito'}
                           </span>
                           {grupo.cara && (
                             <span className={`text-[11px] truncate ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
@@ -738,7 +739,7 @@ export function PruebasColorModal({ isOpen, onClose, propuestaId, contextoNombre
                               title={[c.articulo, c.formato, c.ciudad || c.estados, periodo].filter(Boolean).join(' · ')}
                             >
                               <span className="font-medium">#{c.id}</span>
-                              <span className="truncate max-w-[180px]">{c.articulo || 'Sin articulo'}</span>
+                              <span className="truncate max-w-[180px]">{mostrarOperacion(c.articulo) || 'Sin operación'}</span>
                               {periodo && (
                                 <span className={`text-[10px] opacity-80 ${isDark ? 'text-fuchsia-100' : 'text-fuchsia-600'}`}>
                                   {periodo}
@@ -1648,7 +1649,7 @@ function AtenderTareaModal({
               #{prueba.sc_id}
             </span>
             <span className={`text-xs font-semibold ${isDark ? 'text-zinc-100' : 'text-gray-900'}`}>
-              {cara?.articulo || 'Circuito'}
+              {mostrarOperacion(cara?.articulo) || 'Circuito'}
             </span>
             {cara && (
               <span className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-gray-600'}`}>
@@ -2560,7 +2561,7 @@ function PedidoImpresionSubmodal({
         </div>
         <div className="px-4 py-3 space-y-3">
           <div className={`text-[11px] rounded px-2 py-1.5 ${isDark ? 'bg-zinc-800/60 text-zinc-300 border border-zinc-700' : 'bg-gray-50 text-gray-600 border border-gray-200'}`}>
-            {prueba.nombre_arte || `Prueba #${prueba.id}`}{cara?.articulo ? ` · ${cara.articulo}` : ''}
+            {prueba.nombre_arte || `Prueba #${prueba.id}`}{cara?.articulo ? ` · ${mostrarOperacion(cara.articulo)}` : ''}
           </div>
           {/* Jos 2026-11-12: botón para descargar el arte y mandarselo al
               proveedor desde este mismo submodal. Abre en nueva pestaña con
@@ -2734,7 +2735,7 @@ function RecepcionSubmodal({
         </div>
         <div className="px-4 py-3 space-y-3">
           <div className={`text-[11px] rounded px-2 py-1.5 ${isDark ? 'bg-zinc-800/60 text-zinc-300 border border-zinc-700' : 'bg-gray-50 text-gray-600 border border-gray-200'}`}>
-            {prueba.nombre_arte || `Prueba #${prueba.id}`}{cara?.articulo ? ` · ${cara.articulo}` : ''}
+            {prueba.nombre_arte || `Prueba #${prueba.id}`}{cara?.articulo ? ` · ${mostrarOperacion(cara.articulo)}` : ''}
           </div>
           <div>
             <label className={`text-[11px] font-semibold ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>Fecha estimada de recepción</label>
@@ -2907,7 +2908,7 @@ function CircuitoCombobox({
   const selectedCount = selectedIds.length;
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const labelFor = (c: SolicitudCara) =>
-    `#${c.id} — ${c.articulo || 'Sin articulo'} · ${c.formato || 'Sin formato'} · ${c.ciudad || c.estados || 'Sin ciudad'}`;
+    `#${c.id} — ${mostrarOperacion(c.articulo) || 'Sin operación'} · ${c.formato || 'Sin formato'} · ${c.ciudad || c.estados || 'Sin ciudad'}`;
 
   const btnCls = `w-full flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm text-left ${
     isDark ? 'bg-zinc-800 border-zinc-700 text-white hover:bg-zinc-800/80'
@@ -3007,7 +3008,7 @@ function CircuitoCombobox({
                     <span className="truncate block">
                       <span className={`font-medium ${isDark ? 'text-fuchsia-300' : 'text-fuchsia-700'}`}>#{c.id}</span>
                       {' — '}
-                      <span>{c.articulo || 'Sin articulo'}</span>
+                      <span>{mostrarOperacion(c.articulo) || 'Sin operación'}</span>
                       <span className={isDark ? 'text-zinc-500' : 'text-gray-500'}> · {c.formato || 'Sin formato'} · {c.ciudad || c.estados || 'Sin ciudad'}</span>
                     </span>
                     {/* Jos 2026-10-23: catorcena visible por circuito. */}

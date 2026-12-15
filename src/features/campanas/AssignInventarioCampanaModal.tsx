@@ -420,7 +420,7 @@ interface ReservaItem {
   reservaId?: number; // For existing reservas from DB
   grupo_completo_id?: number | null; // For grouping complete groups
   aps?: number | null; // APS asignado (si > 0, no se puede editar)
-  articulo?: string; // Artículo SAP de la cara
+  articulo?: string; // Operación SAP de la cara
   grupo?: string; // Distance group name
   estatus_inventario?: string | null;
 }
@@ -529,7 +529,7 @@ interface GroupConfigReservas {
 const AVAILABLE_GROUPINGS_RESERVAS: GroupConfigReservas[] = [
   { field: 'catorcena', label: 'Periodo' },
   { field: 'grupo', label: 'Grupo Completo' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'formato', label: 'Formato' },
   { field: 'tipo', label: 'Tipo' },
@@ -777,7 +777,7 @@ function SearchableSelect({
               {loading ? (
                 <div className="px-3 py-6 flex flex-col items-center justify-center gap-2">
                   <Loader2 className="h-5 w-5 animate-spin text-purple-400" />
-                  <span className="text-sm text-zinc-500">Cargando artículos...</span>
+                  <span className="text-sm text-zinc-500">Cargando operaciones...</span>
                 </div>
               ) : filteredOptions.length === 0 ? (
                 <div className="px-3 py-4 text-center text-zinc-500 text-sm">
@@ -2108,7 +2108,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         case 'plaza': return r.plaza || 'Sin Plaza';
         case 'formato': return r.formato || 'Sin Formato';
         case 'grupo': return r.grupo_completo_id ? `Grupo ${r.grupo_completo_id}` : 'Sin Grupo';
-        case 'articulo': return r.articulo || 'Sin Artículo';
+        case 'articulo': return r.articulo || 'Sin Operación';
         default: return 'Otros';
       }
     };
@@ -3031,7 +3031,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     // Demo: con el BF derivado de la clave, esto solo salta si aún no hay un
     // artículo de renta válido capturado.
     if ((newCara.bonificacion || 0) > 0 && articuloSupportsBf && !articuloBf) {
-      alert('Captura el artículo de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0. La bonificación en una renta siempre se crea como línea BF aparte.');
+      alert('Captura la operación de renta antes de guardar (la bonificación se registra como su pareja BF-<clave>), o pon las caras de bonificación en 0. La bonificación en una renta siempre se crea como línea BF aparte.');
       return;
     }
 
@@ -3134,7 +3134,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
             grupoLocal.some(g => r.id.startsWith(g.localId) || (g.id && r.solicitudCaraId === g.id))
           );
           if (tieneReservasPeriodo) {
-            const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'el artículo'].filter(Boolean).join(' y ');
+            const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'la operación'].filter(Boolean).join(' y ');
             const ok = window.confirm(
               `Este circuito tiene inventario reservado.\n\nAl cambiar ${queCambia} se liberará TODO el inventario reservado del circuito (renta y bonificada): las reservas quedan en 0 y hay que volver a reservar el inventario.\n\n¿Deseas continuar?`
             );
@@ -5591,8 +5591,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     type Level4 = ReservaItem[];
     type Level3 = Record<string, Level4>; // Formato -> items
     type Level2 = Record<string, Level3>; // Plaza -> Formato
-    type Level1 = Record<string, Level2>; // Artículo -> Plaza
-    type Level0 = Record<string, Level1>; // Catorcena -> Artículo
+    type Level1 = Record<string, Level2>; // Operación -> Plaza
+    type Level0 = Record<string, Level1>; // Catorcena -> Operación
 
     const hierarchy: Level0 = {};
 
@@ -5600,7 +5600,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       const catorcenaKey = tipoPeriodo === 'mensual'
         ? `${MESES_LABEL[r.catorcena - 1] || `Mes ${r.catorcena}`} ${r.anio}`
         : `Cat ${r.catorcena}/${r.anio}`;
-      const articuloKey = r.articulo || 'Sin Artículo';
+      const articuloKey = r.articulo || 'Sin Operación';
       const plazaKey = r.plaza || 'Sin Plaza';
       const formatoKey = r.formato || 'Sin Formato';
 
@@ -6182,7 +6182,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
           <div className="px-6 py-3 border-b border-zinc-800 bg-gradient-to-r from-zinc-900 via-zinc-900/95 to-zinc-900/90">
             <div className="flex items-center gap-4">
               {/* Si el artículo es BF/CF/CT/IN, el KPI normal de Flujo/Contraflujo se oculta:
-                  esos artículos son 100% bonificación, y el KPI bonificación se renderiza más abajo
+                  esas operaciones son 100% bonificación, y el KPI bonificación se renderiza más abajo
                   dividido en 2 (Bonif. Flujo / Bonif. Contraflujo). */}
               {!isBonifSplitArticle(selectedCaraForSearch?.articulo) && (
               <>
@@ -6191,7 +6191,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs text-zinc-400 flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full ${isNoInventoryArticle(selectedCaraForSearch?.articulo || '') ? 'bg-amber-500' : 'bg-blue-500'}`} />
-                    {(selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : isEspecialArticle(selectedCaraForSearch?.articulo || '') ? 'Ejec. Especiales' : 'Flujo'}
+                    {(selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : isEspecialArticle(selectedCaraForSearch?.articulo || '') ? 'Producción activación' : 'Flujo'}
                   </span>
                   <span className="text-sm font-bold text-blue-400">
                     {adjustedCarasFlujo.flujo - remainingToAssign.flujo} / {adjustedCarasFlujo.flujo}
@@ -6355,7 +6355,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
 
               {/* Bonificación/Cortesía KPI — para BF/CF/CT se divide en 2 KPIs (Bonif. Flujo / Bonif. Contraflujo).
                   El total y el botón de reservar siguen creando reservas con tipo='Bonificacion' en BD.
-                  Para artículos no-split (ej. RT/DIG con bonificación opcional) se muestra el KPI único como antes. */}
+                  Para operaciones no-split (ej. RT/DIG con bonificación opcional) se muestra el KPI único como antes. */}
               {isBonifSplitArticle(selectedCaraForSearch?.articulo) ? (
                 <>
                   {(() => {
@@ -7741,7 +7741,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             : 'text-zinc-400 hover:text-white hover:bg-zinc-700'
                           }`}
                         >
-                          {opt === 'Bonificacion' ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'Cortesía' : 'Bonif.') : opt === 'Flujo' && isNoInventoryArticle(selectedCaraForSearch?.articulo || '') ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : 'Ejec. Especiales') : opt}
+                          {opt === 'Bonificacion' ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('CT') ? 'Cortesía' : 'Bonificación') : opt === 'Flujo' && isNoInventoryArticle(selectedCaraForSearch?.articulo || '') ? ((selectedCaraForSearch?.articulo || '').toUpperCase().startsWith('IM') ? 'Impresiones' : 'Producción activación') : opt}
                         </button>
                       ))}
                     </div>
@@ -9060,7 +9060,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                     )}
                     {carasKPIs.totalEspeciales > 0 && (
                       <span className="text-zinc-400">
-                        Ejec. Especiales: <span className="text-purple-300 font-medium">{carasKPIs.totalEspeciales}</span>
+                        Producción activación: <span className="text-purple-300 font-medium">{carasKPIs.totalEspeciales}</span>
                       </span>
                     )}
                     <span className="text-zinc-400">
@@ -9140,9 +9140,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
 
                     {/* Artículo (captura manual: operación + clave). Se guarda como
                         "PREFIJO-CLAVE" en newCara.articulo. Plaza/formato/tipo ya no se
-                        autollenan desde el artículo: se capturan a mano abajo. */}
+                        autollenan desde la operación: se capturan a mano abajo. */}
                     <div className="mb-4">
-                      <label className={`text-xs mb-1 block ${((editingCaraHasReservas || editingCaraId) && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : 'text-zinc-500'}`}>Artículo</label>
+                      <label className={`text-xs mb-1 block ${((editingCaraHasReservas || editingCaraId) && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : 'text-zinc-500'}`}>Operación</label>
                       <ArticuloManualInput
                         value={articuloDesdeCodigo(newCara.articulo)}
                         isDark={isDark}
@@ -9424,8 +9424,10 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                           <MultiSelectDropdown
                             options={(() => {
                               const plazas = (solicitudFilters as any)?.plazas?.map((p: any) => p.plaza) as string[] | undefined;
-                              if (plazas && plazas.length > 0) return ['Ciudad de México / AM', ...plazas];
-                              return ['Ciudad de México / AM', ...(solicitudFilters?.estados || [])];
+                              // Demo: solo plazas del inventario; "CDMX / AM" solo si ya venía en el circuito.
+                              const am = (newCara.estados || '').split(',').some(s => s.trim() === 'Ciudad de México / AM') ? ['Ciudad de México / AM'] : [];
+                              if (plazas && plazas.length > 0) return [...am, ...plazas];
+                              return [...am, ...(solicitudFilters?.estados || [])];
                             })()}
                             selected={newCara.estados ? newCara.estados.split(',').map(s => s.trim()).filter(Boolean) : []}
                             onChange={(selected) => {
@@ -9553,7 +9555,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo || '') ? 'Ejec. Especiales' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
+                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo || '') ? 'Producción activación' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
                         </label>
                         <input
                           type="number"
@@ -9628,8 +9630,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                     </div>
 
                     {/* Bonificación: se registra sola como la pareja BF del artículo de renta
-                        (demo: ya no hay selector de artículo BF; es BF-<clave> o la pareja
-                        ya guardada). Visible con bonificación > 0 en artículos que admiten pareja. */}
+                        (demo: ya no hay selector de operación BF; es BF-<clave> o la pareja
+                        ya guardada). Visible con bonificación > 0 en operaciones que admiten pareja. */}
                     {(newCara.bonificacion || 0) > 0 &&
                       !newCara.articulo?.toUpperCase().startsWith('CT') &&
                       !newCara.articulo?.toUpperCase().startsWith('IM') &&
@@ -9886,7 +9888,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                       <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs truncate`} title={cara.plaza || cara.estados || cara.ciudad}>{cara.plaza || cara.estados || cara.ciudad || '-'}</p>
                                     </div>
                                     <div>
-                                      <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Artículo</span>
+                                      <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Operación</span>
                                       <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs`}>{cara.articulo || '-'}</p>
                                     </div>
                                     <div>
@@ -9918,7 +9920,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                       ) : esEspecial ? (
                                         <div className="flex items-center gap-1">
                                           <p className={`${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{cara.caras || 0}</p>
-                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-medium">Ejec. Especiales</span>
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-medium">Producción activación</span>
                                         </div>
                                       ) : (
                                         <div className="flex items-center gap-1">

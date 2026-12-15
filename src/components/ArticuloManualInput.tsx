@@ -8,6 +8,7 @@ import {
   parsearArticulo,
   sanitizarClave,
   validarClave,
+  mostrarOperacion,
 } from '../lib/articuloManual';
 
 interface Props {
@@ -71,7 +72,7 @@ export function ArticuloManualInput({ value, onChange, isDark, disabled = false,
             emitir(op, claveTexto);
           }}
           className={campo}
-          aria-label="Operación"
+          aria-label="Tipo de operación"
         >
           {OPERACIONES_ARTICULO.map(o => (
             <option key={o.value} value={o.value}>{o.label}</option>
@@ -82,20 +83,20 @@ export function ArticuloManualInput({ value, onChange, isDark, disabled = false,
           value={claveTexto}
           disabled={disabled}
           maxLength={ARTICULO_CLAVE_MAX + 10}
-          placeholder="Clave del artículo (ej. Parabús Zona Norte)"
+          placeholder="Clave de la operación (ej. Parabús Zona Norte)"
           onChange={(e) => {
             setClaveTexto(e.target.value);
             emitir(operacion, e.target.value);
           }}
           className={campo}
-          aria-label="Clave del artículo"
+          aria-label="Clave de la operación"
         />
       </div>
       <div className={`mt-1 text-[11px] ${error ? 'text-red-400' : isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
         {error
           ? error
           : clave
-            ? <>Se guardará como <span className="font-mono">{operacion}-{clave}</span>{ayuda ? ` · ${ayuda}` : ''}</>
+            ? <>Se guardará como <span className="font-medium">{mostrarOperacion(`${operacion}-${clave}`)}</span>{ayuda ? ` · ${ayuda}` : ''}</>
             : ayuda}
       </div>
     </div>

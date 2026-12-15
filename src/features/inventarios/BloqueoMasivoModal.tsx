@@ -44,6 +44,7 @@ import {
 import { TipoBloqueoSelector } from './TipoBloqueoSelector';
 import { VigenciaBloqueoFields } from './VigenciaBloqueoFields';
 import { PeriodoSelector } from './AnalisisOcupacionModal';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 type Step = 'select' | 'periodos' | 'matriz';
 
@@ -466,7 +467,7 @@ export function BloqueoMasivoModal({ open, onClose, initialInventarios }: Bloque
     const rows: string[][] = [[
       'Inventario ID', 'Código Único', 'Mueble', 'Plaza', 'Ubicación',
       'Estatus', 'Tipo', 'Campaña ID', 'Campaña', 'Cliente',
-      'Propuesta ID', 'Artículo', 'Reserva ID', 'APS', 'Inicio', 'Fin',
+      'Propuesta ID', 'Operación', 'Reserva ID', 'APS', 'Inicio', 'Fin',
     ]];
     for (const inv of matriz.inventarios) {
       const base = [String(inv.id), inv.codigo_unico || '', inv.mueble || '', inv.plaza || '', inv.ubicacion || ''];
@@ -1381,8 +1382,8 @@ function MatrizBloqueoView({
             {clienteLabel}
           </div>
           {c.articulo && (
-            <div className={`text-[10px] mt-0.5 truncate font-mono ${isDark ? 'text-rose-300' : 'text-rose-700'}`} title={`Artículo: ${c.articulo}`}>
-              {c.articulo}
+            <div className={`text-[10px] mt-0.5 truncate font-mono ${isDark ? 'text-rose-300' : 'text-rose-700'}`} title={`Operación: ${c.articulo}`}>
+              {mostrarOperacion(c.articulo)}
             </div>
           )}
           {rangoLabel && (

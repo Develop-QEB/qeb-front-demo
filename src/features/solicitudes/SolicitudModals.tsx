@@ -26,6 +26,7 @@ import udcMapaPA from '../propuestas/assets/udc-mapa-aicm-t1.jpg';
 import udcMapaPB from '../propuestas/assets/udc-mapa-aicm-t1-pb.jpg';
 
 import { MARCA, rgb, cargarLogo } from '../../config/marca';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Status badge colors
 const getStatusColors = (isDark: boolean): Record<string, { bg: string; text: string; border: string; gradient: string }> => ({
@@ -149,7 +150,7 @@ function groupCarasByCatorcenaAndArticulo(caras: SolicitudCara[], catorcenas: Ca
       const catorcenaResult = dateToCatorcena(cara.inicio_periodo, catorcenas);
       catorcenaStr = catorcenaResult ? `${catorcenaResult.catorcena} / ${catorcenaResult.year}` : getMonthLabel(cara.inicio_periodo);
     }
-    const articulo = cara.articulo || 'Sin artículo';
+    const articulo = cara.articulo || 'Sin operación';
 
     if (!catorcenaMap.has(catorcenaStr)) {
       catorcenaMap.set(catorcenaStr, new Map());
@@ -571,7 +572,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
           doc.setTextColor(...white);
           doc.setFontSize(7);
           doc.setFont('helvetica', 'bold');
-          doc.text(articuloGroup.articulo, marginX + 9, yPos + 4);
+          doc.text(mostrarOperacion(articuloGroup.articulo), marginX + 9, yPos + 4);
           doc.setFont('helvetica', 'normal');
           {
             const artIsPP = (articuloGroup.articulo || '').toUpperCase().includes('PUENTE PEATONAL');
@@ -596,7 +597,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
 
           autoTable(doc, {
             startY: yPos,
-            head: [['#', 'Plaza', 'Formato', carasWord, 'Bonif.', 'Inversión']],
+            head: [['#', 'Plaza', 'Formato', carasWord, 'Bonificación', 'Inversión']],
             body: tableData,
             theme: 'plain',
             margin: { left: marginX + 5, right: marginX + 5 },
@@ -1116,7 +1117,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
                               </span>
                             )}
                             <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>
-                              ({catorcenaGroup.articulos.length} artículo{catorcenaGroup.articulos.length > 1 ? 's' : ''})
+                              ({catorcenaGroup.articulos.length} operación{catorcenaGroup.articulos.length > 1 ? 's' : ''})
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
@@ -1157,7 +1158,7 @@ export function ViewSolicitudModal({ isOpen, onClose, solicitudId, onEdit, onAte
                                         <ChevronRight className="h-3.5 w-3.5 text-purple-500/50" />
                                       )}
                                       <span className={`px-2.5 py-0.5 rounded-md text-xs font-medium border ${isDark ? 'bg-purple-500/20 text-purple-200 border-purple-400/20' : 'bg-purple-100 text-purple-700 border-purple-200'}`}>
-                                        {articuloGroup.articulo}
+                                        {mostrarOperacion(articuloGroup.articulo)}
                                       </span>
                                       <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>
                                         ({articuloGroup.caras.length} Circuito{articuloGroup.caras.length > 1 ? 's' : ''})

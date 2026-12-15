@@ -59,6 +59,7 @@ import { PropuestaAcciones } from './PropuestaAcciones';
 import { DisponibilidadModal } from './DisponibilidadModal';
 import { CreateSolicitudModal } from '../solicitudes/CreateSolicitudModal';
 import api from '../../lib/api';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 type VistaPropuestas = 'tabla' | 'versionario' | 'tablero';
 const VISTAS_PROPUESTAS: readonly VistaOpcion<VistaPropuestas>[] = [
@@ -2005,7 +2006,7 @@ export function PropuestasPage() {
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'ID Cliente', 'Articulo', 'Vendedor',
+        'Precio por cara (Opcional)', 'APS Global', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas',
@@ -2042,7 +2043,7 @@ export function PropuestasPage() {
               firstRow ? invStr : '0', operacion, '0',
               precio ? `$${Number(precio).toLocaleString('es-MX')}` : '0',
               String(info.propuesta_id), String(info.cuic || ''),
-              inv.articulo || '', info.vendedor || '', info.descripcion || '',
+              mostrarOperacion(inv.articulo), info.vendedor || '', info.descripcion || '',
               pIni, pFin,
               '', '', '', '',
               inv.codigo_unico || '', inv.tipo_de_cara || '', inv.plaza || inv.estado || '',
@@ -2057,7 +2058,7 @@ export function PropuestasPage() {
             info.campana_nombre || info.descripcion || '', info.anunciante || '',
             invStr, '', '0', '0',
             String(info.propuesta_id), String(info.cuic || ''),
-            cara.articulo || '', info.vendedor || '', info.descripcion || '',
+            mostrarOperacion(cara.articulo), info.vendedor || '', info.descripcion || '',
             pIni, pFin,
             '', '', '', '', '', '', cara.ciudad || '', '', '0', '',
             info.status || '', pLabel,
@@ -2115,7 +2116,7 @@ export function PropuestasPage() {
 
       const headers = [
         'Plaza', 'Tipo', 'Vendedor', 'APS Global', 'APS Específico', 'ID Cliente',
-        'Fecha Inicio', 'Fecha Fin', 'Anunciante', 'Campaña', 'Artículo',
+        'Fecha Inicio', 'Fecha Fin', 'Anunciante', 'Campaña', 'Operación',
         'Negociación', 'Caras', 'Tarifa', 'Monto Total',
       ];
 
@@ -2371,7 +2372,7 @@ export function PropuestasPage() {
                 ))}
                 <input
                   type="text"
-                  placeholder={searchTags.length === 0 ? 'Buscar artículo, descripción, asignado... (Enter para agregar)' : 'Agregar filtro...'}
+                  placeholder={searchTags.length === 0 ? 'Buscar operación, descripción, asignado... (Enter para agregar)' : 'Agregar filtro...'}
                   className={`flex-1 min-w-[120px] bg-transparent border-none outline-none text-sm ${isDark ? 'text-white placeholder:text-zinc-500' : 'text-gray-900 placeholder:text-gray-400'}`}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}

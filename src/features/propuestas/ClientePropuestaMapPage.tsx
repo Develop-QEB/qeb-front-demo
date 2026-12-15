@@ -37,6 +37,7 @@ import { CapasMapaOverlay } from './CapasMapaOverlay';
 // Buscador de POI libre (misma busqueda por area que el Buscador de Formatos).
 import { PoiBuscadorMapa, PoiMapaOverlay } from './PoiBuscadorMapa';
 import type { POIEncontrado } from './poiBusqueda';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 const COLOR_PRIMARIO = MARCA.colores.primario;
 const COLOR_ACENTO = MARCA.colores.acento;
@@ -809,7 +810,7 @@ export function ClientePropuestaMapPage() {
                             {/* Circuito */}
                             <div className="flex items-center gap-2 px-2 py-1 bg-gray-50/60">
                               <TriCheckbox checked={ciAll} indeterminate={ciSome && !ciAll} onChange={() => toggleMany(ciRks, !ciAll)} />
-                              <span className="text-[11px] font-medium text-gray-600 truncate">{ci.articulo}</span>
+                              <span className="text-[11px] font-medium text-gray-600 truncate">{mostrarOperacion(ci.articulo)}</span>
                               <span className="text-[10px] text-gray-400 ml-auto shrink-0">{ci.rows.length}</span>
                             </div>
                             {/* Inventarios */}

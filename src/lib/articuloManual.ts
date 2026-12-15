@@ -13,7 +13,7 @@ export const OPERACIONES_ARTICULO: { value: OperacionArticulo; label: string; ay
   { value: 'CT', label: 'Cortesía', ayuda: 'Caras sin costo para el cliente' },
   { value: 'IN', label: 'Intercambio', ayuda: 'Pago en especie (sin bonificación)' },
   { value: 'IM', label: 'Impresión', ayuda: 'Solo impresión del material (sin bonificación)' },
-  { value: 'ES', label: 'Ejecución especial', ayuda: 'Montajes o servicios especiales (sin bonificación)' },
+  { value: 'ES', label: 'Producción activación', ayuda: 'Producción, activaciones y montajes especiales (sin bonificación)' },
 ];
 
 export const ARTICULO_CLAVE_MAX = 40;
@@ -41,7 +41,7 @@ export function sanitizarClave(texto: string): string {
  * permiten. Devuelve el mensaje de error o null si es válida.
  */
 export function validarClave(clave: string): string | null {
-  if (!clave) return 'Captura la clave del artículo';
+  if (!clave) return 'Captura la clave de la operación';
   if (/^DIG-\d+-[A-Z]+$/.test(clave)) return 'Esa forma de clave está reservada; usa otra';
   const tokens = clave.split('-');
   if (tokens.includes('UDC') || tokens.includes('AICM')) return 'La clave contiene una palabra reservada; usa otra';
@@ -87,4 +87,33 @@ export function articuloDesdeCodigo(itemCode: string | null | undefined): Articu
   }
   const { operacion, clave } = parsearArticulo(code);
   return { ItemCode: code, ItemName: `${etiquetaOperacion(operacion)} · ${clave || code}` };
+}
+
+const PREFIJOS_NOMBRE: Record<string, string> = {
+  RT: 'Renta',
+  CT: 'Cortesía',
+  IN: 'Intercambio',
+  IM: 'Impresión',
+  ES: 'Producción activación',
+  BF: 'Bonificación',
+};
+
+/** Nombre completo de un prefijo de operación ("RT" → "Renta"); vacío si no se conoce. */
+export function nombrePrefijo(prefijo: string | null | undefined): string {
+  return PREFIJOS_NOMBRE[(prefijo || '').trim().toUpperCase()] || '';
+}
+
+/**
+ * Texto para mostrar una operación guardada, sin abreviaturas:
+ * "RT-PARABUS-NORTE" → "Renta · PARABUS-NORTE", "BF-X" → "Bonificación · X".
+ * Si el prefijo no se conoce, devuelve el texto tal cual.
+ */
+export function mostrarOperacion(codigo: string | null | undefined): string {
+  const code = String(codigo ?? '').trim();
+  if (!code) return '';
+  const guion = code.indexOf('-');
+  const nombre = guion > 0 ? nombrePrefijo(code.slice(0, guion)) : nombrePrefijo(code);
+  if (!nombre) return code;
+  const clave = guion > 0 ? code.slice(guion + 1) : '';
+  return clave ? `${nombre} · ${clave}` : nombre;
 }

@@ -501,7 +501,7 @@ function PlazaFormatoCard({ bloque, apsPrincipal, isDark }: {
           <div key={a.id} className={`flex items-center gap-2 text-[11px] px-1 py-1 rounded ${
             isDark ? 'hover:bg-zinc-800/60' : 'hover:bg-gray-50'
           }`}>
-            <span className={`shrink-0 ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Articulo:</span>
+            <span className={`shrink-0 ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Operación:</span>
             <span className={`shrink-0 font-medium ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}>{a.articulo || '—'}</span>
             {a.grupo_masivo_id != null && (
               <span className={`shrink-0 ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>| Grupo {a.grupo_masivo_id}</span>

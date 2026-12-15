@@ -560,7 +560,7 @@ function FiltroGrupo({ opciones, valor, onSel }: { opciones: [string, string][];
 type CatKey = 'bases' | 'tipos' | 'muebles' | 'digital';
 const CAT_OPS: Record<CatKey, [string, string][]> = {
   bases: [['CIMU', 'CIMU'], ['TRADE', 'Trade'], ['UDC', 'UDC']],
-  tipos: [['RT', 'Renta'], ['BF', 'Bonif.'], ['IN', 'Intercambio'], ['IM', 'Impresión']],
+  tipos: [['RT', 'Renta'], ['BF', 'Bonificación'], ['IN', 'Intercambio'], ['IM', 'Impresión']],
   muebles: [['PARABUS', 'Parabús'], ['COLUMNA', 'Columna'], ['MACRO', 'Gran Formato']],
   digital: [['Tradicional', 'Tradicional'], ['Digital', 'Digital']],
 };
@@ -583,7 +583,7 @@ function FiltrosCategoria({ bases, tipos, muebles, digital, onToggle }: {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
       <ChipsGrupo label="Base" ops={CAT_OPS.bases} sel={bases} onToggle={(v) => onToggle('bases', v)} />
-      <ChipsGrupo label="Tipo de artículo" ops={CAT_OPS.tipos} sel={tipos} onToggle={(v) => onToggle('tipos', v)} />
+      <ChipsGrupo label="Tipo de operación" ops={CAT_OPS.tipos} sel={tipos} onToggle={(v) => onToggle('tipos', v)} />
       <ChipsGrupo label="Formato" ops={CAT_OPS.muebles} sel={muebles} onToggle={(v) => onToggle('muebles', v)} />
       <ChipsGrupo label="Tradicional / Digital" ops={CAT_OPS.digital} sel={digital} onToggle={(v) => onToggle('digital', v)} />
     </div>
@@ -1236,7 +1236,7 @@ export function VariacionesPage() {
                 <th className="py-1 pr-2">Tipo</th>
                 <th className="py-1 pr-2">Campaña</th>
                 <th className="py-1 pr-2">ID</th>
-                <th className="py-1 pr-2">Artículo</th>
+                <th className="py-1 pr-2">Operación</th>
                 <th className="py-1 pr-2">Plaza</th>
                 <th className="py-1 pr-2">Formato</th>
                 <th className="py-1 pr-2">Usuario</th>

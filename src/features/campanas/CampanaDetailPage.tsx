@@ -25,6 +25,7 @@ import { udcFichaDe, contratoDeArticulo } from '../../lib/udc';
 import { horarioLabel, dayMonthYear } from '../../lib/periodos';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { esInventarioBloqueado } from '../../lib/bloqueoInventario';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Mini-preview (cuadrito cyan con el aspect-ratio real de la pantalla) para las
 // listas UDC del aeropuerto. Solo se pinta si el código corresponde a una
@@ -431,7 +432,7 @@ interface GroupConfig {
 
 const AVAILABLE_GROUPINGS: GroupConfig[] = [
   { field: 'inicio_periodo', label: 'Inicio Periodo' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'tipo_de_cara', label: 'Tipo de Cara' },
   { field: 'estatus_reserva', label: 'Estatus' },
@@ -439,7 +440,7 @@ const AVAILABLE_GROUPINGS: GroupConfig[] = [
 
 const AVAILABLE_GROUPINGS_APS: GroupConfig[] = [
   { field: 'inicio_periodo', label: 'Inicio Periodo' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'aps', label: 'APS' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'tipo_de_cara', label: 'Tipo de Cara' },
@@ -497,7 +498,7 @@ interface TableColumn {
 
 const TABLE_COLUMNS: TableColumn[] = [
   { field: 'codigo_unico', label: 'Código' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'tipo_de_cara', label: 'Formato' },
   { field: 'caras_totales', label: 'Caras' },
@@ -510,7 +511,7 @@ const TABLE_COLUMNS: TableColumn[] = [
 
 // Columnas específicas para artículos de impresión (sin inventario)
 const TABLE_COLUMNS_IM: TableColumn[] = [
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'formato', label: 'Formato' },
   { field: 'caras_totales', label: 'Impresiones' },
   { field: 'plaza', label: 'Plaza' },
@@ -536,7 +537,7 @@ const esArticuloSinInventario = (articulo?: string | null): boolean => {
 };
 
 const TABLE_COLUMNS_IM_APS: TableColumn[] = [
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'formato', label: 'Formato' },
   { field: 'caras_totales', label: 'Impresiones' },
   { field: 'plaza', label: 'Plaza' },
@@ -551,7 +552,7 @@ const TABLE_COLUMNS_IM_APS: TableColumn[] = [
 
 const TABLE_COLUMNS_APS: TableColumn[] = [
   { field: 'codigo_unico', label: 'Código' },
-  { field: 'articulo', label: 'Artículo' },
+  { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'formato', label: 'Formato' },
   //{ field: 'caras_totales', label: 'Caras' },
@@ -712,7 +713,7 @@ function renderReservadoCell(item: InventarioReservado, col: TableColumn, p = 'p
     return (
       <td key={col.field} className={`${p} ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}>
         <div className="flex flex-col">
-          <span>{item.articulo !== null && item.articulo !== undefined ? String(item.articulo) : '-'}</span>
+          <span>{item.articulo !== null && item.articulo !== undefined ? mostrarOperacion(String(item.articulo)) : '-'}</span>
           {ctr && (
             <span className={`text-[9px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`} title="Contrato">
               Contrato {ctr.contrato}
@@ -1340,7 +1341,7 @@ export function CampanaDetailPage() {
   const describirCaraParaMensaje = (caraId: number | null): string => {
     const cara = (solicitudCaras as SolicitudCara[]).find(c => c.id === caraId);
     if (!cara) return `Circuito #${caraId ?? '?'}`;
-    return [cara.articulo, cara.formato, cara.ciudad].filter(Boolean).join(' · ') || `Circuito #${cara.id}`;
+    return [mostrarOperacion(cara.articulo), cara.formato, cara.ciudad].filter(Boolean).join(' · ') || `Circuito #${cara.id}`;
   };
 
   // Mensaje único y claro para el usuario cuando intenta asignar APS a un
@@ -2017,7 +2018,7 @@ export function CampanaDetailPage() {
       const info = groupCompletenessMap.get(caraId as number);
       if (!info) continue;
       const cara = solicitudCaras.find((c: any) => c.id === caraId);
-      const label = `${cara?.articulo || ''} - ${cara?.ciudad || ''}`;
+      const label = `${mostrarOperacion(cara?.articulo)} - ${cara?.ciudad || ''}`;
       if (!info.completo) {
         alert(`No se puede asignar APS: el grupo "${label}" está incompleto (${info.reservadas}/${info.esperadas} caras asignadas)`);
         return null;
@@ -2501,7 +2502,7 @@ export function CampanaDetailPage() {
                             <div className="space-y-0.5">
                               {(parsedDetalles.cambios as { articulo: string; label: string; antes: string; despues: string }[]).map((c: { articulo: string; label: string; antes: string; despues: string }, i: number) => (
                                 <p key={i} className={`text-[11px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                                  <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{c.articulo}</span>
+                                  <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>{mostrarOperacion(c.articulo)}</span>
                                   {' · '}{c.label}: <span className="line-through text-red-400/60">{etiquetarEstatusEnTexto(c.antes)}</span> → <span className="text-emerald-400">{etiquetarEstatusEnTexto(c.despues)}</span>
                                 </p>
                               ))}
@@ -2509,7 +2510,7 @@ export function CampanaDetailPage() {
                           )}
                           {isNuevaCara && parsedDetalles.cara && (
                             <p className={`text-[11px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                              {parsedDetalles.cara.articulo} — {parsedDetalles.cara.caras} caras, ${Number(parsedDetalles.cara.costo).toLocaleString()}
+                              {mostrarOperacion(parsedDetalles.cara.articulo)} — {parsedDetalles.cara.caras} caras, ${Number(parsedDetalles.cara.costo).toLocaleString()}
                             </p>
                           )}
                           {!isCambio && !isRechazo && !isNuevaCara && !isAprobacion && parsedDetalles.caras && (
@@ -3054,7 +3055,7 @@ export function CampanaDetailPage() {
                                       >
                                         <div className="w-3.5 h-3.5 rounded border opacity-40 cursor-not-allowed border-yellow-500/30 shrink-0" title="Grupo incompleto — sin inventario para seleccionar" />
                                         {isSinInvExpanded ? <ChevronDown className="h-3 w-3 text-pink-400 shrink-0" /> : <ChevronRight className="h-3 w-3 text-pink-400 shrink-0" />}
-                                        <span className="text-[10px] font-medium text-pink-300">Artículo:</span>
+                                        <span className="text-[10px] font-medium text-pink-300">Operación:</span>
                                         <span className={`text-[10px] ${isDark ? 'text-white' : 'text-gray-900'}`}>{sc.articulo || '-'}</span>
                                         <div className="flex items-center gap-2 text-[10px] ml-2 shrink-0">
                                           <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Caras: <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{esperadas}</span></span>
@@ -3213,7 +3214,7 @@ export function CampanaDetailPage() {
                                 ) : (
                                   <ChevronRight className="h-4 w-4 text-purple-400 shrink-0" />
                                 )}
-                                <span className="text-xs font-medium text-pink-300">Artículo:</span>
+                                <span className="text-xs font-medium text-pink-300">Operación:</span>
                                 <span className={`text-xs ${isDark ? 'text-white' : 'text-gray-900'}`}>{sc.articulo || '-'}</span>
                                 <div className="flex items-center gap-2 text-[10px] ml-2 shrink-0">
                                   <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Caras: <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{esperadas}</span></span>
@@ -3273,7 +3274,7 @@ export function CampanaDetailPage() {
                       <>
                         <div className={`px-3 py-2 mt-2 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                           <span className={`text-xs font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                            Artículos de Impresión
+                            Operaciones de Impresión
                           </span>
                         </div>
                         <table className="w-full text-xs">
@@ -3536,7 +3537,7 @@ export function CampanaDetailPage() {
                                               <>
                                                 <div className={`px-2 py-1 mt-1 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                                                   <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                                                    Artículos de Impresión
+                                                    Operaciones de Impresión
                                                   </span>
                                                 </div>
                                                 <table className="w-full text-xs">
@@ -3665,7 +3666,7 @@ export function CampanaDetailPage() {
                                     <>
                                       <div className={`px-2 py-1 mt-1 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                                         <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                                          Artículos de Impresión
+                                          Operaciones de Impresión
                                         </span>
                                       </div>
                                       <table className="w-full text-xs">
@@ -3748,7 +3749,7 @@ export function CampanaDetailPage() {
                                           ) : (
                                             <ChevronRight className="h-3 w-3 text-pink-400 shrink-0" />
                                           )}
-                                          <span className="text-[10px] font-medium text-pink-300">Artículo:</span>
+                                          <span className="text-[10px] font-medium text-pink-300">Operación:</span>
                                           <span className={`text-[10px] ${isDark ? 'text-white' : 'text-gray-900'}`}>{sc.articulo || '-'}</span>
                                           <div className="flex items-center gap-2 text-[10px] ml-2 shrink-0">
                                             <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Caras: <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{esperadas}</span></span>
@@ -3897,7 +3898,7 @@ export function CampanaDetailPage() {
                                       >
                                         <div className="w-3.5 h-3.5 rounded border opacity-40 cursor-not-allowed border-yellow-500/30 shrink-0" title="Grupo incompleto — sin inventario para seleccionar" />
                                         {isSinInvExpanded ? <ChevronDown className="h-3 w-3 text-pink-400 shrink-0" /> : <ChevronRight className="h-3 w-3 text-pink-400 shrink-0" />}
-                                        <span className="text-[10px] font-medium text-pink-300">Artículo:</span>
+                                        <span className="text-[10px] font-medium text-pink-300">Operación:</span>
                                         <span className={`text-[10px] ${isDark ? 'text-white' : 'text-gray-900'}`}>{sc.articulo || '-'}</span>
                                         <div className="flex items-center gap-2 text-[10px] ml-2 shrink-0">
                                           <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>Caras: <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{esperadas}</span></span>
@@ -4474,7 +4475,7 @@ export function CampanaDetailPage() {
                     <>
                       <div className={`px-3 py-2 mt-2 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                         <span className={`text-xs font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                          Artículos de Impresión
+                          Operaciones de Impresión
                         </span>
                       </div>
                       <table className="w-full text-xs">
@@ -4649,7 +4650,7 @@ export function CampanaDetailPage() {
                                   <>
                                     <div className={`px-2 py-1 mt-1 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                                       <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                                        Artículos de Impresión
+                                        Operaciones de Impresión
                                       </span>
                                     </div>
                                     <table className="w-full text-xs">
@@ -4790,7 +4791,7 @@ export function CampanaDetailPage() {
                                                 <>
                                                   <div className={`px-2 py-1 mt-1 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                                                     <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                                                      Artículos de Impresión
+                                                      Operaciones de Impresión
                                                     </span>
                                                   </div>
                                                   <table className="w-full text-xs">
@@ -4925,7 +4926,7 @@ export function CampanaDetailPage() {
                                                           <>
                                                             <div className={`px-2 py-1 mt-1 border-b ${isDark ? 'border-blue-500/30 bg-blue-500/5' : 'border-blue-200 bg-blue-50'}`}>
                                                               <span className={`text-[10px] font-semibold uppercase tracking-wide ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
-                                                                Artículos de Impresión
+                                                                Operaciones de Impresión
                                                               </span>
                                                             </div>
                                                             <table className="w-full text-xs">

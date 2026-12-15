@@ -54,6 +54,7 @@ import { audienciaService } from '../../services/audiencia.service';
 import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
 import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
 import { fmtEntero, fmtFrecuencia } from '../audiencia/formato';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Purple Brand Colors for Compartir
 const PURPLE_PRIMARY = '#8B5CF6';
@@ -133,7 +134,7 @@ const FILTER_FIELDS_TODOS: FilterFieldConfig[] = [
   { field: 'plaza', label: 'Plaza', type: 'string' },
   { field: 'tipo_de_cara', label: 'Tipo', type: 'string' },
   { field: 'formato', label: 'Formato', type: 'string' },
-  { field: 'articulo', label: 'Articulo', type: 'string' },
+  { field: 'articulo', label: 'Operación', type: 'string' },
   { field: 'numero_catorcena', label: 'Catorcena', type: 'number' },
   { field: 'caras_totales', label: 'Caras', type: 'number' },
   { field: 'tarifa_publica', label: 'Tarifa', type: 'number' },
@@ -526,7 +527,7 @@ export function CompartirPropuestaPage() {
   const nombreCircuito = useCallback((scId: number): string | null => {
     const item = (inventario || []).find(i => i.solicitud_caras_id === scId);
     if (!item) return null;
-    return [item.articulo, item.formato || item.mueble].filter(Boolean).join(' · ') || null;
+    return [mostrarOperacion(item.articulo), item.formato || item.mueble].filter(Boolean).join(' · ') || null;
   }, [inventario]);
   // Al prender una capa se encuadra el mapa para que se vea (si esta montado).
   const handleToggleCapa = (id: number) => {
@@ -670,7 +671,7 @@ export function CompartirPropuestaPage() {
 
     filteredInventario.forEach(item => {
       const catKey = formatInicioPeriodo(item, tipoPeriodo);
-      const artKey = item.articulo || 'Sin articulo';
+      const artKey = item.articulo || 'Sin operación';
       if (!catorcenaMap.has(catKey)) catorcenaMap.set(catKey, new Map());
       const artMap = catorcenaMap.get(catKey)!;
       if (!artMap.has(artKey)) artMap.set(artKey, []);
@@ -1344,7 +1345,7 @@ export function CompartirPropuestaPage() {
       const grouped: Record<string, Record<string, typeof inventario>> = {};
       inventario.forEach(item => {
         const catKey = formatInicioPeriodo(item, tipoPeriodo);
-        const artKey = item.articulo || 'Sin artículo';
+        const artKey = item.articulo || 'Sin operación';
         if (!grouped[catKey]) grouped[catKey] = {};
         if (!grouped[catKey][artKey]) grouped[catKey][artKey] = [];
         grouped[catKey][artKey].push(item);
@@ -1409,8 +1410,8 @@ export function CompartirPropuestaPage() {
           // Para UDC la barra verde se rotula con el ARTÍCULO (el circuito), que
           // es justo lo que separa un bloque de fichas del siguiente.
           let etiquetaGrupo = esUDC
-            ? articulo
-            : ([plazasGrupo, formatosGrupo].filter(Boolean).join('  ·  ') || articulo);
+            ? mostrarOperacion(articulo)
+            : ([plazasGrupo, formatosGrupo].filter(Boolean).join('  ·  ') || mostrarOperacion(articulo));
           const anchoMaxEtiqueta = pageWidth - marginX * 2 - 120;
           if (doc.getTextWidth(etiquetaGrupo) > anchoMaxEtiqueta) {
             while (etiquetaGrupo.length > 8 && doc.getTextWidth(`${etiquetaGrupo}…`) > anchoMaxEtiqueta) {
@@ -2207,7 +2208,7 @@ export function CompartirPropuestaPage() {
                           </span>
                         )}
                         <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                          ({catGroup.articulos.length} articulo{catGroup.articulos.length > 1 ? 's' : ''})
+                          ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'operaciones' : 'operación'})
                         </span>
                       </div>
                       <div className="flex items-center gap-4">

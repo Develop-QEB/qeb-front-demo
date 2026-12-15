@@ -428,7 +428,7 @@ export function CargaCsvModal({ isOpen, onClose, selectedInventory, onContinue }
                   <tr className={`text-left ${isDark ? 'text-zinc-400' : 'text-gray-600'}`}>
                     <th className="p-2 font-medium">Código Único</th>
                     <th className="p-2 font-medium">Ubicación</th>
-                    <th className="p-2 font-medium">Artículo</th>
+                    <th className="p-2 font-medium">Operación</th>
                   </tr>
                 </thead>
                 <tbody>

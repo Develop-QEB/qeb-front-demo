@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import { inventariosService } from '../../services/inventarios.service';
 import { propuestasService } from '../../services/propuestas.service';
 import { campanasService } from '../../services/campanas.service';
+import { mostrarOperacion } from '../../lib/articuloManual';
 import {
   analisisOcupacionService,
   AnalisisOcupacion,
@@ -1546,9 +1547,9 @@ function MatrizView({
           {c.articulo && (
             <div
               className={`text-[10px] mt-0.5 truncate font-mono ${isDark ? 'text-purple-300' : 'text-purple-700'}`}
-              title={`Artículo: ${c.articulo}`}
+              title={`Operación: ${c.articulo}`}
             >
-              {c.articulo}
+              {mostrarOperacion(c.articulo)}
             </div>
           )}
           {rangoLabel && (
@@ -2056,7 +2057,7 @@ function MatrizView({
                   { k: 'Inventario', v: inventario.codigo_unico || `#${inventario.id}` },
                 ];
                 if (rango) rows.push({ k: 'Periodo', v: rango });
-                if (card.articulo) rows.push({ k: 'Artículo', v: card.articulo });
+                if (card.articulo) rows.push({ k: 'Operación', v: card.articulo });
                 rows.push({ k: 'Reserva', v: `#${card.reserva_id}` });
                 return rows.map(r => (
                   <div key={r.k} className="flex items-start gap-2">

@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Calendar, Loader2, Download, Package, Clipbo
 import * as XLSX from 'xlsx';
 import { propuestasService } from '../../services/propuestas.service';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 interface AdvancedFilter {
   field: string;
@@ -779,7 +780,7 @@ export default function PropuestasVersionarioView({ isDark, filters, advancedFil
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Articulo', 'Vendedor',
+        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas',
@@ -813,7 +814,7 @@ export default function PropuestasVersionarioView({ isDark, filters, advancedFil
             String(propuesta.inversion ?? ''),
             '', '', '', apsGlobal, '',
             propuesta.cuic || '',
-            firstCara?.articulo || '',
+            mostrarOperacion(firstCara?.articulo),
             propuesta.vendedor || '',
             propuesta.descripcion || '',
             invCat, invCat,
@@ -845,7 +846,7 @@ export default function PropuestasVersionarioView({ isDark, filters, advancedFil
             apsGlobal,
             inv.aps_especifico ? String(inv.aps_especifico) : '',
             propuesta.cuic || '',
-            inv.articulo || '',
+            mostrarOperacion(inv.articulo),
             propuesta.vendedor || '',
             propuesta.descripcion || '',
             invCat, invCat,

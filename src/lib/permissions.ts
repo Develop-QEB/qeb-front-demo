@@ -131,7 +131,7 @@ export interface RolePermissions {
   allowedCampanaStatuses: string[] | null; // null = todos los estatus permitidos, array = solo esos
   canEditDetalleCampana: boolean;
   canEditCaraFiltersOnEdit: boolean; // Editar estados, ciudades y formatos al editar una cara existente en propuestas
-  canEditArticuloOnEdit: boolean; // Editar artículo SAP al editar una cara existente (solo si no hay reservas)
+  canEditArticuloOnEdit: boolean; // Editar operación SAP al editar una cara existente (solo si no hay reservas)
   canDeleteDetalleCampana: boolean;
   canDeleteCaraConReservas: boolean;
   canPostToSAP: boolean; // Ver y usar botón "Enviar a SAP" (POST) en detalle de campaña, independiente de canEditDetalleCampana
@@ -293,7 +293,7 @@ const rolePermissions: Partial<Record<UserRole, Partial<RolePermissions>>> = {
     allowedPropuestaStatuses: ['Pase a ventas', 'Ajuste Cto-Cliente', 'Ajuste Comercial', 'Descartada', 'Rechazada'],
     canBuscarInventarioEnModal: false,
     canEditClienteEnFormularios: true, // Puede editar campo cliente en solicitudes y propuestas
-    canEditArticuloOnEdit: true, // Puede editar artículo SAP al editar circuito (si no hay reservas)
+    canEditArticuloOnEdit: true, // Puede editar operación SAP al editar circuito (si no hay reservas)
 
     canEditCampanas: true,
     canEditDetalleCampana: true, // Permitir edición de detalle para Gestor de Artes
@@ -341,7 +341,7 @@ const rolePermissions: Partial<Record<UserRole, Partial<RolePermissions>>> = {
     canCompartirPropuesta: true,
     canBuscarInventarioEnModal: false,
     canEditClienteEnFormularios: true, // Asesor: puede editar campo cliente
-    canEditArticuloOnEdit: true, // Asesor: puede editar artículo SAP
+    canEditArticuloOnEdit: true, // Asesor: puede editar operación SAP
 
     // Campañas: puede editar (Asesor) + detalle campaña acceso total (Analista)
     canEditCampanas: true,
@@ -984,7 +984,7 @@ const rolePermissions: Partial<Record<UserRole, Partial<RolePermissions>>> = {
     allowedPropuestaStatuses: ['Pase a ventas', 'Ajuste Cto-Cliente', 'Ajuste Comercial', 'Descartada', 'Rechazada'],
     canBuscarInventarioEnModal: false,
     canEditClienteEnFormularios: true, // Puede editar campo cliente en solicitudes y propuestas
-    canEditArticuloOnEdit: true, // Puede editar artículo SAP al editar circuito (si no hay reservas)
+    canEditArticuloOnEdit: true, // Puede editar operación SAP al editar circuito (si no hay reservas)
 
     canEditCampanas: true,
     canEditDetalleCampana: true,
