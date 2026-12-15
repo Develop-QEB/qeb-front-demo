@@ -9,7 +9,7 @@ import {
 interface Props {
   modo: ModoTarifa;
   onModo: (modo: ModoTarifa) => void;
-  /** Clave del artículo elegido (modo artículo), p. ej. "PANTALLA". */
+  /** Clave de la operación elegida (modo operación), p. ej. "PANTALLA". */
   articuloClave: string | null;
   onArticulo: (art: ArticuloTarifa) => void;
   plaza?: string;
@@ -55,7 +55,7 @@ export function ModoTarifaSelector({ modo, onModo, articuloClave, onArticulo, pl
           <Boxes className="h-3.5 w-3.5" /> Por inventario
         </button>
         <button type="button" role="radio" aria-checked={modo === 'articulo'} disabled={disabled || articulos.length === 0} className={boton(modo === 'articulo')} onClick={() => onModo('articulo')}>
-          <Tag className="h-3.5 w-3.5" /> Por artículo
+          <Tag className="h-3.5 w-3.5" /> Por operación
         </button>
       </div>
 
@@ -76,9 +76,9 @@ export function ModoTarifaSelector({ modo, onModo, articuloClave, onArticulo, pl
               if (art) onArticulo(art);
             }}
             className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-gray-100 border-gray-200 text-gray-900'} border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50`}
-            aria-label="Artículo"
+            aria-label="Operación"
           >
-            <option value="">Elige un artículo</option>
+            <option value="">Elige una operación</option>
             {articulos.map((a) => (
               <option key={a.clave} value={a.clave}>
                 {a.nombre} · {fmt(a.tarifa)} por cara · {a.caras} {a.caras === 1 ? 'cara' : 'caras'}
