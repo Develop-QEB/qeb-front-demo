@@ -14,7 +14,6 @@ import { esPropuestaBloqueada } from './propuestaEstatus';
 // Estatus desde los que tiene sentido compartir con el cliente. Los de ajuste
 // entran porque el asesor manda la vista compartir mientras corrige inventario
 // o costos con el cliente. Se aceptan las dos grafias de "Cto Cliente".
-const ESTATUS_COMPARTIR = ['Aprobada', 'Atendido', 'Pase a ventas', 'Ajuste Inventario', 'Ajuste Cto-Cliente', 'Ajuste CTO Cliente'];
 
 export interface PropuestaAccionesProps {
   item: Propuesta;
@@ -55,7 +54,8 @@ export function PropuestaAcciones({
   const btn = compact ? 'p-1.5 rounded-md' : 'p-2 rounded-lg';
   const ico = compact ? 'h-3 w-3' : 'h-3.5 w-3.5';
   const asignarDisabled = canAsignarInventarioPerm && (item.status === 'Aprobada' || isLocked);
-  const puedeCompartir = ESTATUS_COMPARTIR.includes(item.status) && !isLocked;
+  // Demo: compartir siempre disponible, en cualquier estatus.
+  const puedeCompartir = true;
 
   return (
     <div className="flex items-center gap-1">
@@ -115,7 +115,7 @@ export function PropuestaAcciones({
             ? isDark ? 'bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 hover:text-cyan-300 border-cyan-500/20 hover:border-cyan-500/40' : 'bg-cyan-50 text-cyan-600 hover:bg-cyan-100 hover:text-cyan-700 border-cyan-200 hover:border-cyan-300'
             : isDark ? 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20 cursor-not-allowed opacity-50' : 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed opacity-50'
             }`}
-          title={isLocked ? 'No disponible en este estatus' : (puedeCompartir ? 'Compartir propuesta' : 'Disponible en Aprobada, Atendido, Confirmar venta, Ajuste Inventario y Ajuste Cto-Cliente')}
+          title="Compartir propuesta"
         >
           <Share2 className={ico} />
         </button>
