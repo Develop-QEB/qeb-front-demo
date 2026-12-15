@@ -181,9 +181,10 @@ export interface ItemCliente {
   cto?: string | null;
   imagen_url?: string | null;
   ficha_url?: string | null;
-  alcance?: number | null;
-  frecuencia?: number | null;
-  impactos?: number | null;
+  aud_impactos?: number | null;
+  aud_alcance?: number | null;
+  aud_frecuencia?: number | string | null;
+  aud_nivel?: string | null;
 }
 
 export interface CircuitoCliente {
@@ -217,6 +218,8 @@ export interface VistaCliente {
   /** Tu asesor reabrió la selección: lo ya reservado viene marcado. */
   ajuste: boolean;
   cerrada: boolean;
+  /** La propuesta muestra métricas de audiencia (interruptor al compartir). */
+  audiencia_visible?: boolean;
   /** La vista se abrió desde una campaña en curso. */
   en_campania?: boolean;
   circuitos: CircuitoCliente[];

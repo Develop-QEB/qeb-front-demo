@@ -126,9 +126,10 @@ export interface InventarioReservado {
   cto?: string | null;
   imagen_url?: string | null;
   ficha_url?: string | null;
-  alcance?: number | null;
-  frecuencia?: number | null;
-  impactos?: number | null;
+  aud_impactos?: number | null;
+  aud_alcance?: number | null;
+  aud_frecuencia?: number | string | null;
+  aud_nivel?: 'cara' | 'ubicacion' | null;
 }
 
 export interface PropuestaFullDetails {

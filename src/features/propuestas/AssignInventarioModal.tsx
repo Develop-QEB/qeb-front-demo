@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { ZonaCircuitoEditor } from '../circuitos/ZonaCircuitoEditor';
 import { esZonaMapa, filtrarPorZona, parseZona, zonaIncompleta, zonaParaGuardar } from '../circuitos/zonaMapa';
+import { audienciaService } from '../../services/audiencia.service';
+import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
+import { useAudienciaEnVivo } from '../audiencia/useAudienciaEnVivo';
+import { fmtEntero, fmtFrecuencia } from '../audiencia/formato';
 import { useModalTracker } from '../../hooks/useModalTracker';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
@@ -1057,6 +1061,11 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
   const [islaVipFilter, setIslaVipFilter] = useState<'off' | 'si' | 'no'>('off');
   const [sortColumn, setSortColumn] = useState<string>('codigo_unico');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  // Filtros de audiencia del buscador (rangos y "solo caras con dato") + pines por impactos.
+  const [audMinImpactos, setAudMinImpactos] = useState('');
+  const [audMinFrecuencia, setAudMinFrecuencia] = useState('');
+  const [audSoloConDato, setAudSoloConDato] = useState(false);
+  const [audPinesImpactos, setAudPinesImpactos] = useState(false);
   const [agruparComoCompleto, setAgruparComoCompleto] = useState(true); // Group flujo+contraflujo at same location
   const [excluirCategoria, setExcluirCategoria] = useState<string>('');
   // Modo de exclusión por categoría: 'distancia' (Haversine, default),
@@ -4336,6 +4345,28 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
   }, [disponibilidadMultiP, periodosExtraP]);
 
   // Filtered and processed inventory data
+  // ── Métricas de audiencia en el buscador ──
+  // Selección en vivo → servicio único (POST /audiencia/calcular) con debounce.
+  const audSeleccionIds = useMemo(
+    () => Array.from(selectedInventory).map(k => parseInt(String(k).split('_')[0], 10)).filter(n => n > 0),
+    [selectedInventory],
+  );
+  const audSelClave = selectedCaraForSearch
+    ? `${selectedCaraForSearch.id ?? selectedCaraForSearch.localId}|${[...audSeleccionIds].sort((a, b) => a - b).join('.')}`
+    : '';
+  const { data: audSel, cargando: cargandoAudSel } = useAudienciaEnVivo(
+    audSeleccionIds, audSelClave,
+    (ids, signal) => audienciaService.calcularCaras([...new Set(ids)].map(id => ({
+      inventario_id: id,
+      inicio: selectedCaraForSearch?.inicio_periodo ?? null,
+      fin: selectedCaraForSearch?.fin_periodo ?? null,
+      hora_inicio: selectedCaraForSearch?.hora_inicio ?? null,
+      hora_fin: selectedCaraForSearch?.hora_fin ?? null,
+      circuito_id: selectedCaraForSearch?.id ?? null,
+    })), signal),
+    !!selectedCaraForSearch && audSeleccionIds.length > 0,
+  );
+
   const processedInventory = useMemo((): ProcessedInventoryItem[] => {
     let data: ProcessedInventoryItem[] = [...inventarioDisponible];
 
@@ -4427,6 +4458,13 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
       data = applyAdvancedFilters(data as unknown as Record<string, unknown>[], disponiblesAdvFilters) as unknown as typeof data;
     }
 
+    // Audiencia: rangos mínimos y "solo caras con dato" (dato del operador)
+    const minImp = Number(audMinImpactos) || 0;
+    const minFrec = Number(audMinFrecuencia) || 0;
+    if (audSoloConDato) data = data.filter(inv => inv.aud_impactos != null || inv.aud_alcance != null);
+    if (minImp > 0) data = data.filter(inv => (Number(inv.aud_impactos) || 0) >= minImp);
+    if (minFrec > 0) data = data.filter(inv => (Number(inv.aud_frecuencia) || 0) >= minFrec);
+
     // Apply grouping (distance or list)
     if (groupByDistance) {
       data = groupMode === 'distancia' ? groupByDistanceFunc(data) : groupByListFunc(data);
@@ -4434,6 +4472,15 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
 
     // Apply sorting
     data.sort((a, b) => {
+      // Audiencia: orden numérico; las caras sin dato siempre al final.
+      if (sortColumn === 'aud_impactos' || sortColumn === 'aud_alcance' || sortColumn === 'aud_frecuencia') {
+        const av = a[sortColumn] == null ? null : Number(a[sortColumn]);
+        const bv = b[sortColumn] == null ? null : Number(b[sortColumn]);
+        if (av == null && bv == null) return 0;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return sortDirection === 'asc' ? av - bv : bv - av;
+      }
       let aVal: string | number = '';
       let bVal: string | number = '';
 
@@ -4475,7 +4522,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
     });
 
     return data;
-  }, [inventarioDisponible, disponiblesSearchTerm, poiFilterIds, flujoFilter, showOnlyUnicos, showOnlyCompletos, showOnlyUnicosDigitales, showSpotUnico, islaFilter, islaVipFilter, mundialistaFilter, muebleChicoFilter, disponiblesAdvFilters, groupByDistance, groupMode, filterUnicos, filterCompletos, filterUnicosDigitales, filterSpotUnico, groupByDistanceFunc, groupByListFunc, sortColumn, sortDirection, reservas]);
+  }, [inventarioDisponible, disponiblesSearchTerm, poiFilterIds, flujoFilter, showOnlyUnicos, showOnlyCompletos, showOnlyUnicosDigitales, showSpotUnico, islaFilter, islaVipFilter, mundialistaFilter, muebleChicoFilter, disponiblesAdvFilters, groupByDistance, groupMode, filterUnicos, filterCompletos, filterUnicosDigitales, filterSpotUnico, groupByDistanceFunc, groupByListFunc, sortColumn, sortDirection, reservas, audMinImpactos, audMinFrecuencia, audSoloConDato]);
 
   // UDC: mapa nombre-de-pantalla → key de selección (para pintar checkboxes en
   // la ficha técnica sincronizados con selectedInventory).
@@ -7076,6 +7123,31 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                       />
                     </div>
                   ) : (
+                  <>
+                  {/* Audiencia: filtros por rango, solo con dato y pines por impactos */}
+                  <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 border-b text-xs ${isDark ? 'border-zinc-800 text-zinc-400' : 'border-gray-200 text-gray-500'}`}>
+                    <span className={`font-semibold ${isDark ? 'text-violet-300' : 'text-violet-700'}`}>Audiencia</span>
+                    <label className="flex items-center gap-1">Impactos mín.
+                      <input type="number" min={0} step={10000} value={audMinImpactos} onChange={(e) => setAudMinImpactos(e.target.value)}
+                        placeholder="0" className={`w-24 px-2 py-1 rounded-md border text-xs ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-gray-300 text-gray-900'}`} />
+                    </label>
+                    <label className="flex items-center gap-1">Frecuencia mín.
+                      <input type="number" min={0} step={0.5} value={audMinFrecuencia} onChange={(e) => setAudMinFrecuencia(e.target.value)}
+                        placeholder="0" className={`w-16 px-2 py-1 rounded-md border text-xs ${isDark ? 'bg-zinc-800 border-zinc-700 text-white' : 'bg-white border-gray-300 text-gray-900'}`} />
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" checked={audSoloConDato} onChange={(e) => setAudSoloConDato(e.target.checked)} className="checkbox-purple" />
+                      Solo caras con dato
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input type="checkbox" checked={audPinesImpactos} onChange={(e) => setAudPinesImpactos(e.target.checked)} className="checkbox-purple" />
+                      Pines por impactos
+                    </label>
+                    {(audMinImpactos || audMinFrecuencia || audSoloConDato) && (
+                      <button type="button" onClick={() => { setAudMinImpactos(''); setAudMinFrecuencia(''); setAudSoloConDato(false); }}
+                        className="ml-auto underline decoration-dotted hover:text-violet-500">Limpiar</button>
+                    )}
+                  </div>
                   <div className="flex-1 overflow-auto">
                     {isSearching ? (
                       <div className="flex items-center justify-center h-full">
@@ -7197,6 +7269,45 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                 {sortColumn !== 'ubicacion' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
                               </div>
                             </th>
+                            <th
+                              className={`px-3 py-2 text-right text-xs ${isDark ? 'text-violet-300' : 'text-violet-700'} font-medium cursor-pointer whitespace-nowrap`}
+                              onClick={() => handleSort('aud_impactos')}
+                              title="Impactos por periodo base, según el operador"
+                            >
+                              <div className="flex items-center justify-end gap-1">
+                                Impactos
+                                {sortColumn === 'aud_impactos' && (
+                                  sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                                )}
+                                {sortColumn !== 'aud_impactos' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
+                              </div>
+                            </th>
+                            <th
+                              className={`px-3 py-2 text-right text-xs ${isDark ? 'text-violet-300' : 'text-violet-700'} font-medium cursor-pointer whitespace-nowrap`}
+                              onClick={() => handleSort('aud_alcance')}
+                              title="Alcance por periodo base, según el operador"
+                            >
+                              <div className="flex items-center justify-end gap-1">
+                                Alcance
+                                {sortColumn === 'aud_alcance' && (
+                                  sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                                )}
+                                {sortColumn !== 'aud_alcance' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
+                              </div>
+                            </th>
+                            <th
+                              className={`px-3 py-2 text-right text-xs ${isDark ? 'text-violet-300' : 'text-violet-700'} font-medium cursor-pointer whitespace-nowrap`}
+                              onClick={() => handleSort('aud_frecuencia')}
+                              title="Frecuencia que entrega el operador"
+                            >
+                              <div className="flex items-center justify-end gap-1">
+                                Frec.
+                                {sortColumn === 'aud_frecuencia' && (
+                                  sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                                )}
+                                {sortColumn !== 'aud_frecuencia' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
+                              </div>
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -7209,7 +7320,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                   className={`${isDark ? 'bg-zinc-800/70' : 'bg-gray-50/70'} cursor-pointer ${isDark ? 'hover:bg-zinc-800' : 'hover:bg-gray-50'}`}
                                   onClick={() => toggleGroupExpansion(groupName)}
                                 >
-                                  <td colSpan={hasDigitalInventory ? 8 : 7} className="px-3 py-2">
+                                  <td colSpan={hasDigitalInventory ? 11 : 10} className="px-3 py-2">
                                     <div className="flex items-center gap-3">
                                       {expandedGroups.has(groupName) ? (
                                         <ChevronDown className="h-4 w-4 text-purple-400" />
@@ -7283,6 +7394,12 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                     <td className={`px-3 py-2 ${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm`} title={inv.ubicacion || ''}>
                                       {inv.ubicacion}
                                     </td>
+                                    <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-200' : 'text-gray-700'}`}>
+                                      {inv.aud_impactos != null ? fmtEntero(inv.aud_impactos) : <span className={isDark ? 'text-zinc-600' : 'text-gray-300'}>Sin dato</span>}
+                                      {inv.aud_nivel === 'ubicacion' && <span className="block"><InsigniaUbicacion nivel={inv.aud_nivel} isDark={isDark} /></span>}
+                                    </td>
+                                    <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_alcance != null ? fmtEntero(inv.aud_alcance) : '—'}</td>
+                                    <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_frecuencia != null ? fmtFrecuencia(inv.aud_frecuencia) : '—'}</td>
                                   </tr>
                                 ))}
                               </React.Fragment>
@@ -7339,6 +7456,12 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                 <td className={`px-3 py-2 ${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm`} title={inv.ubicacion || ''}>
                                   {inv.ubicacion}
                                 </td>
+                                <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-200' : 'text-gray-700'}`}>
+                                  {inv.aud_impactos != null ? fmtEntero(inv.aud_impactos) : <span className={isDark ? 'text-zinc-600' : 'text-gray-300'}>Sin dato</span>}
+                                  {inv.aud_nivel === 'ubicacion' && <span className="block"><InsigniaUbicacion nivel={inv.aud_nivel} isDark={isDark} /></span>}
+                                </td>
+                                <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_alcance != null ? fmtEntero(inv.aud_alcance) : '—'}</td>
+                                <td className={`px-3 py-2 text-right text-sm tabular-nums ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inv.aud_frecuencia != null ? fmtFrecuencia(inv.aud_frecuencia) : '—'}</td>
                               </tr>
                             ))
                           )}
@@ -7346,6 +7469,15 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                       </table>
                     )}
                   </div>
+                  </>
+                  )}
+
+                  {/* Audiencia de la selección en vivo (servicio único, debounce 300 ms) */}
+                  {!esUDCBusqueda && (
+                    <div className={`px-3 pt-3 ${isDark ? 'bg-zinc-900' : 'bg-white'}`}>
+                      <AudienciaSeccion data={audSel} cargando={cargandoAudSel} isDark={isDark} variante="compacta"
+                        titulo="Audiencia de la selección" vacio="Marca caras para ver sus impactos, alcance acumulado y frecuencia." />
+                    </div>
                   )}
 
                   {/* Action buttons */}
@@ -7410,6 +7542,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                       onGuardarCapa={handleGuardarCapa}
                       canGuardarCapa={effectiveCanEdit}
                       pinesZona={parseZona(selectedCaraForSearch?.zona_mapa)?.pines}
+                      colorPorImpactos={audPinesImpactos}
                     />
                   ) : (
                     <div className={`flex items-center justify-center h-full ${isDark ? 'bg-zinc-800' : 'bg-gray-50'}`}>

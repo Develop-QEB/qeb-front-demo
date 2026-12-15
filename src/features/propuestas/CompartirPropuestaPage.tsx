@@ -48,9 +48,12 @@ import { PoiBuscadorMapa, PoiMapaOverlay } from './PoiBuscadorMapa';
 import { DisponibilidadModal } from './DisponibilidadModal';
 import { disponibilidadService, enlaceDisponibilidad } from '../../services/disponibilidad.service';
 import type { POIEncontrado } from './poiBusqueda';
-import { MetricasProveedor, MiniaturaSitio } from './fichasProveedor';
+import { MiniaturaSitio } from './fichasProveedor';
 import { useFichaLightbox } from './useFichaLightbox';
-import { calcularMetricas, hayMetricas, fmtNum, fmtFrec } from './metricasProveedor';
+import { audienciaService } from '../../services/audiencia.service';
+import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
+import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
+import { fmtEntero, fmtFrecuencia } from '../audiencia/formato';
 
 // Purple Brand Colors for Compartir
 const PURPLE_PRIMARY = '#8B5CF6';
@@ -310,6 +313,13 @@ const DetailRow = memo(function DetailRow({ item, isSelected, isDark, mostrarOri
       <td className={`px-3 py-2 text-right text-xs font-mono ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>{item.longitud?.toFixed(6) || '-'}</td>
       <td className={`px-3 py-2 text-right text-xs ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>{formatCurrency(tarifaBruta(item))}</td>
       <td className={`px-3 py-2 text-right font-medium text-xs ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{formatCurrency(inv)}</td>
+      <td className={`px-3 py-2 text-right text-xs tabular-nums ${isDark ? 'text-zinc-200' : 'text-gray-700'}`}>
+        {item.aud_impactos != null ? fmtEntero(item.aud_impactos) : <span className={isDark ? 'text-zinc-500' : 'text-gray-400'}>Sin dato</span>}
+        <span className="block not-italic"><InsigniaUbicacion nivel={item.aud_nivel} isDark={isDark} /></span>
+      </td>
+      <td className={`px-3 py-2 text-right text-xs tabular-nums ${isDark ? 'text-zinc-300' : 'text-gray-600'}`}>
+        {item.aud_alcance != null ? fmtEntero(item.aud_alcance) : <span className={isDark ? 'text-zinc-500' : 'text-gray-400'}>Sin dato</span>}
+      </td>
     </tr>
   );
 });
@@ -417,11 +427,32 @@ export function CompartirPropuestaPage() {
   // Ficha técnica del proveedor en grande + métricas de audiencia (SANKOFA).
   // Lo no vigente (gris) no cuenta: ya no es parte de lo que se compra.
   const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
-  const metricasProveedor = useMemo(() => {
-    const vivas = catorcenaFilteredInventario.filter(i => !esNoVigente(i));
-    if (!hayMetricas(vivas)) return null;
-    return calcularMetricas(vivas, i => Number(i.caras_totales || 1));
-  }, [catorcenaFilteredInventario]);
+  // Métricas de audiencia: servicio único sobre lo reservado (propuesta) o lo
+  // vendido (campaña). El front no calcula nada.
+  const audienciaTipo = esCampana && details?.campania?.id ? 'campania' as const : 'propuesta' as const;
+  const audienciaId = audienciaTipo === 'campania' ? details!.campania!.id : propuestaId;
+  const { data: audiencia, isFetching: cargandoAudiencia } = useQuery({
+    queryKey: ['audiencia', audienciaTipo, audienciaId, inventario?.length ?? 0],
+    queryFn: () => audienciaService.calcularRegistro(audienciaTipo, audienciaId),
+    enabled: audienciaId > 0 && !!details,
+    staleTime: 30_000,
+  });
+  // Interruptor "Mostrar métricas de audiencia" (lo que ve el cliente en el enlace).
+  const { data: audienciaVisible = true } = useQuery({
+    queryKey: ['audiencia-visible', propuestaId],
+    queryFn: () => audienciaService.getVisibilidad(propuestaId),
+    enabled: propuestaId > 0,
+  });
+  const [guardandoVisibilidad, setGuardandoVisibilidad] = useState(false);
+  const toggleAudienciaVisible = async () => {
+    setGuardandoVisibilidad(true);
+    try {
+      const v = await audienciaService.setVisibilidad(propuestaId, !audienciaVisible);
+      queryClient.setQueryData(['audiencia-visible', propuestaId], v);
+    } finally {
+      setGuardandoVisibilidad(false);
+    }
+  };
 
   // Computed data
   const kpis = useMemo(() => {
@@ -1599,6 +1630,9 @@ export function CompartirPropuestaPage() {
       }
     }
 
+    // Página de audiencia (PDF interno: siempre que haya inventario reservado).
+    agregarPaginaAudiencia(doc, autoTable as never, audiencia, { marginX, primario: MARCA_PRIMARIO, acento: MARCA_ACENTO });
+
     // Footer on all pages
     const totalPages = doc.getNumberOfPages();
     for (let i = 1; i <= totalPages; i++) {
@@ -1683,6 +1717,20 @@ export function CompartirPropuestaPage() {
               Ver Mapa
             </a>
             )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={audienciaVisible}
+              disabled={guardandoVisibilidad}
+              onClick={toggleAudienciaVisible}
+              title="Decide si el cliente ve las métricas de audiencia en el enlace compartido"
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-60 ${isDark ? 'bg-zinc-800/80 border-purple-500/30 text-white hover:bg-purple-500/20' : 'bg-white border-gray-200 text-gray-800 hover:bg-gray-50'}`}
+            >
+              <span className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${audienciaVisible ? 'bg-violet-600' : (isDark ? 'bg-zinc-600' : 'bg-gray-300')}`}>
+                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform ${audienciaVisible ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
+              </span>
+              Mostrar métricas de audiencia
+            </button>
             <button
               onClick={handleCopyLink}
               className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-500 hover:to-purple-600 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-purple-500/20"
@@ -1943,11 +1991,10 @@ export function CompartirPropuestaPage() {
           ))}
         </div>
 
-        {/* Métricas de audiencia del proveedor (solo si el inventario las trae) */}
-        {metricasProveedor && (
-          <MetricasProveedor m={metricasProveedor} inversion={kpis.inversion} isDark={isDark}
-            subtitulo={selectedCatorcenas.size ? 'Periodo filtrado' : undefined} />
-        )}
+        {/* Audiencia (servicio único). Internamente siempre se ve; el interruptor
+            decide si el cliente la ve en el enlace compartido. */}
+        <AudienciaSeccion data={audiencia} cargando={cargandoAudiencia} isDark={isDark}
+          subtitulo={`${audienciaTipo === 'campania' ? 'Inventario vendido' : 'Inventario reservado'}${audienciaVisible ? '' : ' · oculta para el cliente'}`} />
 
         {/* Resumen de Caras - Tabla principal (UDC = ficha técnica de reservados + mapa AICM) */}
         {esUDC ? (
@@ -2268,6 +2315,8 @@ export function CompartirPropuestaPage() {
                                         <th className={`px-3 py-2 text-right text-xs font-semibold ${isDark ? 'text-purple-200' : 'text-purple-700'}`}>Long</th>
                                         <th className={`px-3 py-2 text-right text-xs font-semibold ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>Tarifa</th>
                                         <th className={`px-3 py-2 text-right text-xs font-semibold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>Inversion</th>
+                                        <th className={`px-3 py-2 text-right text-xs font-semibold ${isDark ? 'text-violet-300' : 'text-violet-700'}`} title="Impactos por periodo base, según el operador">Impactos</th>
+                                        <th className={`px-3 py-2 text-right text-xs font-semibold ${isDark ? 'text-violet-300' : 'text-violet-700'}`} title="Alcance por periodo base, según el operador">Alcance</th>
                                       </tr>
                                     </thead>
                                     <tbody className={`divide-y ${isDark ? 'divide-purple-500/10' : 'divide-gray-100'}`}>
@@ -2427,9 +2476,7 @@ export function CompartirPropuestaPage() {
                         <p><strong>Ubicación:</strong> {selectedMarker.ubicacion || 'N/A'}</p>
                         <p><strong>{(selectedMarker.mueble || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes' : 'Caras'}:</strong> {selectedMarker.caras_totales}</p>
                         <p><strong>Tarifa:</strong> {formatCurrency(tarifaBruta(selectedMarker))}</p>
-                        {(selectedMarker.alcance != null || selectedMarker.impactos != null) && (
-                          <p><strong>Alcance:</strong> {fmtNum(selectedMarker.alcance)} · <strong>Frec.:</strong> {fmtFrec(selectedMarker.frecuencia != null ? Number(selectedMarker.frecuencia) : null)} · <strong>Impactos:</strong> {fmtNum(selectedMarker.impactos)}</p>
-                        )}
+                        <p><strong>Impactos:</strong> {fmtEntero(selectedMarker.aud_impactos)} · <strong>Alcance:</strong> {fmtEntero(selectedMarker.aud_alcance)} · <strong>Frec.:</strong> {fmtFrecuencia(selectedMarker.aud_frecuencia)}</p>
                         {esNoVigente(selectedMarker) && (
                           <p className="text-gray-500 italic"><strong>Estado:</strong> {NO_VIGENTE_LABEL}{selectedMarker.motivo_no_vigente ? ` (${selectedMarker.motivo_no_vigente})` : ''}</p>
                         )}

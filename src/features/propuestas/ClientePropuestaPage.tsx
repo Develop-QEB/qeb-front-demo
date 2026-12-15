@@ -32,6 +32,12 @@ import type { InventarioReservado as SvcInventarioReservado } from '../../servic
 // que el script se inyecte una sola vez. Ver src/config/googleMaps.ts.
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../../config/googleMaps';
 import { MARCA, rgb } from '../../config/marca';
+import type { ResultadoAudiencia } from '../../services/audiencia.service';
+import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
+import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
+import { colorImpactos, fmtEntero, fmtFrecuencia, ESCALA_IMPACTOS } from '../audiencia/formato';
+import { MiniaturaSitio } from './fichasProveedor';
+import { useFichaLightbox } from './useFichaLightbox';
 
 // Paleta de marca (config/marca.ts)
 const COLOR_PRIMARIO = MARCA.colores.primario;
@@ -89,6 +95,14 @@ interface InventarioReservado extends ConVersion, ConOrigen {
   hora_fin?: string | null;
   formato?: string | null;
   tradicional_digital?: string | null;
+  // Ficha y métricas del operador (por cara; las suma el back, no el front).
+  cto?: string | null;
+  imagen_url?: string | null;
+  ficha_url?: string | null;
+  aud_impactos?: number | null;
+  aud_alcance?: number | null;
+  aud_frecuencia?: number | string | null;
+  aud_nivel?: string | null;
 }
 
 // Tarifa BRUTA por cara (costo/caras). tarifa_publica viene diluido por las
@@ -118,6 +132,10 @@ interface PublicPropuestaData {
   campania: { id: number; nombre: string; status: string } | null;
   caras: { caras: number; bonificacion: number; tarifa_publica: number }[];
   inventario: InventarioReservado[];
+  /** Interruptor "Mostrar métricas de audiencia" (lo decide el asesor al compartir). */
+  audiencia_visible?: boolean;
+  /** Servicio único de audiencia sobre lo reservado/vendido. null si no se muestra. */
+  audiencia?: ResultadoAudiencia | null;
 }
 
 interface POIMarker {
@@ -291,6 +309,14 @@ export function ClientePropuestaPage() {
     queryFn: () => fetchPublicPropuesta(propuestaId),
     enabled: propuestaId > 0,
   });
+  const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
+  const verAudiencia = !!data?.audiencia_visible;
+  // Pines por impactos (solo presentación: el color escala con el dato del operador).
+  const [pinesPorImpactos, setPinesPorImpactos] = useState(false);
+  const maxImpactosPin = useMemo(
+    () => Math.max(0, ...((data?.inventario || []).map(i => Number(i.aud_impactos) || 0))),
+    [data?.inventario],
+  );
 
   const inventario = data?.inventario || [];
   // PERIODOS_LIBRES: todo es 'mensual' (fechas libres) → meses, nunca "Cat N / AAAA".
@@ -892,6 +918,9 @@ export function ClientePropuestaPage() {
     }
 
     // Footer
+    // Página de audiencia (solo si el asesor la activó al compartir).
+    if (verAudiencia) agregarPaginaAudiencia(doc, autoTable as never, data?.audiencia, { marginX, primario: PDF_PRIMARIO, acento: PDF_ACENTO });
+
     const totalPages = doc.getNumberOfPages();
     for (let i = 1; i <= totalPages; i++) {
       doc.setPage(i);
@@ -970,6 +999,7 @@ export function ClientePropuestaPage() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-zinc-900 text-white' : 'bg-gradient-to-br from-white via-marca-claro/30 to-marca-acento-claro/30 text-gray-800'}`}>
+      {lightboxFicha}
       {/* Header */}
       <header className={`sticky top-0 z-50 backdrop-blur shadow-md border-b ${isDark ? 'bg-zinc-900/95 border-zinc-700' : 'bg-white/95 border-gray-200'}`}>
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
@@ -1132,6 +1162,12 @@ export function ClientePropuestaPage() {
             </div>
           ))}
         </div>
+
+        {/* Audiencia (servicio único). Solo si el asesor la activó al compartir. */}
+        {verAudiencia && (
+          <AudienciaSeccion data={data?.audiencia} subtitulo={esCampana ? 'Inventario vendido' : 'Inventario reservado'}
+            vacio="Sin inventario reservado." />
+        )}
 
         {/* UDC: ficha técnica de reservados (misma tabla que la vista interna) */}
         {esUDC && (
@@ -1413,6 +1449,8 @@ export function ClientePropuestaPage() {
                                         <th className="px-3 py-2 text-right text-xs font-semibold text-marca-primario">Long</th>
                                         <th className="px-3 py-2 text-right text-xs font-semibold text-amber-600">Tarifa</th>
                                         <th className="px-3 py-2 text-right text-xs font-semibold text-marca-acento">Inversion</th>
+                                        {verAudiencia && <th className="px-3 py-2 text-right text-xs font-semibold text-violet-600" title="Impactos por periodo base, según el operador">Impactos</th>}
+                                        {verAudiencia && <th className="px-3 py-2 text-right text-xs font-semibold text-violet-600" title="Alcance por periodo base, según el operador">Alcance</th>}
                                       </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100">
@@ -1436,6 +1474,7 @@ export function ClientePropuestaPage() {
                                               {colorOrigen && (
                                                 <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: colorOrigen }} />
                                               )}
+                                              <MiniaturaSitio fila={item} onAbrir={abrirFicha} className="h-8 w-12 mr-2 align-middle not-italic" />
                                               {item.plaza || '-'}
                                             </td>
                                             <td className="px-3 py-2 text-gray-600 text-xs">
@@ -1454,6 +1493,17 @@ export function ClientePropuestaPage() {
                                             <td className="px-3 py-2 text-right text-gray-400 text-xs font-mono">{item.longitud?.toFixed(6) || '-'}</td>
                                             <td className="px-3 py-2 text-right text-amber-600 text-xs">{formatCurrency(tarifaBruta(item))}</td>
                                             <td className="px-3 py-2 text-right text-marca-acento font-medium text-xs">{formatCurrency(inv)}</td>
+                                            {verAudiencia && (
+                                              <td className="px-3 py-2 text-right text-xs tabular-nums text-gray-700">
+                                                {item.aud_impactos != null ? fmtEntero(item.aud_impactos) : <span className="text-gray-400">Sin dato</span>}
+                                                <span className="block"><InsigniaUbicacion nivel={item.aud_nivel} /></span>
+                                              </td>
+                                            )}
+                                            {verAudiencia && (
+                                              <td className="px-3 py-2 text-right text-xs tabular-nums text-gray-600">
+                                                {item.aud_alcance != null ? fmtEntero(item.aud_alcance) : <span className="text-gray-400">Sin dato</span>}
+                                              </td>
+                                            )}
                                           </tr>
                                         );
                                       })}
@@ -1542,8 +1592,22 @@ export function ClientePropuestaPage() {
               {poiMarkers.length > 0 && (
                 <button onClick={() => setPoiMarkers([])} className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs hover:bg-red-100 transition-colors">Limpiar</button>
               )}
+              {verAudiencia && maxImpactosPin > 0 && (
+                <button onClick={() => setPinesPorImpactos(v => !v)} aria-pressed={pinesPorImpactos}
+                  className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${pinesPorImpactos ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-violet-700 border-violet-200 hover:bg-violet-50'}`}>
+                  Color por impactos
+                </button>
+              )}
             </div>
           </div>
+          {verAudiencia && pinesPorImpactos && (
+            <div className="flex items-center gap-2 px-4 py-1.5 text-[11px] text-gray-500 border-b border-gray-100">
+              <span>Menos impactos</span>
+              {ESCALA_IMPACTOS.map(c => <span key={c} className="h-2.5 w-6 rounded-sm" style={{ backgroundColor: c }} />)}
+              <span>Más impactos</span>
+              <span className="ml-3 inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-zinc-300" />Sin dato</span>
+            </div>
+          )}
           <div className="h-[500px]">
             {isLoaded ? (
               <GoogleMap
@@ -1575,9 +1639,10 @@ export function ClientePropuestaPage() {
                       icon={{
                         path: google.maps.SymbolPath.CIRCLE,
                         scale: 8,
-                        // Prioridad: no vigente (gris) > origen en campaña > tipo de cara.
+                        // Prioridad: no vigente (gris) > impactos (si se activó) > origen en campaña > tipo de cara.
                         fillColor: esNoVigente(item) ? MAPA_GRIS
-                          : origenColor(item, mostrarOrigen)
+                          : (verAudiencia && pinesPorImpactos ? (colorImpactos(item.aud_impactos, maxImpactosPin) || '#d4d4d8') : null)
+                          || origenColor(item, mostrarOrigen)
                           || (String(item.tipo_de_cara).startsWith('Flujo') ? '#ef4444' : String(item.tipo_de_cara).startsWith('Contraflujo') ? '#3b82f6' : COLOR_PRIMARIO),
                         fillOpacity: esNoVigente(item) ? 0.75 : 0.9,
                         strokeColor: esNoVigente(item) ? '#6b7280' : '#ffffff',
@@ -1592,6 +1657,12 @@ export function ClientePropuestaPage() {
                     onCloseClick={() => setSelectedMarker(null)}
                   >
                     <div className="p-2 min-w-[200px]" style={{ color: '#000' }}>
+                      {selectedMarker.imagen_url && (
+                        <img src={selectedMarker.imagen_url} alt={selectedMarker.codigo_unico}
+                          onClick={() => abrirFicha(selectedMarker.ficha_url || selectedMarker.imagen_url, selectedMarker.codigo_unico)}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          className="w-full h-28 object-cover rounded mb-2 cursor-zoom-in" title="Ver ficha técnica" />
+                      )}
                       <h4 className="font-bold text-sm mb-2" style={{ color: COLOR_OSCURO }}>{selectedMarker.codigo_unico}</h4>
                       <div className="text-xs space-y-1">
                         <p><strong>Plaza:</strong> {selectedMarker.plaza || 'N/A'}</p>
@@ -1600,6 +1671,9 @@ export function ClientePropuestaPage() {
                         <p><strong>Ubicacion:</strong> {selectedMarker.ubicacion || 'N/A'}</p>
                         <p><strong>{(selectedMarker.mueble || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes' : 'Caras'}:</strong> {selectedMarker.caras_totales}</p>
                         <p><strong>Tarifa:</strong> {formatCurrency(tarifaBruta(selectedMarker))}</p>
+                        {verAudiencia && (
+                          <p><strong>Impactos:</strong> {fmtEntero(selectedMarker.aud_impactos)} · <strong>Alcance:</strong> {fmtEntero(selectedMarker.aud_alcance)} · <strong>Frec.:</strong> {fmtFrecuencia(selectedMarker.aud_frecuencia)}</p>
+                        )}
                         {mostrarOrigen && origenDe(selectedMarker) && (
                           <p><strong>Origen:</strong>{' '}
                             <span style={{ color: ORIGEN_COLOR[origenDe(selectedMarker)!] }}>{ORIGEN_LABEL[origenDe(selectedMarker)!]}</span>

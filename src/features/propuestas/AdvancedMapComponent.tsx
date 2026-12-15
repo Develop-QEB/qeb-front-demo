@@ -15,6 +15,7 @@ import {
 import { capasMapaService } from '../../services/capasMapa.service';
 import { buscarPOIsEnArea } from './poiBusqueda';
 import type { PinZona } from '../circuitos/zonaMapa';
+import { colorImpactos } from '../audiencia/formato';
 
 // Dark map styles
 const DARK_MAP_STYLES = [
@@ -68,6 +69,8 @@ interface Props {
   canGuardarCapa?: boolean;
   /** Zona del circuito (pines y radios definidos al capturarlo): ya viene aplicada al inventario; aquí solo se dibuja. */
   pinesZona?: PinZona[];
+  /** Colorea los pines por impactos (dato del operador): dónde está la audiencia. */
+  colorPorImpactos?: boolean;
 }
 
 export function AdvancedMapComponent({
@@ -80,6 +83,7 @@ export function AdvancedMapComponent({
   onGuardarCapa,
   canGuardarCapa = true,
   pinesZona,
+  colorPorImpactos = false,
 }: Props) {
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -454,10 +458,15 @@ export function AdvancedMapComponent({
   };
 
   // Get inventory marker color
+  const maxImpactos = useMemo(() => Math.max(0, ...inventarios.map(i => Number(i.aud_impactos) || 0)), [inventarios]);
+
   const getInventoryColor = (inv: InventarioDisponible) => {
     // Priority 1: Selection status
     if (selectedInventory.has(inv.id)) return COLORS.seleccionado;
     if (inv.ya_reservado_para_cara) return COLORS.yaReservado;
+
+    // Color por impactos (si se activó en el buscador). Sin dato = gris.
+    if (colorPorImpactos) return colorImpactos(inv.aud_impactos, maxImpactos) || '#a1a1aa';
 
     // Priority 2: POI range filter
     if (poiMarkers.length > 0) {
