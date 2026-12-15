@@ -8517,7 +8517,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
         <div className={`flex items-center justify-between px-6 py-4 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
           <div>
             <h2 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>Asignar Inventario</h2>
-            <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Propuesta #{propuesta.id}</p>
+            <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Propuesta #{(propuesta as { campania_id?: number }).campania_id || propuesta.id}</p>
           </div>
           <div className="flex items-center gap-3">
 

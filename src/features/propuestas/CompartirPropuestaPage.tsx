@@ -430,6 +430,8 @@ export function CompartirPropuestaPage() {
   const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
   // Métricas de audiencia: servicio único sobre lo reservado (propuesta) o lo
   // vendido (campaña). El front no calcula nada.
+  // Folio visible = el de la campaña (el mismo que la lista de Propuestas).
+  const folio = details?.campania?.id ?? propuestaId;
   const audienciaTipo = esCampana && details?.campania?.id ? 'campania' as const : 'propuesta' as const;
   const audienciaId = audienciaTipo === 'campania' ? details!.campania!.id : propuestaId;
   const { data: audiencia, isFetching: cargandoAudiencia } = useQuery({
@@ -1141,7 +1143,7 @@ export function CompartirPropuestaPage() {
     doc.text(fechaActual, pageWidth - marginX, 10, { align: 'right' });
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...MARCA_PRIMARIO);
-    doc.text(`Propuesta #${propuestaId}`, pageWidth - marginX, 16, { align: 'right' });
+    doc.text(`Propuesta #${folio}`, pageWidth - marginX, 16, { align: 'right' });
 
     // Link styled as button
     const clientViewUrl = `${window.location.origin}/cliente/propuesta/${propuestaId}${esCampana ? '?ctx=campana' : ''}`;
@@ -1692,7 +1694,7 @@ export function CompartirPropuestaPage() {
                 <Share2 className="h-5 w-5 text-purple-500" />
                 <h1 className="text-xl font-bold bg-gradient-to-r from-purple-500 to-pink-400 bg-clip-text text-transparent">Vista Compartir</h1>
               </div>
-              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Propuesta #{propuestaId}</p>
+              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Propuesta #{folio}</p>
             </div>
           </div>
 
