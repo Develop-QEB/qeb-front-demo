@@ -63,11 +63,25 @@ export function agregarPaginaAudiencia(doc: jsPDF, autoTable: AutoTable, data: R
     autoTable(doc, {
       startY: y + 2,
       margin: { left: marginX, right: marginX, bottom: 18 },
-      head: [[titulo.replace('Por ', ''), 'Impactos', 'Alcance acumulado', 'Frecuencia', 'Caras con dato']],
+      // Encabezados y datos con la MISMA alineación y ancho por columna (antes
+      // los títulos iban a la izquierda y las cifras a la derecha: se veían desfasados).
+      head: [[
+        { content: (t => t.charAt(0).toUpperCase() + t.slice(1))(titulo.replace('Por ', '')), styles: { halign: 'left' } },
+        { content: 'Impactos', styles: { halign: 'right' } },
+        { content: 'Alcance acumulado', styles: { halign: 'right' } },
+        { content: 'Frecuencia', styles: { halign: 'right' } },
+        { content: 'Caras con dato', styles: { halign: 'right' } },
+      ]],
       body: grupos.map((g) => [g.nombre, fmtEntero(g.impactos), fmtEntero(g.alcance), fmtFrecuencia(g.frecuencia), `${g.caras_con_dato}/${g.caras_totales}`]),
-      styles: { fontSize: 8.5, cellPadding: 1.8 },
+      styles: { fontSize: 8.5, cellPadding: { top: 1.8, bottom: 1.8, left: 3, right: 3 } },
       headStyles: { fillColor: primario, textColor: [255, 255, 255], fontStyle: 'bold' },
-      columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+      columnStyles: {
+        0: { halign: 'left' },
+        1: { halign: 'right', cellWidth: anchoUtil * 0.15 },
+        2: { halign: 'right', cellWidth: anchoUtil * 0.18 },
+        3: { halign: 'right', cellWidth: anchoUtil * 0.12 },
+        4: { halign: 'right', cellWidth: anchoUtil * 0.13 },
+      },
     });
     // jspdf-autotable deja la posición final en doc.lastAutoTable.
     y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 10;
