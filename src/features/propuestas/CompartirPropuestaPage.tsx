@@ -1661,7 +1661,7 @@ export function CompartirPropuestaPage() {
       doc.text(`Pagina ${i} de ${totalPages}`, pageWidth - marginX, pageHeight - 4, { align: 'right' });
     }
 
-    doc.save(`Propuesta_Interna_${propuestaId}.pdf`);
+    doc.save(`Propuesta_Interna_${folio}.pdf`);
   };
 
   const toggleResumen = (key: string) => {
