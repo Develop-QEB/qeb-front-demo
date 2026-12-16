@@ -31,6 +31,7 @@ import { useQeboohStore } from '../../store/qeboohStore';
 import { useThemeStore } from '../../store/themeStore';
 import { getPermissions } from '../../lib/permissions';
 import { useSocketEquipos, useSocketPropuestas } from '../../hooks/useSocket';
+import { PeriodoFechasFilter } from '../../components/PeriodoFechasFilter';
 import { HistorialFilterPopover, type HistorialFilterValues } from '../../components/HistorialFilterPopover';
 import { ConfirmModal } from '../../components/ui/confirm-modal';
 import { PropuestaAprobadaInfoModal } from '../../components/PropuestaAprobadaInfoModal';
@@ -1478,6 +1479,20 @@ export function PropuestasPage() {
   const [yearFin, setYearFin] = useState<number | undefined>(undefined);
   const [catorcenaInicio, setCatorcenaInicio] = useState<number | undefined>(undefined);
   const [catorcenaFin, setCatorcenaFin] = useState<number | undefined>(undefined);
+  // Demo sin catorcenas: periodo por fechas 'YYYY-MM-DD' (meses o días). Los años
+  // se mantienen en paralelo: marcan el filtro como activo y son el respaldo si
+  // el back todavía no acepta fechas.
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
+  const aplicarPeriodoFechas = React.useCallback((ini: string, fin: string) => {
+    setFechaInicio(ini);
+    setFechaFin(fin);
+    setYearInicio(ini ? Number(ini.slice(0, 4)) : undefined);
+    setYearFin(fin ? Number(fin.slice(0, 4)) : undefined);
+    setCatorcenaInicio(undefined);
+    setCatorcenaFin(undefined);
+    setPage(1);
+  }, []);
   const [historialFilter, setHistorialFilter] = useState<HistorialFilterValues>({});
   const [groupBy, setGroupBy] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -1762,7 +1777,7 @@ export function PropuestasPage() {
   // + `effectiveExcludeRechazadas` para que los KPIs no queden en un universo
   // distinto al del listado.
   const { data: stats } = useQuery({
-    queryKey: ['propuestas-stats', statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
+    queryKey: ['propuestas-stats', statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
     queryFn: () => propuestasService.getStats({
       status: statusFiltro.status,
       autorizacion: statusFiltro.autorizacion,
@@ -1770,6 +1785,8 @@ export function PropuestasPage() {
       yearFin,
       catorcenaInicio,
       catorcenaFin,
+      fechaInicio: fechaInicio || undefined,
+      fechaFin: fechaFin || undefined,
       tipoPeriodo: tipoPeriodo || undefined,
       search: serverSearch,
       excludeRechazadas: effectiveExcludeRechazadas,
@@ -1779,7 +1796,7 @@ export function PropuestasPage() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['propuestas', needsAllData ? 1 : page, statusSel, serverSearch, yearInicio, yearFin, catorcenaInicio, catorcenaFin, groupBy, tipoPeriodo, needsAllData, historialFilter, effectiveExcludeRechazadas, includeCambios],
+    queryKey: ['propuestas', needsAllData ? 1 : page, statusSel, serverSearch, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, groupBy, tipoPeriodo, needsAllData, historialFilter, effectiveExcludeRechazadas, includeCambios],
     queryFn: () =>
       propuestasService.getAll({
         page: needsAllData ? 1 : page,
@@ -1792,6 +1809,8 @@ export function PropuestasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         soloAtendidas: true,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
@@ -1917,16 +1936,23 @@ export function PropuestasPage() {
   // venga en la foto se resetea: aplicar una vista es "dejar la barra asi",
   // no "sumar a lo que ya tenia". Ver lib/filtrosGuardados.
   const filtrosSnapshot = useMemo<FiltrosDatos>(() => ({
-    statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin,
+    statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin,
     historialFilter, cambiosSeleccion, groupBy, advancedFilters, searchTags,
-  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, historialFilter, cambiosSeleccion, groupBy, advancedFilters, searchTags]);
+  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, historialFilter, cambiosSeleccion, groupBy, advancedFilters, searchTags]);
   const aplicarFiltrosGuardados = React.useCallback((d: FiltrosDatos) => {
     setStatusSel(leerStrings(d.statusSel));
-    // PERIODOS_LIBRES: el filtro de periodo queda solo por años; tipo de
+    // PERIODOS_LIBRES: el filtro de periodo va por fechas; tipo de
     // periodo y catorcenas están ocultos y una vista guardada no los reactiva.
     setTipoPeriodo(PERIODOS_LIBRES ? '' : leerString(d.tipoPeriodo));
     setYearInicio(leerNumeroOpcional(d.yearInicio));
     setYearFin(leerNumeroOpcional(d.yearFin));
+    if (PERIODOS_LIBRES) {
+      // Vistas guardadas antes del filtro por fechas: solo traen los años.
+      const yi = leerNumeroOpcional(d.yearInicio);
+      const yf = leerNumeroOpcional(d.yearFin);
+      setFechaInicio(leerString(d.fechaInicio) || (yi && yf ? `${yi}-01-01` : ''));
+      setFechaFin(leerString(d.fechaFin) || (yi && yf ? `${yf}-12-31` : ''));
+    }
     setCatorcenaInicio(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaInicio));
     setCatorcenaFin(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaFin));
     setHistorialFilter(leerObjetoStrings(d.historialFilter) as HistorialFilterValues);
@@ -1947,6 +1973,8 @@ export function PropuestasPage() {
     setYearFin(undefined);
     setCatorcenaInicio(undefined);
     setCatorcenaFin(undefined);
+    setFechaInicio('');
+    setFechaFin('');
     setHistorialFilter({});
     setOrdenRapido(ordenDefaultVista);
     setCambiosSeleccion(null);
@@ -2031,6 +2059,8 @@ export function PropuestasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
         // El export debe salir con los mismos filtros que la vista, incluido
@@ -2144,6 +2174,8 @@ export function PropuestasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
         // El export debe salir con los mismos filtros que la vista, incluido
@@ -2707,7 +2739,7 @@ export function PropuestasPage() {
 
                 {/* Demo sin catorcenas (PERIODOS_LIBRES): se ocultan el chip
                     Tipo Periodo y el de catorcena actual. El filtro de periodo
-                    se queda, solo por años (ver PeriodFilterPopover). */}
+                    se queda, por meses o días (ver PeriodoFechasFilter). */}
                 {!PERIODOS_LIBRES && (
                   <>
                     {/* Tipo Periodo Filter */}
@@ -2736,28 +2768,39 @@ export function PropuestasPage() {
                 )}
 
                 {/* Period Filter */}
-                <PeriodFilterPopover
-                  catorcenasData={catorcenasData}
-                  yearInicio={yearInicio}
-                  yearFin={yearFin}
-                  catorcenaInicio={catorcenaInicio}
-                  catorcenaFin={catorcenaFin}
-                  isDark={isDark}
-                  onApply={(yi, yf, ci, cf) => {
-                    setYearInicio(yi);
-                    setYearFin(yf);
-                    setCatorcenaInicio(ci);
-                    setCatorcenaFin(cf);
-                    setPage(1);
-                  }}
-                  onClear={() => {
-                    setYearInicio(undefined);
-                    setYearFin(undefined);
-                    setCatorcenaInicio(undefined);
-                    setCatorcenaFin(undefined);
-                    setPage(1);
-                  }}
-                />
+                {PERIODOS_LIBRES ? (
+                  <PeriodoFechasFilter
+                    years={catorcenasData?.years || []}
+                    fechaInicio={fechaInicio}
+                    fechaFin={fechaFin}
+                    onApply={aplicarPeriodoFechas}
+                    onClear={() => aplicarPeriodoFechas('', '')}
+                    isDark={isDark}
+                  />
+                ) : (
+                  <PeriodFilterPopover
+                    catorcenasData={catorcenasData}
+                    yearInicio={yearInicio}
+                    yearFin={yearFin}
+                    catorcenaInicio={catorcenaInicio}
+                    catorcenaFin={catorcenaFin}
+                    isDark={isDark}
+                    onApply={(yi, yf, ci, cf) => {
+                      setYearInicio(yi);
+                      setYearFin(yf);
+                      setCatorcenaInicio(ci);
+                      setCatorcenaFin(cf);
+                      setPage(1);
+                    }}
+                    onClear={() => {
+                      setYearInicio(undefined);
+                      setYearFin(undefined);
+                      setCatorcenaInicio(undefined);
+                      setCatorcenaFin(undefined);
+                      setPage(1);
+                    }}
+                  />
+                )}
 
                 {/* Historial Filter (cambios de estatus / creacion por fecha) */}
                 <HistorialFilterPopover
@@ -2938,6 +2981,8 @@ export function PropuestasPage() {
               yearFin,
               catorcenaInicio,
               catorcenaFin,
+              fechaInicio: fechaInicio || undefined,
+              fechaFin: fechaFin || undefined,
               tipoPeriodo: tipoPeriodo || undefined,
               // effective*: si el filtro de historial pide "cambio a Rechazada"
               // hay que dejar de excluirlas, igual que en la tabla.

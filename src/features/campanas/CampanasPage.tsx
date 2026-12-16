@@ -28,7 +28,7 @@ const VISTAS_CAMPANAS: readonly VistaOpcion<ViewType>[] = [
 ];
 const VISTAS_CAMPANAS_KEYS = VISTAS_CAMPANAS.map(v => v.key);
 import { formatDate, formatCurrency } from '../../lib/utils';
-import { dayMonthYear } from '../../lib/periodos';
+import { dayMonthYear, etiquetaRangoPeriodo } from '../../lib/periodos';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { AssignInventarioCampanaModal } from './AssignInventarioCampanaModal';
 import { OrdenesMontajeModal } from './OrdenesMontajeModal';
@@ -40,6 +40,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
 import { getPermissions } from '../../lib/permissions';
 import { useSocketCampanas } from '../../hooks/useSocket';
+import { PeriodoFechasFilter } from '../../components/PeriodoFechasFilter';
 import { HistorialFilterPopover, type HistorialFilterValues } from '../../components/HistorialFilterPopover';
 import { IncidenciaModal } from './IncidenciaModal';
 import { PruebasColorModal } from '../pruebas-color/PruebasColorModal';
@@ -1182,6 +1183,20 @@ export function CampanasPage() {
   const [yearFin, setYearFin] = useState<number | undefined>(undefined);
   const [catorcenaInicio, setCatorcenaInicio] = useState<number | undefined>(undefined);
   const [catorcenaFin, setCatorcenaFin] = useState<number | undefined>(undefined);
+  // Demo sin catorcenas: periodo por fechas 'YYYY-MM-DD' (meses o días). Los años
+  // se mantienen en paralelo: marcan el filtro como activo y son el respaldo si
+  // el back todavía no acepta fechas.
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
+  const aplicarPeriodoFechas = React.useCallback((ini: string, fin: string) => {
+    setFechaInicio(ini);
+    setFechaFin(fin);
+    setYearInicio(ini ? Number(ini.slice(0, 4)) : undefined);
+    setYearFin(fin ? Number(fin.slice(0, 4)) : undefined);
+    setCatorcenaInicio(undefined);
+    setCatorcenaFin(undefined);
+    setPage(1);
+  }, []);
   const [historialFilter, setHistorialFilter] = useState<HistorialFilterValues>({});
   // Estados para filtros/ordenamiento/agrupación con popups
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterCondition[]>([]);
@@ -1369,7 +1384,7 @@ export function CampanasPage() {
   const includeCambios = ordenCampo(ordenRapido) === 'cambio' || activeView === 'tablero';
 
   const { data, isLoading } = useQuery({
-    queryKey: ['campanas', needsAllData ? 1 : page, statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, tipoPeriodo, needsAllData, serverSearch, effectiveLimit, historialFilter, effectiveExcludeRechazadas, includeCambios],
+    queryKey: ['campanas', needsAllData ? 1 : page, statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, tipoPeriodo, needsAllData, serverSearch, effectiveLimit, historialFilter, effectiveExcludeRechazadas, includeCambios],
     queryFn: () =>
       campanasService.getAll({
         page: needsAllData ? 1 : page,
@@ -1382,6 +1397,8 @@ export function CampanasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
         ...historialFilter,
@@ -1396,7 +1413,7 @@ export function CampanasPage() {
   // effectiveExcludeRechazadas para que los KPIs no queden en un universo
   // distinto al del listado.
   const { data: statsData, isLoading: isLoadingStats } = useQuery({
-    queryKey: ['campanas-stats', statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
+    queryKey: ['campanas-stats', statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
     queryFn: () =>
       campanasService.getStats({
         status: statusFiltro.status,
@@ -1406,6 +1423,8 @@ export function CampanasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
         ...historialFilter,
@@ -1595,7 +1614,7 @@ export function CampanasPage() {
     [needsClientFilter, data?.data, filteredData]
   );
   const { data: idsStatsData, isLoading: isLoadingIdsStats } = useQuery({
-    queryKey: ['campanas-stats', 'ids', clientFilterIds, statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
+    queryKey: ['campanas-stats', 'ids', clientFilterIds, statusSel, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, tipoPeriodo, serverSearch, historialFilter, effectiveExcludeRechazadas],
     queryFn: () =>
       campanasService.getStats({
         ids: clientFilterIds || [],
@@ -1606,6 +1625,8 @@ export function CampanasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: effectiveExcludeRechazadas,
         ...historialFilter,
@@ -1641,6 +1662,7 @@ export function CampanasPage() {
   // Etiqueta del periodo que cubre la inversión (misma lógica de filtro
   // que el listado: catorcena(s) o año(s)). Sin filtro: todo el histórico.
   const inversionPeriodoLabel = useMemo(() => {
+    if (fechaInicio && fechaFin) return etiquetaRangoPeriodo(fechaInicio, fechaFin);
     if (yearInicio === undefined || yearFin === undefined) return null;
     if (catorcenaInicio !== undefined && catorcenaFin !== undefined) {
       const ini = `Cat. ${catorcenaInicio} / ${yearInicio}`;
@@ -1648,7 +1670,7 @@ export function CampanasPage() {
       return ini === fin ? ini : `${ini} – ${fin}`;
     }
     return yearInicio === yearFin ? `${yearInicio}` : `${yearInicio} – ${yearFin}`;
-  }, [yearInicio, yearFin, catorcenaInicio, catorcenaFin]);
+  }, [yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin]);
 
   // Group data - supports up to 2 levels
   interface GroupedLevel1 {
@@ -2092,7 +2114,9 @@ export function CampanasPage() {
       // Una campaña solo aparece en las catorcenas donde tiene caras reales
       // (catorcenas_con_contenido). Si su período toca el rango filtrado pero no tiene caras
       // ahí, queda fuera — eso es correcto, su actividad está en otra catorcena.
-    } else if (yearInicio && yearFin) {
+    } else if (!PERIODOS_LIBRES && yearInicio && yearFin) {
+      // PERIODOS_LIBRES no recorta aquí: el grupo es el mes de INICIO y una campaña
+      // que empezó antes del periodo pero sigue activa en él debe verse (el back ya filtró).
       Object.entries(groups).forEach(([key, value]) => {
         const a = value.catorcena.anio;
         if (a < yearInicio || a > yearFin) delete groups[key];
@@ -2501,17 +2525,24 @@ export function CampanasPage() {
   // van aparte en la vista. Lo que no venga en la foto se resetea. Ver
   // lib/filtrosGuardados.
   const filtrosSnapshot = useMemo<FiltrosDatos>(() => ({
-    statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin,
+    statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin,
     historialFilter, cambiosSeleccion, activeGroupings,
     advancedFilters, searchTags, apsFilter, selectedCatorcenaInicio,
-  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, historialFilter, cambiosSeleccion, activeGroupings, advancedFilters, searchTags, apsFilter, selectedCatorcenaInicio]);
+  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, historialFilter, cambiosSeleccion, activeGroupings, advancedFilters, searchTags, apsFilter, selectedCatorcenaInicio]);
   const aplicarFiltrosGuardados = useCallback((d: FiltrosDatos) => {
     setStatusSel(leerStrings(d.statusSel));
-    // PERIODOS_LIBRES: el filtro de periodo queda solo por años; tipo de
+    // PERIODOS_LIBRES: el filtro de periodo va por fechas; tipo de
     // periodo y catorcenas están ocultos y una vista guardada no los reactiva.
     setTipoPeriodo(PERIODOS_LIBRES ? '' : leerString(d.tipoPeriodo));
     setYearInicio(leerNumeroOpcional(d.yearInicio));
     setYearFin(leerNumeroOpcional(d.yearFin));
+    if (PERIODOS_LIBRES) {
+      // Vistas guardadas antes del filtro por fechas: solo traen los años.
+      const yi = leerNumeroOpcional(d.yearInicio);
+      const yf = leerNumeroOpcional(d.yearFin);
+      setFechaInicio(leerString(d.fechaInicio) || (yi && yf ? `${yi}-01-01` : ''));
+      setFechaFin(leerString(d.fechaFin) || (yi && yf ? `${yf}-12-31` : ''));
+    }
     setCatorcenaInicio(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaInicio));
     setCatorcenaFin(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaFin));
     setHistorialFilter(leerObjetoStrings(d.historialFilter) as HistorialFilterValues);
@@ -2537,6 +2568,8 @@ export function CampanasPage() {
     setYearFin(undefined);
     setCatorcenaInicio(undefined);
     setCatorcenaFin(undefined);
+    setFechaInicio('');
+    setFechaFin('');
     setHistorialFilter({});
     setSelectedCatorcenaInicio('');
     setOrdenRapido(ordenDefaultVista);
@@ -2660,6 +2693,8 @@ export function CampanasPage() {
         yearFin,
         catorcenaInicio,
         catorcenaFin,
+        fechaInicio: fechaInicio || undefined,
+        fechaFin: fechaFin || undefined,
         tipoPeriodo: tipoPeriodo || undefined,
         excludeRechazadas: true,
       });
@@ -2841,9 +2876,9 @@ export function CampanasPage() {
           activeCatRanges.push({ inicio: c.fecha_inicio, fin: c.fecha_fin });
         }
       }
-      // PERIODOS_LIBRES (sin catorcenas): el único recorte es el filtro de años.
-      if (PERIODOS_LIBRES && yearInicio && yearFin) {
-        activeCatRanges.push({ inicio: `${yearInicio}-01-01`, fin: `${yearFin}-12-31` });
+      // PERIODOS_LIBRES (sin catorcenas): el único recorte es el filtro de periodo.
+      if (PERIODOS_LIBRES && fechaInicio && fechaFin) {
+        activeCatRanges.push({ inicio: fechaInicio, fin: fechaFin });
       }
       const itemDentroDeRango = (item: any): boolean => {
         if (activeCatRanges.length === 0) return true;
@@ -3788,7 +3823,7 @@ export function CampanasPage() {
 
                 {/* Demo sin catorcenas (PERIODOS_LIBRES): se ocultan el chip
                     Tipo Periodo y el de catorcena actual. El filtro de periodo
-                    se queda, solo por años (ver PeriodFilterPopover). */}
+                    se queda, por meses o días (ver PeriodoFechasFilter). */}
                 {!PERIODOS_LIBRES && (
                   <>
                     {/* Tipo Periodo Filter */}
@@ -3817,28 +3852,39 @@ export function CampanasPage() {
                 )}
 
                 {/* Period Filter */}
-                <PeriodFilterPopover
-                  catorcenasData={catorcenasData}
-                  yearInicio={yearInicio}
-                  yearFin={yearFin}
-                  catorcenaInicio={catorcenaInicio}
-                  catorcenaFin={catorcenaFin}
-                  onApply={(yi, yf, ci, cf) => {
-                    setYearInicio(yi);
-                    setYearFin(yf);
-                    setCatorcenaInicio(ci);
-                    setCatorcenaFin(cf);
-                    setPage(1);
-                  }}
-                  onClear={() => {
-                    setYearInicio(undefined);
-                    setYearFin(undefined);
-                    setCatorcenaInicio(undefined);
-                    setCatorcenaFin(undefined);
-                    setPage(1);
-                  }}
-                  isDark={isDark}
-                />
+                {PERIODOS_LIBRES ? (
+                  <PeriodoFechasFilter
+                    years={catorcenasData?.years || []}
+                    fechaInicio={fechaInicio}
+                    fechaFin={fechaFin}
+                    onApply={aplicarPeriodoFechas}
+                    onClear={() => aplicarPeriodoFechas('', '')}
+                    isDark={isDark}
+                  />
+                ) : (
+                  <PeriodFilterPopover
+                    catorcenasData={catorcenasData}
+                    yearInicio={yearInicio}
+                    yearFin={yearFin}
+                    catorcenaInicio={catorcenaInicio}
+                    catorcenaFin={catorcenaFin}
+                    onApply={(yi, yf, ci, cf) => {
+                      setYearInicio(yi);
+                      setYearFin(yf);
+                      setCatorcenaInicio(ci);
+                      setCatorcenaFin(cf);
+                      setPage(1);
+                    }}
+                    onClear={() => {
+                      setYearInicio(undefined);
+                      setYearFin(undefined);
+                      setCatorcenaInicio(undefined);
+                      setCatorcenaFin(undefined);
+                      setPage(1);
+                    }}
+                    isDark={isDark}
+                  />
+                )}
 
                 {/* Historial Filter (cambios de estatus / creacion por fecha) */}
                 <HistorialFilterPopover

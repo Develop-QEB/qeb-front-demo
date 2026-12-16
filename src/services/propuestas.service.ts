@@ -37,6 +37,9 @@ export interface PropuestasParams {
   yearFin?: number;
   catorcenaInicio?: number;
   catorcenaFin?: number;
+  /** Periodo por fechas 'YYYY-MM-DD' (meses o días); tiene prioridad sobre año/catorcena. */
+  fechaInicio?: string;
+  fechaFin?: string;
   soloAtendidas?: boolean;
   tipoPeriodo?: string;
   cambioEstatusDesde?: string;

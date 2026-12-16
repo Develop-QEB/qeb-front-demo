@@ -417,6 +417,9 @@ export interface CampanasParams {
   yearFin?: number;
   catorcenaInicio?: number;
   catorcenaFin?: number;
+  /** Periodo por fechas 'YYYY-MM-DD' (meses o días); tiene prioridad sobre año/catorcena. */
+  fechaInicio?: string;
+  fechaFin?: string;
   tipoPeriodo?: string;
   cambioEstatusDesde?: string;
   cambioEstatusHasta?: string;
