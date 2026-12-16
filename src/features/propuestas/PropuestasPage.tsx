@@ -302,7 +302,10 @@ function applyAdvancedFilters<T>(data: T[], filters: AdvancedFilterCondition[]):
   });
 }
 
-// Period Filter Popover Component
+// Period Filter Popover Component.
+// Demo sin catorcenas (PERIODOS_LIBRES): queda SOLO el rango de años, igual que
+// en Campañas (el back filtra propuestas cuyo rango de fechas toca esos años);
+// nunca se mandan catorcenaInicio/catorcenaFin.
 function PeriodFilterPopover({
   catorcenasData,
   yearInicio,
@@ -365,12 +368,18 @@ function PeriodFilterPopover({
     return catorcenas;
   }, [catorcenasData, tempYearFin, tempYearInicio, tempCatorcenaInicio]);
 
-  const isActive = yearInicio !== undefined && yearFin !== undefined && catorcenaInicio !== undefined && catorcenaFin !== undefined;
-  const canApply = tempYearInicio !== undefined && tempYearFin !== undefined && tempCatorcenaInicio !== undefined && tempCatorcenaFin !== undefined;
+  const isActive = yearInicio !== undefined && yearFin !== undefined
+    && (PERIODOS_LIBRES || (catorcenaInicio !== undefined && catorcenaFin !== undefined));
+  const canApply = tempYearInicio !== undefined && tempYearFin !== undefined
+    && (PERIODOS_LIBRES || (tempCatorcenaInicio !== undefined && tempCatorcenaFin !== undefined));
 
   const handleApply = () => {
     if (canApply) {
-      onApply(tempYearInicio!, tempYearFin!, tempCatorcenaInicio, tempCatorcenaFin);
+      onApply(
+        tempYearInicio!, tempYearFin!,
+        PERIODOS_LIBRES ? undefined : tempCatorcenaInicio,
+        PERIODOS_LIBRES ? undefined : tempCatorcenaFin,
+      );
       setOpen(false);
     }
   };
@@ -426,7 +435,7 @@ function PeriodFilterPopover({
             </div>
 
             <div className="p-3 space-y-3">
-              <div className="grid grid-cols-2 gap-2">
+              <div className={`grid ${PERIODOS_LIBRES ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
                 <div>
                   <label className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'} mb-1 block`}>Año Inicio *</label>
                   <select
@@ -448,6 +457,7 @@ function PeriodFilterPopover({
                     ))}
                   </select>
                 </div>
+                {!PERIODOS_LIBRES && (
                 <div>
                   <label className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'} mb-1 block`}>Cat. Inicio *</label>
                   <select
@@ -468,9 +478,10 @@ function PeriodFilterPopover({
                     ))}
                   </select>
                 </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className={`grid ${PERIODOS_LIBRES ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
                 <div>
                   <label className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'} mb-1 block`}>Año Fin *</label>
                   <select
@@ -492,6 +503,7 @@ function PeriodFilterPopover({
                     ))}
                   </select>
                 </div>
+                {!PERIODOS_LIBRES && (
                 <div>
                   <label className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'} mb-1 block`}>Cat. Fin *</label>
                   <select
@@ -512,6 +524,7 @@ function PeriodFilterPopover({
                     ))}
                   </select>
                 </div>
+                )}
               </div>
             </div>
 
@@ -1559,6 +1572,11 @@ export function PropuestasPage() {
     staleTime: 30_000,
   });
   const dispActivas = useMemo(() => new Set((dispActivasRows || []).map((r) => r.propuesta_id)), [dispActivasRows]);
+  // Jos 2026-12-08: marca si el modal se abrió desde un deep-link de tarea
+  // PC/RA (no desde clic normal en una fila). Si así fue, al cerrar el modal
+  // mandamos a /notificaciones — el usuario (p.ej. rol Diseño) no venia a
+  // explorar propuestas: venia a atender esa tarea y vuelve al drawer.
+  const [pruebaColorAbiertoDesdeDeepLink, setPruebaColorAbiertoDesdeDeepLink] = useState(false);
   // Jos 2026-10-12: cuando la propuesta se abre desde la tarea de rechazo
   // de prueba de color, abrimos el modal directo en el formulario de nueva
   // solicitud con el circuito original preseleccionado para subir v2.
@@ -1589,23 +1607,32 @@ export function PropuestasPage() {
     if (viewIdParam) {
       const id = parseInt(viewIdParam, 10);
       if (!isNaN(id)) {
-        // Fetch propuesta y abrir el modal correspondiente.
-        propuestasService.getById(id).then((propuesta) => {
+        // Jos 2026-12-08: cuando el deep-link viene de una tarea de Prueba
+        // de Color / Revision Anticipada, abrir el modal SIN pasar por
+        // propuestasService.getById(). El rol Diseño no tiene permiso en
+        // GET /propuestas/:id y el .catch silenciaba el 403: resultado era
+        // que llegaba a /propuestas y el modal nunca abria. El modal
+        // interno (PruebasColorModal) solo necesita el propuestaId para
+        // hacer sus propios fetches de pruebas/tareas con endpoints que
+        // Diseño si puede llamar.
+        if (pruebaColorTareaId || pruebaColorNuevaScIdParam) {
+          const stubPropuesta = { id, nombre_campania: null } as unknown as Propuesta;
           if (pruebaColorNuevaScIdParam) {
-            // Jos 2026-10-12: abrir en tab 'pruebas' con el acordeon del
-            // circuito expandido para que vea la prueba rechazada primero;
-            // desde la card rechazada hay boton 'Subir nueva version'.
             const scId = parseInt(pruebaColorNuevaScIdParam, 10);
             setPruebaColorInitialScId(Number.isFinite(scId) ? scId : undefined);
             setPruebaColorInitialTab('pruebas');
-            setPruebaColorPropuesta(propuesta);
           } else if (pruebaColorTareaId) {
             setPruebaColorInitialScId(undefined);
             setPruebaColorInitialTab(undefined);
             const parsed = parseInt(pruebaColorTareaId, 10);
             setPruebaColorInitialTareaId(Number.isFinite(parsed) ? parsed : undefined);
-            setPruebaColorPropuesta(propuesta);
-          } else {
+          }
+          setPruebaColorAbiertoDesdeDeepLink(true);
+          setPruebaColorPropuesta(stubPropuesta);
+        } else {
+          // Flujo normal: abrir modal de Asignar Inventario (requiere
+          // getById para validar status).
+          propuestasService.getById(id).then((propuesta) => {
             // Guard: no abrir el modal de Asignar Inventario si la propuesta
             // ya paso a ventas (caso Oral B 30-oct-2026). El modal permitia
             // agregar circuitos y las reservas nacian 'Reservado' colgadas,
@@ -1616,8 +1643,8 @@ export function PropuestasPage() {
             }
             setSelectedPropuestaForAssign(propuesta);
             setShowAssignModal(true);
-          }
-        }).catch(console.error);
+          }).catch(console.error);
+        }
       }
       setSearchParams({}, { replace: true });
     } else if (searchParam) {
@@ -1658,8 +1685,6 @@ export function PropuestasPage() {
     queryFn: () => solicitudesService.getCatorcenas(),
     staleTime: 1000 * 60 * 30, // 30 min
     gcTime: 1000 * 60 * 60,    // 1 h
-    // Demo sin catorcenas: el filtro de periodo por catorcena está oculto.
-    enabled: !PERIODOS_LIBRES,
   });
 
   // Combine debounced tags + debounced input into all active search terms
@@ -1897,11 +1922,11 @@ export function PropuestasPage() {
   }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, historialFilter, cambiosSeleccion, groupBy, advancedFilters, searchTags]);
   const aplicarFiltrosGuardados = React.useCallback((d: FiltrosDatos) => {
     setStatusSel(leerStrings(d.statusSel));
-    // PERIODOS_LIBRES: los filtros de periodo por catorcena y tipo de periodo
-    // están ocultos; una vista guardada no los reactiva (no viajan al back).
+    // PERIODOS_LIBRES: el filtro de periodo queda solo por años; tipo de
+    // periodo y catorcenas están ocultos y una vista guardada no los reactiva.
     setTipoPeriodo(PERIODOS_LIBRES ? '' : leerString(d.tipoPeriodo));
-    setYearInicio(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.yearInicio));
-    setYearFin(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.yearFin));
+    setYearInicio(leerNumeroOpcional(d.yearInicio));
+    setYearFin(leerNumeroOpcional(d.yearFin));
     setCatorcenaInicio(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaInicio));
     setCatorcenaFin(PERIODOS_LIBRES ? undefined : leerNumeroOpcional(d.catorcenaFin));
     setHistorialFilter(leerObjetoStrings(d.historialFilter) as HistorialFilterValues);
@@ -2681,8 +2706,8 @@ export function PropuestasPage() {
                 <div className={`h-4 w-px ${isDark ? 'bg-zinc-700' : 'bg-gray-200'} mx-1`} />
 
                 {/* Demo sin catorcenas (PERIODOS_LIBRES): se ocultan el chip
-                    Tipo Periodo, el de catorcena actual y el filtro de periodo
-                    por año/catorcena (su popover exige catorcenas). */}
+                    Tipo Periodo y el de catorcena actual. El filtro de periodo
+                    se queda, solo por años (ver PeriodFilterPopover). */}
                 {!PERIODOS_LIBRES && (
                   <>
                     {/* Tipo Periodo Filter */}
@@ -2707,32 +2732,32 @@ export function PropuestasPage() {
                         <div className={`h-4 w-px ${isDark ? 'bg-zinc-700' : 'bg-gray-200'} mx-1`} />
                       </>
                     )}
-
-                    {/* Period Filter */}
-                    <PeriodFilterPopover
-                      catorcenasData={catorcenasData}
-                      yearInicio={yearInicio}
-                      yearFin={yearFin}
-                      catorcenaInicio={catorcenaInicio}
-                      catorcenaFin={catorcenaFin}
-                      isDark={isDark}
-                      onApply={(yi, yf, ci, cf) => {
-                        setYearInicio(yi);
-                        setYearFin(yf);
-                        setCatorcenaInicio(ci);
-                        setCatorcenaFin(cf);
-                        setPage(1);
-                      }}
-                      onClear={() => {
-                        setYearInicio(undefined);
-                        setYearFin(undefined);
-                        setCatorcenaInicio(undefined);
-                        setCatorcenaFin(undefined);
-                        setPage(1);
-                      }}
-                    />
                   </>
                 )}
+
+                {/* Period Filter */}
+                <PeriodFilterPopover
+                  catorcenasData={catorcenasData}
+                  yearInicio={yearInicio}
+                  yearFin={yearFin}
+                  catorcenaInicio={catorcenaInicio}
+                  catorcenaFin={catorcenaFin}
+                  isDark={isDark}
+                  onApply={(yi, yf, ci, cf) => {
+                    setYearInicio(yi);
+                    setYearFin(yf);
+                    setCatorcenaInicio(ci);
+                    setCatorcenaFin(cf);
+                    setPage(1);
+                  }}
+                  onClear={() => {
+                    setYearInicio(undefined);
+                    setYearFin(undefined);
+                    setCatorcenaInicio(undefined);
+                    setCatorcenaFin(undefined);
+                    setPage(1);
+                  }}
+                />
 
                 {/* Historial Filter (cambios de estatus / creacion por fecha) */}
                 <HistorialFilterPopover
@@ -3172,10 +3197,17 @@ export function PropuestasPage() {
         <PruebasColorModal
           isOpen={!!pruebaColorPropuesta}
           onClose={() => {
+            const veniaDeDeepLink = pruebaColorAbiertoDesdeDeepLink;
             setPruebaColorPropuesta(null);
             setPruebaColorInitialScId(undefined);
             setPruebaColorInitialTab(undefined);
             setPruebaColorInitialTareaId(undefined);
+            setPruebaColorAbiertoDesdeDeepLink(false);
+            // Jos 2026-12-08: si el modal se abrio desde un deep-link de
+            // tarea PC/RA (p.ej. rol Diseño que ni siquiera tiene acceso
+            // al modulo de Propuestas en el sidebar) al cerrar lo mandamos
+            // de regreso a /notificaciones — no venia a explorar propuestas.
+            if (veniaDeDeepLink) navigate('/notificaciones');
           }}
           propuestaId={pruebaColorPropuesta.id}
           contextoNombre={pruebaColorPropuesta.nombre_campania || undefined}
