@@ -22,6 +22,9 @@ interface PropuestasVersionarioViewProps {
     yearFin?: number;
     catorcenaInicio?: number;
     catorcenaFin?: number;
+    // Periodo por fechas (PeriodoFechasFilter); lo aplica el back.
+    fechaInicio?: string;
+    fechaFin?: string;
     tipoPeriodo?: string;
     excludeRechazadas?: boolean;
     // Filtro por historial (HistorialFilterPopover). Viaja tal cual al back,

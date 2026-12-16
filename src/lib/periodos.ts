@@ -203,3 +203,36 @@ export function dateRangeShort(from: unknown, to: unknown): string {
   if (!a || !b) return a || b || '';
   return `${a} – ${b}`;
 }
+
+// --- Filtro de Periodo por fechas (ver components/PeriodoFechasFilter) ---
+
+const dos = (n: number) => String(n).padStart(2, '0');
+/** Último día del mes (mes 1-12). */
+const ultimoDia = (anio: number, mes: number) => new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+
+/** Año + mes (null = todo el año) → rango 'YYYY-MM-DD' con fin inclusivo. */
+export function rangoDesdeMeses(anioIni: number, mesIni: number | null, anioFin: number, mesFin: number | null): { inicio: string; fin: string } {
+  const mi = mesIni ?? 1;
+  const mf = mesFin ?? 12;
+  return { inicio: `${anioIni}-${dos(mi)}-01`, fin: `${anioFin}-${dos(mf)}-${dos(ultimoDia(anioFin, mf))}` };
+}
+
+/** ¿El rango va del día 1 de un mes al último día de otro (o del mismo)? */
+export function esMesCompleto(inicio: string, fin: string): boolean {
+  const a = parseDateParts(inicio);
+  const b = parseDateParts(fin);
+  return !!a && !!b && a.day === 1 && b.day === ultimoDia(b.year, b.month + 1);
+}
+
+/** "2026" · "2026 – 2027" · "Dic 2026" · "Nov 2026 – Ene 2027" · "16 Dic 2026 – 20 Dic 2026". */
+export function etiquetaRangoPeriodo(inicio: string, fin: string): string {
+  const unir = (a: string, b: string) => (a === b ? a : `${a} – ${b}`);
+  if (inicio.endsWith('-01-01') && fin.endsWith('-12-31')) return unir(inicio.slice(0, 4), fin.slice(0, 4));
+  if (esMesCompleto(inicio, fin)) return unir(monthLabelShort(inicio), monthLabelShort(fin));
+  return unir(dayMonthYear(inicio), dayMonthYear(fin));
+}
+
+/** Años del selector, más los ya elegidos aunque queden fuera de la lista. */
+export function aniosEnOpciones(years: number[], elegidos: string[]): number[] {
+  return [...new Set([...years, ...elegidos.filter(Boolean).map(Number)])].sort((a, b) => b - a);
+}
