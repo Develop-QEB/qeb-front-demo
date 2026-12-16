@@ -53,6 +53,7 @@ import { useFichaLightbox } from './useFichaLightbox';
 import { audienciaService } from '../../services/audiencia.service';
 import { AudienciaSeccion, InsigniaUbicacion } from '../audiencia/AudienciaSeccion';
 import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
+import { agregarFichasInventario } from './pdfFichas';
 import { fmtEntero, fmtFrecuencia } from '../audiencia/formato';
 import { mostrarOperacion } from '../../lib/articuloManual';
 
@@ -1631,6 +1632,11 @@ export function CompartirPropuestaPage() {
           y += txt.length * 4 + 4;
         }
       }
+    }
+
+    // Fichas técnicas de cada sitio de la propuesta (UDC ya las trae en la tabla).
+    if (!esUDC && inventario && inventario.length > 0) {
+      await agregarFichasInventario(doc, inventario, { marginX, primario: MARCA_PRIMARIO, acento: MARCA_ACENTO });
     }
 
     // Página de audiencia (PDF interno: siempre que haya inventario reservado).
