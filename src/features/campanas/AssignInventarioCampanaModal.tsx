@@ -2423,7 +2423,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       return { disabled: true, reason: 'Autorización pendiente' };
     }
     if (status === 'Rechazada' && (campana as any)?.has_aps) {
-      return { disabled: true, reason: 'La campaña ya tiene APS asignado' };
+      return { disabled: true, reason: 'La campaña ya tiene ODC asignada' };
     }
     return { disabled: false };
   }, [authBloqueoStatus, campana]);
@@ -2787,7 +2787,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     // reservas protegidas (sin permiso). El inventario normal sí se libera al borrar.
     const bloqueadaAPS = carasToDelete.find(c => isCaraAPSBlocked(c));
     if (bloqueadaAPS) {
-      alert('Algunos circuitos seleccionados (o su par RT/BF) tienen APS asignado y no se pueden eliminar. Quítalos de la selección.');
+      alert('Algunos circuitos seleccionados (o su par RT/BF) tienen ODC asignada y no se pueden eliminar. Quítalos de la selección.');
       return;
     }
     const bloqueada = carasToDelete.find(c => caraHasReservas(c.localId, c.id) && !permissions.canDeleteCaraConReservas);
@@ -3192,7 +3192,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
           (!!existingBfPair !== wantsPair) ||
           (existingBfPair && articuloBf && existingBfPair.articulo !== articuloBf.ItemCode);
         if (pairStructureChanging && (rtApsBlocked || bfApsBlocked)) {
-          alert('No se puede modificar la pareja RT/BF: el grupo tiene APS asignadas.');
+          alert('No se puede modificar la pareja RT/BF: el grupo tiene ODC asignada.');
           return;
         }
         void apsOnRt;
@@ -5770,7 +5770,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
   const handleRemoveReserva = (reservaId: string) => {
     // Block deletion if the selected cara has APS assigned
     if (selectedCaraAPSBlocked) {
-      showToast('No se puede eliminar inventario de un grupo con APS asignado', 'error');
+      showToast('No se puede eliminar inventario de un grupo con ODC asignada', 'error');
       return;
     }
 
@@ -5840,7 +5840,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         const omitidasAps = todosEquivalentes.length - equivalentes.length;
         if (equivalentes.length > 1 || omitidasAps > 0) {
           reservasAEliminar = equivalentes;
-          masivoLabel = ` (${equivalentes.length} reservas en grupo masivo${omitidasAps > 0 ? `; ${omitidasAps} omitida(s) por tener APS` : ''})`;
+          masivoLabel = ` (${equivalentes.length} reservas en grupo masivo${omitidasAps > 0 ? `; ${omitidasAps} omitida(s) por tener ODC` : ''})`;
         }
       }
     }
@@ -5907,7 +5907,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
   const handleBulkDeleteReservas = () => {
     // Block deletion if the selected cara has APS assigned
     if (selectedCaraAPSBlocked) {
-      showToast('No se puede eliminar inventario de un grupo con APS asignado', 'error');
+      showToast('No se puede eliminar inventario de un grupo con ODC asignada', 'error');
       return;
     }
 
@@ -5954,7 +5954,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       finalSelected = Array.from(expanded.values());
       const replicadas = finalSelected.length - selectedReservasList.length;
       if (replicadas > 0 || omitidasAps > 0) {
-        masivoLabel = ` (+ ${replicadas} replicadas en grupo masivo${omitidasAps > 0 ? `; ${omitidasAps} omitida(s) por tener APS` : ''})`;
+        masivoLabel = ` (+ ${replicadas} replicadas en grupo masivo${omitidasAps > 0 ? `; ${omitidasAps} omitida(s) por tener ODC` : ''})`;
       }
     }
 
@@ -7730,7 +7730,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                           onClick={handleBulkDeleteReservas}
                           disabled={selectedCaraAPSBlocked}
                           className={`flex items-center gap-1 px-2 py-1 border rounded-lg text-xs transition-colors ${selectedCaraAPSBlocked ? 'bg-zinc-500/20 text-zinc-500 border-zinc-500/30 cursor-not-allowed' : 'bg-red-500/20 text-red-400 border-red-500/30 hover:bg-red-500/30'}`}
-                          title={selectedCaraAPSBlocked ? 'Grupo con APS asignado - no se puede eliminar' : 'Eliminar seleccionados'}
+                          title={selectedCaraAPSBlocked ? 'Grupo con ODC asignada - no se puede eliminar' : 'Eliminar seleccionados'}
                         >
                           <Trash2 className="h-3 w-3" />
                           Eliminar
@@ -8025,7 +8025,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                         onClick={(e) => { e.stopPropagation(); if (!selectedCaraAPSBlocked) handleRemoveReserva(reserva.id); }}
                                         disabled={selectedCaraAPSBlocked}
                                         className={`p-1.5 rounded-lg transition-colors ${selectedCaraAPSBlocked ? 'bg-zinc-500/10 text-zinc-500 cursor-not-allowed' : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'}`}
-                                        title={selectedCaraAPSBlocked ? 'Grupo con APS asignado - no se puede eliminar' : 'Eliminar'}
+                                        title={selectedCaraAPSBlocked ? 'Grupo con ODC asignada - no se puede eliminar' : 'Eliminar'}
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
                                       </button>
@@ -8076,7 +8076,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                     onClick={(e) => { e.stopPropagation(); if (!selectedCaraAPSBlocked) handleRemoveReserva(reserva.id); }}
                                     disabled={selectedCaraAPSBlocked}
                                     className={`p-1.5 rounded-lg transition-colors ${selectedCaraAPSBlocked ? 'bg-zinc-500/10 text-zinc-500 cursor-not-allowed' : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'}`}
-                                    title={selectedCaraAPSBlocked ? 'Grupo con APS asignado - no se puede eliminar' : 'Eliminar'}
+                                    title={selectedCaraAPSBlocked ? 'Grupo con ODC asignada - no se puede eliminar' : 'Eliminar'}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -8310,7 +8310,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                                           onClick={() => { if (!selectedCaraAPSBlocked) handleRemoveReserva(reserva.id); }}
                                                           disabled={selectedCaraAPSBlocked}
                                                           className={`p-1.5 rounded-lg transition-colors ${selectedCaraAPSBlocked ? 'text-zinc-600 cursor-not-allowed' : 'text-zinc-500 hover:text-red-400 hover:bg-red-500/10'}`}
-                                                          title={selectedCaraAPSBlocked ? 'Grupo con APS asignado - no se puede eliminar' : 'Quitar reserva'}
+                                                          title={selectedCaraAPSBlocked ? 'Grupo con ODC asignada - no se puede eliminar' : 'Quitar reserva'}
                                                         >
                                                           <Trash2 className="h-4 w-4" />
                                                         </button>
@@ -10042,7 +10042,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                                 : 'bg-purple-500/10 text-purple-400 border-purple-500/20 hover:bg-purple-500/20'
                                           }`}
                                           title={
-                                            caraAPSBlocked ? 'Grupo con APS asignado - no se puede modificar inventario' :
+                                            caraAPSBlocked ? 'Grupo con ODC asignada - no se puede modificar inventario' :
                                             tieneRechazado ? 'Cara rechazada - no se puede asignar inventario' :
                                             tienePendientes ? 'Esta cara necesita autorización antes de asignar inventario' :
                                             hasPendingAuthorization ? 'Hay otra cara en esta campaña pendiente de autorización. Apruébala primero.' :
@@ -10076,7 +10076,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                       const editBlocked = caraTienePendienteGuardada || caraAPSBlocked || hasSavedPendingAuth;
                                       const isLoadingThis = loadingCaraAction?.caraId === cara.localId && loadingCaraAction?.action === 'edit';
                                       const blockReason = caraAPSBlocked
-                                        ? 'Grupo con APS asignado - no se puede editar'
+                                        ? 'Grupo con ODC asignada - no se puede editar'
                                         : caraTienePendienteGuardada
                                           ? 'Este circuito esta pendiente de autorizacion - no se puede editar hasta que direccion resuelva'
                                           : hasSavedPendingAuth
@@ -10124,7 +10124,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                               ? 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20 cursor-not-allowed'
                                               : 'bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/20'
                                               }`}
-                                            title={caraAPSBlocked ? 'Grupo con APS asignado - no se puede eliminar' : reservaBlocked ? 'No se puede eliminar (tiene reservas)' : 'Eliminar'}
+                                            title={caraAPSBlocked ? 'Grupo con ODC asignada - no se puede eliminar' : reservaBlocked ? 'No se puede eliminar (tiene reservas)' : 'Eliminar'}
                                           >
                                             <Trash2 className="h-4 w-4" />
                                           </button>

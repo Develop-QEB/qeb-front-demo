@@ -783,7 +783,7 @@ export default function PropuestasVersionarioView({ isDark, filters, advancedFil
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Detalle de operación', 'Vendedor',
+        'Precio por cara (Opcional)', 'ODC Global', 'ODC Específica', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas',

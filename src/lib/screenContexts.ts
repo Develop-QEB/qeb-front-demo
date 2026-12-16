@@ -138,7 +138,7 @@ Mapa interactivo: espacios como pins. Verde = disponible, naranja = reservado po
 REGLAS IMPORTANTES DEL MODAL:
 - Las reservas se registran al momento de reservar. Los circuitos nuevos, las ediciones y las eliminaciones se confirman con 'Guardar Cambios' (indica cuántos cambios hay pendientes); si cierra sin guardar, se descartan. 'Conflicto de reserva' significa que otro usuario tomó ese espacio: refrescar.
 - No se puede reservar ni reactivar inventario con estatus 'No Disponible' ni 'Inhabilitado'. El bot NO debe sugerir 'intenta de nuevo'; es candado definitivo.
-- APS: se asigna MANUALMENTE desde el detalle de la campaña (botón APS sobre los inventarios seleccionados); en este modal no se asigna.
+- ODC: se asigna MANUALMENTE desde el detalle de la campaña (botón ODC sobre los inventarios seleccionados); en este modal no se asigna.
 - Reservar/eliminar en Ajuste Comercial: solo Asesores Comerciales. Tráfico y demás roles verán los botones grises.
 - Eliminar un circuito es directo; no requiere autorización.
 - No hay autorizaciones por precio ni por descuento: editar tarifas o caras no dispara aprobaciones.
@@ -147,27 +147,27 @@ Reservas incompletas: no bloquean pasar a 'Confirmar venta'; solo muestran un av
 
   // ─────────────────────────── CAMPAÑAS ───────────────────────────
   'Campanas': `El usuario está en el módulo de Campañas (lista de campañas activas y pasadas).
-Columnas: ID, Periodo (badge según fechas: En curso / Futura / Pasada), Creador (avatar), Campaña, Marca, Estatus (clickeable; puede llevar el aviso 'Incompleta'), Actividad (Activa si ya tiene APS / Inactiva), Fecha Inicio, Fecha Fin, Inversión, APS (check/guion), Acciones.
+Columnas: ID, Periodo (badge según fechas: En curso / Futura / Pasada), Creador (avatar), Campaña, Marca, Estatus (clickeable; puede llevar el aviso 'Incompleta'), Actividad (Activa si ya tiene ODC / Inactiva), Fecha Inicio, Fecha Fin, Inversión, ODC (check/guion), Acciones.
 Acciones por fila:
 - Abrir (ojo): abre /campanas/detail/:id. Siempre disponible.
 - Compartir (Share2): solo si la campaña tiene propuesta asociada.
 - Prueba de color: con permiso y propuesta asociada.
-- Editar (lápiz): visible con permiso de editar campañas. DESHABILITADO si la campaña ya tiene APS asignado o está finalizada, cancelada o rechazada.
+- Editar (lápiz): visible con permiso de editar campañas. DESHABILITADO si la campaña ya tiene ODC asignada o está finalizada, cancelada o rechazada.
 - Incidencia (triángulo): con permiso de Tareas de Seguimiento. Abre el modal de incidencia (Re-impresión o Bloqueo).
 
-Barra: búsqueda, Filtrar (filtros avanzados), chip Status, filtro de periodo por AÑOS, filtro de Historial, 'Rápidos' (APS Específico: Todas / Con APS / Sin APS), Ordenar, Agrupar (Estatus, Cliente, Fecha Inicio por mes), Exportar CSV y botón 'Órdenes de Montaje' (según permiso).
+Barra: búsqueda, Filtrar (filtros avanzados), chip Status, filtro de periodo por AÑOS, filtro de Historial, 'Rápidos' (ODC Específica: Todas / Con ODC / Sin ODC), Ordenar, Agrupar (Estatus, Cliente, Fecha Inicio por mes), Exportar CSV y botón 'Órdenes de Montaje' (según permiso).
 
 Vistas disponibles (selector compacto; la estrella a su derecha FIJA la vista con la que abre el módulo para ese usuario, en localStorage):
 - Vista Tabla: lista paginada con filtros y agrupación hasta 2 niveles.
-- Versionario ('Vista por Mes'): campañas agrupadas por mes de inicio, expandibles para ver inventario y APS agrupado; botones 'Exportar Layout' y Excel con el versionario de artes.
-- Tablero: una columna por estatus (Por Iniciar, Ajuste Comercial, Ajuste CTO Cliente, Atendido, Aprobada, Finalizada). Cada tarjeta trae ID, nombre, cliente, periodo (fechas), inversión, marca, APS, el badge de estatus y la fecha de última edición. NO hay drag & drop: el estatus se cambia con clic en el badge, que abre el mismo modal de estatus (en solo lectura para quien no tiene permiso). Clic en la tarjeta abre el detalle, siempre disponible igual que el ojo de la fila. Al pie de cada tarjeta hay una fila de iconos de acción (Abrir, Compartir, Prueba de color, Editar, Incidencia): es EXACTAMENTE el mismo componente que la columna Acciones de la tabla, con los mismos permisos y candados (Editar deshabilitado con APS o estatus cerrado). Las campañas con estatus sin columna no se pintan y el tablero avisa cuántas quedaron fuera.
+- Versionario ('Vista por Mes'): campañas agrupadas por mes de inicio, expandibles para ver inventario agrupado por ODC; botones 'Exportar Layout' y Excel con el versionario de artes.
+- Tablero: una columna por estatus (Por Iniciar, Ajuste Comercial, Ajuste CTO Cliente, Atendido, Aprobada, Finalizada). Cada tarjeta trae ID, nombre, cliente, periodo (fechas), inversión, marca, ODC, el badge de estatus y la fecha de última edición. NO hay drag & drop: el estatus se cambia con clic en el badge, que abre el mismo modal de estatus (en solo lectura para quien no tiene permiso). Clic en la tarjeta abre el detalle, siempre disponible igual que el ojo de la fila. Al pie de cada tarjeta hay una fila de iconos de acción (Abrir, Compartir, Prueba de color, Editar, Incidencia): es EXACTAMENTE el mismo componente que la columna Acciones de la tabla, con los mismos permisos y candados (Editar deshabilitado con ODC o estatus cerrado). Las campañas con estatus sin columna no se pintan y el tablero avisa cuántas quedaron fuera.
   OJO: la fecha de última edición depende de la columna campania.updated_at. Si el ambiente todavía no tiene esa columna, las tarjetas muestran '—' y el orden 'Último cambio' no reordena. En Propuestas sí funciona (usa propuesta.updated_at).
 
 Menú 'Ordenar' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja, por fecha de aprobación o de inicio), 'Presupuesto' (Alto / Bajo, por inversión de la campaña) y 'Último cambio' (Nueva / Vieja; default del tablero; dentro se elige qué cambios cuentan). Además el chip 'Solo incompletos'.
-Vistas guardadas (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Versionario y Tablero): una vista guarda con nombre los filtros de la barra (incluidos el rápido de APS y los años), orden, 'Solo incompletos' y columnas del tablero; se aplica con un clic, se renombra, actualiza y borra; una puede marcarse como FIJA (estrella) y se aplica sola al entrar al módulo. Por usuario en localStorage del navegador; no siguen al usuario a otro equipo.
+Vistas guardadas (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Versionario y Tablero): una vista guarda con nombre los filtros de la barra (incluidos el rápido de ODC y los años), orden, 'Solo incompletos' y columnas del tablero; se aplica con un clic, se renombra, actualiza y borra; una puede marcarse como FIJA (estrella) y se aplica sola al entrar al módulo. Por usuario en localStorage del navegador; no siguen al usuario a otro equipo.
 
-REGLA CRÍTICA: las campañas NUNCA se eliminan. Para cancelar una campaña se cambia el estatus a 'Rechazada': se liberan todas las ubicaciones reservadas y se eliminan sus circuitos. Es IRREVERSIBLE y no está disponible si la campaña ya tiene APS asignado.
-El APS se asigna manualmente desde el detalle de la campaña.`,
+REGLA CRÍTICA: las campañas NUNCA se eliminan. Para cancelar una campaña se cambia el estatus a 'Rechazada': se liberan todas las ubicaciones reservadas y se eliminan sus circuitos. Es IRREVERSIBLE y no está disponible si la campaña ya tiene ODC asignada.
+La ODC se asigna manualmente desde el detalle de la campaña.`,
 
   'Campanas:Editar Campaña': `El usuario tiene abierto el modal de asignación/edición de inventario de una campaña. Este modal tiene dos paneles principales:
 
@@ -199,7 +199,7 @@ Tipo de Incidencia (dropdown): 'Re-impresión' o 'Bloqueo'.
 - Si 'Re-impresión': el botón 'Ir a Gestión de Artes' navega a /campanas/:id/tareas (Validar Instalación > Instaladas) y abre el modal de Re-impresión con los items ya instalados para solicitar reimprimir (motivos: Grafiti, Siniestro, Vandalismo, Daño por clima, Robo de material, Otro).`,
 
   'Campanas:Cambiar Estado Campaña': `El usuario tiene abierto el modal 'Cambiar Estatus' de una campaña.
-Dropdown de estatus (filtrados según el rol): Ajuste CTO Cliente, Atendido, Ajuste Comercial, Aprobada, Compartir, Rechazada. 'Rechazada' no aparece si la campaña ya tiene APS.
+Dropdown de estatus (filtrados según el rol): Ajuste CTO Cliente, Atendido, Ajuste Comercial, Aprobada, Compartir, Rechazada. 'Rechazada' no aparece si la campaña ya tiene ODC.
 Vista previa del nuevo badge al seleccionar.
 Sección de comentarios: lista cronológica con avatar + nombre + fecha + texto. Input + enviar (Enter o click). Actualización en tiempo real por WebSocket.
 'Guardar Estatus' deshabilitado si no hubo cambio.
@@ -209,11 +209,11 @@ REGLA: las campañas NO se eliminan. Al pasar a Rechazada se pide confirmación:
 Pestañas: Ocupacion VP, Ocupacion Digital, Ocupacion UN+, Inventario VP, Inventario Digital, Inventario UN+.
 Botón 'Filtros' con:
 - Ocupación: Vendido (default, lo que ya está en campañas), Disponible o Todo (incluye inventario libre/reservado del periodo; para Disponible/Todo hay que elegir Desde y Hasta).
-- Formatos (multi-select), APS Específico (Todas / Con APS / Sin APS; solo en Vendido).
+- Formatos (multi-select), ODC Específica (Todas / Con ODC / Sin ODC; solo en Vendido).
 - 'Aplicar mes actual' (llena Desde/Hasta con el mes en curso) y Periodo de Fechas (Desde / Hasta).
 - Ordenar por y Agrupar por.
 Además: buscador, contador de registros y botón 'Exportar' (Excel de la pestaña activa).
-Las tablas de ocupación muestran plaza, tipo, asesor comercial, APS, ID Cliente, fechas de inicio y fin, cliente, marca, campaña, operación, tarifa y monto total, entre otras columnas.`,
+Las tablas de ocupación muestran plaza, tipo, asesor comercial, ODC, ID Cliente, fechas de inicio y fin, cliente, marca, campaña, operación, tarifa y monto total, entre otras columnas.`,
 
   'Campanas:Re-impresión': `El usuario tiene abierto el modal 'Re-impresión por Incidencia'.
 Se usa cuando un arte ya instalado necesita reimprimirse por un daño o incidencia.
@@ -225,12 +225,12 @@ Botón 'Crear tarea de re-impresión': crea la tarea para el analista asignado.`
 
   // ─────────────────────────── DETALLE CAMPAÑA ───────────────────────────
   'Detalle de Campana': `El usuario está en la pantalla de detalle de una campaña (/campanas/detail/:id).
-Encabezado: flecha de volver, botón Actualizar (recarga los datos sin refrescar la página), 'Editar campaña' (deshabilitado si la campaña tiene APS o está finalizada, cancelada o rechazada) y 'Comentarios' (panel lateral en tiempo real). Si faltan reservas aparece el aviso 'Incompleta' con su detalle.
+Encabezado: flecha de volver, botón Actualizar (recarga los datos sin refrescar la página), 'Editar campaña' (deshabilitado si la campaña tiene ODC o está finalizada, cancelada o rechazada) y 'Comentarios' (panel lateral en tiempo real). Si faltan reservas aparece el aviso 'Incompleta' con su detalle.
 Tarjetas: Campaña, Cliente, Asignación, Descripción Tráfico y Notas; además el Historial de Acciones de la campaña.
-'Lista Inventarios Sin APS': tabla (con filtrar, agrupar, ordenar y CSV) + mapa de los espacios reservados que todavía no tienen APS.
-'Lista de Inventario por APS': tabla + mapa de lo que ya tiene APS.
+'Lista Inventarios Sin ODC': tabla (con filtrar, agrupar, ordenar y CSV) + mapa de los espacios reservados que todavía no tienen ODC.
+'Lista de Inventario por ODC': tabla + mapa de lo que ya tiene ODC.
 
-APS - IMPORTANTE: el APS se asigna MANUALMENTE en esta pantalla. Se seleccionan filas en 'Lista Inventarios Sin APS' y se da clic en el botón 'APS (n)': el sistema genera el número de APS y esas filas pasan a 'Lista de Inventario por APS'. No se puede asignar si el grupo está incompleto o tiene exceso de caras (primero hay que ajustar el inventario). Las cortesías no requieren APS: el botón 'Enviar a Gestor de Artes' las manda directo a Tareas de Seguimiento. Para quitar un APS se seleccionan filas en 'Lista de Inventario por APS' y se usa 'Quitar APS', que pide un código de autorización de 6 dígitos enviado por correo al administrador (vence en 2 minutos).
+ODC - IMPORTANTE: la ODC se asigna MANUALMENTE en esta pantalla. Se seleccionan filas en 'Lista Inventarios Sin ODC' y se da clic en el botón 'ODC (n)': el sistema genera el número de ODC y esas filas pasan a 'Lista de Inventario por ODC'. No se puede asignar si el grupo está incompleto o tiene exceso de caras (primero hay que ajustar el inventario). Las cortesías no requieren ODC: el botón 'Enviar a Gestor de Artes' las manda directo a Tareas de Seguimiento. Para quitar una ODC se seleccionan filas en 'Lista de Inventario por ODC' y se usa 'Quitar ODC', que pide un código de autorización de 6 dígitos enviado por correo al administrador (vence en 2 minutos).
 
 Botones principales:
 - 'Gestor de Tareas': navega a /campanas/:id/tareas (Tareas de Seguimiento).
@@ -382,7 +382,7 @@ RECORDATORIO: al rechazar es OBLIGATORIO escribir motivo y subir archivo o link;
   'Historial de Acciones': `El usuario está en /historial-acciones, la pantalla de auditoría del sistema.
 Entran todos los roles: direcciones, gerentes comerciales, Administrador y TI ven todo; el resto solo ve lo que hizo
 o aquello (solicitud/propuesta/campaña) en lo que participa, y la pantalla se lo avisa con una nota arriba de la tabla.
-Filtros: Usuarios, Etapa (Solicitud/Propuesta/Campaña), Módulo (sobre qué: Circuito, Reserva, Arte, APS, Usuario, Ticket...)
+Filtros: Usuarios, Etapa (Solicitud/Propuesta/Campaña), Módulo (sobre qué: Circuito, Reserva, Arte, ODC, Usuario, Ticket...)
 y Tipo de acción (qué se hizo: Creación, Edición, Eliminación, Rechazo, Cambio de estado...). Se cruzan con AND.
 
 TIPOS DE REGISTRO AUDITADOS:
@@ -410,7 +410,7 @@ ELEMENTOS:
 - Filtros y búsqueda rápida.
 - Acceso a la vista de mapa (/cliente/propuesta/:id/mapa).
 
-Si el usuario que te consulta es un CLIENTE externo, mantén un tono comercial y evita jerga interna (no hables de estatus internos, permisos, APS ni campos de base de datos). Si es un Asesor preguntando sobre esta pantalla, puedes dar más detalle técnico.`,
+Si el usuario que te consulta es un CLIENTE externo, mantén un tono comercial y evita jerga interna (no hables de estatus internos, permisos, ODC ni campos de base de datos). Si es un Asesor preguntando sobre esta pantalla, puedes dar más detalle técnico.`,
 
   'Cliente Propuesta Mapa': `El usuario está en /cliente/propuesta/:id/mapa, la vista PÚBLICA de la propuesta con mapa interactivo.
 No requiere auth. Usa la marca configurada (logo genérico de QEB o del cliente) y colores neutros.

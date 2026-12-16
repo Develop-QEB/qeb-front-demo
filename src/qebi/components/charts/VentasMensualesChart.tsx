@@ -49,12 +49,12 @@ export function VentasMensualesChart({
         <ChartLegend
           items={[
             { label: 'Ventas Año Anterior', color: colores.referencia },
-            { label: 'Monto Total APS', color: colores.real },
+            { label: 'Monto Total ODC', color: colores.real },
           ]}
         />
       }
       tabla={{
-        columnas: ['Mes', 'Año Anterior', 'Monto Total APS', '% Dif Ventas Año Ant'],
+        columnas: ['Mes', 'Año Anterior', 'Monto Total ODC', '% Dif Ventas Año Ant'],
         filas: data.map((d, i) => [
           d.etiqueta,
           formatMill(d.anioAnterior),
@@ -110,7 +110,7 @@ export function VentasMensualesChart({
           </Bar>
           <Bar
             dataKey="aps"
-            name="Monto Total APS"
+            name="Monto Total ODC"
             fill={colores.real}
             radius={[4, 4, 0, 0]}
             maxBarSize={22}

@@ -441,7 +441,7 @@ const AVAILABLE_GROUPINGS: GroupConfig[] = [
 const AVAILABLE_GROUPINGS_APS: GroupConfig[] = [
   { field: 'inicio_periodo', label: 'Inicio Periodo' },
   { field: 'articulo', label: 'Operación' },
-  { field: 'aps', label: 'APS' },
+  { field: 'aps', label: 'ODC' },
   { field: 'plaza', label: 'Plaza' },
   { field: 'tipo_de_cara', label: 'Tipo de Cara' },
   { field: 'estatus_reserva', label: 'Estatus' },
@@ -546,7 +546,7 @@ const TABLE_COLUMNS_IM_APS: TableColumn[] = [
   { field: 'tipo_medio', label: 'Tipo' },
   { field: 'inicio_periodo', label: 'Inicio' },
   { field: 'fin_periodo', label: 'Fin' },
-  { field: 'aps', label: 'APS' },
+  { field: 'aps', label: 'ODC' },
   { field: 'estatus_reserva', label: 'Estatus' },
 ];
 
@@ -561,7 +561,7 @@ const TABLE_COLUMNS_APS: TableColumn[] = [
   { field: 'latitud', label: 'Lat' },
   { field: 'longitud', label: 'Lon' },
   { field: 'medidas', label: 'Medidas' },
-  { field: 'aps', label: 'APS' },
+  { field: 'aps', label: 'ODC' },
   { field: 'estatus_reserva', label: 'Estatus' },
 ];
 
@@ -663,7 +663,7 @@ function renderReservadoCell(item: InventarioReservado, col: TableColumn, p = 'p
           <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-500/20 text-red-400 border border-red-500/30">{item.estatus_inventario}</span>
         )}
         {autorizacionBloqueo && (
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-500/20 text-red-400 border border-red-500/30" title={`Autorización de Dirección ${autorizacionBloqueo} — no se puede asignar APS`}>
+          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-red-500/20 text-red-400 border border-red-500/30" title={`Autorización de Dirección ${autorizacionBloqueo} — no se puede asignar ODC`}>
             <ShieldAlert className="h-2.5 w-2.5" />
             {autorizacionBloqueo}
           </span>
@@ -912,7 +912,7 @@ function getGroupValue(item: InventarioReservado | InventarioConAPS, field: Grou
   }
   if (field === 'aps') {
     const apsItem = item as InventarioConAPS;
-    return apsItem.aps ? `APS ${apsItem.aps}` : 'Sin APS';
+    return apsItem.aps ? `ODC ${apsItem.aps}` : 'Sin ODC';
   }
   return String(item[field] || 'Sin asignar');
 }
@@ -1358,9 +1358,9 @@ export function CampanaDetailPage() {
       .map(([caraId, motivo]) => `• ${describirCaraParaMensaje(caraId)}: autorización ${motivo}`)
       .join('\n');
     alert(
-      `No se puede asignar APS a ${porCara.size} circuito(s): su autorización de Dirección no está aprobada.\n\n` +
+      `No se puede asignar ODC a ${porCara.size} circuito(s): su autorización de Dirección no está aprobada.\n\n` +
       `${detalle}\n\n` +
-      `Solo se puede asignar APS a circuitos con autorización DG y DCM aprobadas. ` +
+      `Solo se puede asignar ODC a circuitos con autorización DG y DCM aprobadas. ` +
       `Espera a que Dirección los apruebe (o corrige y reenvía la solicitud si está rechazada / en corrección).`
     );
   };
@@ -1409,7 +1409,7 @@ export function CampanaDetailPage() {
     const faltan = esperadas - reservadas;
     setApsBlockToast({
       show: true,
-      message: `No se puede asignar APS: el grupo tiene ${reservadas}/${esperadas} caras asignadas (faltan ${faltan}). Asigna el inventario completo desde el modal de "Asignar Inventario" para poder generar APS.`,
+      message: `No se puede asignar ODC: el grupo tiene ${reservadas}/${esperadas} caras asignadas (faltan ${faltan}). Asigna el inventario completo desde el modal de "Asignar Inventario" para poder generar ODC.`,
     });
   };
 
@@ -1989,7 +1989,7 @@ export function CampanaDetailPage() {
       alert(`${data.message}`);
     },
     onError: (error: Error) => {
-      alert(`Error al asignar APS: ${error.message}`);
+      alert(`Error al asignar ODC: ${error.message}`);
     },
   });
 
@@ -2020,11 +2020,11 @@ export function CampanaDetailPage() {
       const cara = solicitudCaras.find((c: any) => c.id === caraId);
       const label = `${mostrarOperacion(cara?.articulo)} - ${cara?.ciudad || ''}`;
       if (!info.completo) {
-        alert(`No se puede asignar APS: el grupo "${label}" está incompleto (${info.reservadas}/${info.esperadas} caras asignadas)`);
+        alert(`No se puede asignar ODC: el grupo "${label}" está incompleto (${info.reservadas}/${info.esperadas} caras asignadas)`);
         return null;
       }
       if (info.exceso) {
-        alert(`No se puede asignar APS: el grupo "${label}" tiene exceso de caras (${info.reservadas}/${info.esperadas})`);
+        alert(`No se puede asignar ODC: el grupo "${label}" tiene exceso de caras (${info.reservadas}/${info.esperadas})`);
         return null;
       }
     }
@@ -2043,7 +2043,7 @@ export function CampanaDetailPage() {
 
   const handleAssignAPS = () => {
     if (selectedItems.size === 0) {
-      alert('Selecciona al menos un elemento para asignar APS');
+      alert('Selecciona al menos un elemento para asignar ODC');
       return;
     }
     const payload = buildAPSPayloadFromSelection();
@@ -2152,10 +2152,10 @@ export function CampanaDetailPage() {
       // Limpiar selección
       setSelectedItemsAPS(new Set());
 
-      alert(`APS eliminado de ${totalSel} inventario(s)`);
+      alert(`ODC eliminada de ${totalSel} inventario(s)`);
     } catch (error) {
-      console.error('Error al quitar APS:', error);
-      setErrorPIN('Error al quitar APS. Intenta de nuevo.');
+      console.error('Error al quitar ODC:', error);
+      setErrorPIN('Error al quitar ODC. Intenta de nuevo.');
     } finally {
       setQuitandoAPS(false);
     }
@@ -2214,9 +2214,9 @@ export function CampanaDetailPage() {
 
   const heavyOperation =
     quitandoAPS
-      ? 'Quitando APS...'
+      ? 'Quitando ODC...'
       : assignAPSMutation.isPending
-      ? 'Asignando APS...'
+      ? 'Asignando ODC...'
       : addCommentMutation.isPending
       ? 'Guardando comentario...'
       : enviandoCodigo
@@ -2233,7 +2233,7 @@ export function CampanaDetailPage() {
           <div className={`flex items-start gap-3 px-5 py-4 rounded-xl shadow-2xl border max-w-lg ${isDark ? 'bg-zinc-900 border-yellow-500/30 text-white' : 'bg-white border-yellow-300 text-gray-900'}`}>
             <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className={`text-sm font-semibold ${isDark ? 'text-yellow-300' : 'text-yellow-700'}`}>No se puede asignar APS</p>
+              <p className={`text-sm font-semibold ${isDark ? 'text-yellow-300' : 'text-yellow-700'}`}>No se puede asignar ODC</p>
               <p className={`text-xs mt-1 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{apsBlockToast.message}</p>
             </div>
             <button onClick={() => setApsBlockToast({ show: false, message: '' })} className="text-zinc-400 hover:text-white">
@@ -2293,7 +2293,7 @@ export function CampanaDetailPage() {
                       ? isDark ? 'bg-zinc-800/30 text-zinc-600 border-zinc-700/30 cursor-not-allowed' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                       : isDark ? 'bg-zinc-500/10 text-zinc-400 hover:bg-zinc-500/20 border-zinc-500/20' : 'bg-gray-50 text-gray-500 hover:bg-gray-100 border-gray-200'
                   }`}
-                  title={udcConAps ? 'Campaña UDC con APS: no se puede editar ni abrir el buscador' : editDisabled ? 'No editable' : 'Editar campaña'}
+                  title={udcConAps ? 'Campaña UDC con ODC: no se puede editar ni abrir el buscador' : editDisabled ? 'No editable' : 'Editar campaña'}
                 >
                   <Edit2 className="h-3.5 sm:h-4 w-3.5 sm:w-4" />
                   <span className="text-xs sm:text-sm">Editar campaña</span>
@@ -2417,7 +2417,7 @@ export function CampanaDetailPage() {
             <div className="space-y-0">
               <InfoItem label="Asignado" value={campana.asignado} type="user" />
               <InfoItem label="Contacto" value={(campana as any).creador_nombre || campana.contacto} type="user" />
-              <InfoItem label="APS Global" value={campana.id ? `#${campana.id}` : null} type="id" />
+              <InfoItem label="ODC Global" value={campana.id ? `#${campana.id}` : null} type="id" />
               <InfoItem label="Actualizado" value={campana.updated_at} type="date" />
             </div>
 
@@ -2549,7 +2549,7 @@ export function CampanaDetailPage() {
         <div className="bg-card rounded-xl border border-border">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 md:p-4 border-b border-border">
             <h3 className={`text-xs md:text-sm font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wide`}>
-              Lista Inventarios Sin APS
+              Lista Inventarios Sin ODC
             </h3>
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               {isCampanaCortesia && (
@@ -2561,7 +2561,7 @@ export function CampanaDetailPage() {
                 <button
                   onClick={selectedHasAutorizacionBloqueada ? () => explicarBloqueoAutorizacion(selectedBloqueadosAutorizacion) : handleAssignAPS}
                   disabled={selectedItems.size === 0 || assignAPSMutation.isPending || selectedHasIncompleteOrExcess}
-                  title={selectedHasAutorizacionBloqueada ? `${selectedBloqueadosAutorizacion.length} circuito(s) seleccionado(s) sin autorización de Dirección aprobada — no se puede asignar APS (clic para ver detalle)` : selectedHasIncompleteOrExcess ? 'Hay grupos incompletos o con exceso de caras — ajusta el inventario antes de asignar APS' : selectedAreCortesias ? 'Las cortesías pueden tener APS opcional' : undefined}
+                  title={selectedHasAutorizacionBloqueada ? `${selectedBloqueadosAutorizacion.length} circuito(s) seleccionado(s) sin autorización de Dirección aprobada — no se puede asignar ODC (clic para ver detalle)` : selectedHasIncompleteOrExcess ? 'Hay grupos incompletos o con exceso de caras — ajusta el inventario antes de asignar ODC' : selectedAreCortesias ? 'Las cortesías pueden tener ODC opcional' : undefined}
                   className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-medium rounded-lg transition-colors ${
                     selectedHasAutorizacionBloqueada
                       ? isDark ? 'bg-red-900/30 text-red-300 border border-red-500/40 cursor-not-allowed' : 'bg-red-50 text-red-600 border border-red-300 cursor-not-allowed'
@@ -2571,8 +2571,8 @@ export function CampanaDetailPage() {
                   }`}
                 >
                   {assignAPSMutation.isPending ? <Loader2 className="h-3 sm:h-3.5 w-3 sm:w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3 sm:h-3.5 w-3 sm:w-3.5" />}
-                  <span className="hidden sm:inline">{assignAPSMutation.isPending ? 'Asignando...' : `APS${selectedItems.size > 0 ? ` (${selectedItems.size})` : ''}`}</span>
-                  <span className="sm:hidden">{assignAPSMutation.isPending ? '...' : `APS${selectedItems.size > 0 ? ` (${selectedItems.size})` : ''}`}</span>
+                  <span className="hidden sm:inline">{assignAPSMutation.isPending ? 'Asignando...' : `ODC${selectedItems.size > 0 ? ` (${selectedItems.size})` : ''}`}</span>
+                  <span className="sm:hidden">{assignAPSMutation.isPending ? '...' : `ODC${selectedItems.size > 0 ? ` (${selectedItems.size})` : ''}`}</span>
                 </button>
               )}
               {/* Cortesías (CT): bypass APS → gestor de artes (visible si algún item seleccionado es cortesía) */}
@@ -2580,7 +2580,7 @@ export function CampanaDetailPage() {
                 <button
                   onClick={handleEnviarCortesiaAGestor}
                   className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 text-[10px] sm:text-xs font-medium bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg transition-colors"
-                  title="Las cortesías no requieren APS, se envían directo al gestor de artes"
+                  title="Las cortesías no requieren ODC, se envían directo al gestor de artes"
                 >
                   <ListTodo className="h-3 sm:h-3.5 w-3 sm:w-3.5" />
                   <span className="hidden sm:inline">Enviar a Gestor de Artes</span>
@@ -2971,8 +2971,8 @@ export function CampanaDetailPage() {
                 ) : inventarioReservado.length === 0 && gruposSinInventario.length === 0 ? (
                   <EmptyState
                     icon={<Package className="h-6 w-6 text-purple-400" />}
-                    title="Todos los Inventarios tienen APS "
-                    description="Esta campaña no tiene inventarios sin APS"
+                    title="Todos los Inventarios tienen ODC "
+                    description="Esta campaña no tiene inventarios sin ODC"
                   />
                 ) : inventarioReservado.length === 0 && gruposSinInventario.length > 0 ? (
                   <div className="space-y-2 p-2">
@@ -3163,7 +3163,7 @@ export function CampanaDetailPage() {
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                     className={`w-4 h-4 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed`}
-                                    title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                    title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                   >
                                     <ShieldAlert className="h-3 w-3" />
                                   </button>
@@ -3318,7 +3318,7 @@ export function CampanaDetailPage() {
                                       type="button"
                                       onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                       className="w-4 h-4 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed"
-                                      title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                      title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                     >
                                       <ShieldAlert className="h-3 w-3" />
                                     </button>
@@ -3505,7 +3505,7 @@ export function CampanaDetailPage() {
                                                             type="button"
                                                             onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                                             className={`w-3.5 h-3.5 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed`}
-                                                            title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                                            title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                                           >
                                                             <ShieldAlert className="h-2.5 w-2.5" />
                                                           </button>
@@ -3566,7 +3566,7 @@ export function CampanaDetailPage() {
                                                               type="button"
                                                               onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                                               className="w-3.5 h-3.5 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed"
-                                                              title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                                              title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                                             >
                                                               <ShieldAlert className="h-2.5 w-2.5" />
                                                             </button>
@@ -3634,7 +3634,7 @@ export function CampanaDetailPage() {
                                                   type="button"
                                                   onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                                   className={`w-3.5 h-3.5 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed`}
-                                                  title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                                  title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                                 >
                                                   <ShieldAlert className="h-2.5 w-2.5" />
                                                 </button>
@@ -3695,7 +3695,7 @@ export function CampanaDetailPage() {
                                                     type="button"
                                                     onClick={(e) => { e.stopPropagation(); explicarBloqueoAutorizacion([item]); }}
                                                     className="w-3.5 h-3.5 rounded border flex items-center justify-center border-red-500/50 bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-not-allowed"
-                                                    title={`Autorización de Dirección ${authBlock} — no se puede asignar APS. Clic para ver el detalle.`}
+                                                    title={`Autorización de Dirección ${authBlock} — no se puede asignar ODC. Clic para ver el detalle.`}
                                                   >
                                                     <ShieldAlert className="h-2.5 w-2.5" />
                                                   </button>
@@ -3968,7 +3968,7 @@ export function CampanaDetailPage() {
         <div className="bg-card rounded-xl border border-border">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 md:p-4 border-b border-border">
             <h3 className={`text-xs md:text-sm font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wide`}>
-              Lista de Inventario por APS
+              Lista de Inventario por ODC
             </h3>
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span className="text-[10px] sm:text-xs text-muted-foreground">
@@ -3985,7 +3985,7 @@ export function CampanaDetailPage() {
                       ? isDark ? 'bg-red-900/20 border-red-500/20 cursor-not-allowed' : 'bg-red-50 border-red-200 cursor-not-allowed'
                       : isDark ? 'bg-red-900/50 hover:bg-red-900/70 border-red-500/30' : 'bg-red-100 hover:bg-red-200 border-red-300'
                   }`}
-                  title={quitandoAPS ? 'Quitando...' : 'Quitar APS'}
+                  title={quitandoAPS ? 'Quitando...' : 'Quitar ODC'}
                 >
                   {quitandoAPS ? (
                     <Loader2 className={`h-3.5 sm:h-4 w-3.5 sm:w-4 animate-spin ${isDark ? 'text-red-400' : 'text-red-600'}`} />
@@ -4026,7 +4026,7 @@ export function CampanaDetailPage() {
                             rsvId={rsvId}
                             lat={item.latitud}
                             lng={item.longitud}
-                            title={`${item.codigo_unico} - APS: ${item.aps}`}
+                            title={`${item.codigo_unico} - ODC: ${item.aps}`}
                             isSelected={true}
                             iconSelected={iconAPSSelected}
                             iconUnselected={iconAPSUnselected}
@@ -4367,14 +4367,14 @@ export function CampanaDetailPage() {
               ) : errorAPS ? (
                 <ErrorState
                   variant="compact"
-                  message="Error al cargar el inventario con APS"
+                  message="Error al cargar el inventario con ODC"
                   onRetry={() => refetchAPS()}
                 />
               ) : inventarioConAPS.length === 0 ? (
                 <EmptyState
                   icon={<FileSpreadsheet className="h-6 w-6 text-cyan-400" />}
-                  title="Sin inventario con APS"
-                  description="Aún no se han asignado APS a ningún espacio"
+                  title="Sin inventario con ODC"
+                  description="Aún no se han asignado ODC a ningún espacio"
                 />
               ) : activeGroupingsAPS.length === 0 ? (
                 // Sin agrupación - separar inventario normal de artículos IM
@@ -4438,7 +4438,7 @@ export function CampanaDetailPage() {
                     <>
                       <div className={`px-3 py-2 mt-2 border-b border-yellow-500/30 ${isDark ? 'bg-yellow-500/5' : 'bg-yellow-50'}`}>
                         <span className="text-xs font-semibold uppercase tracking-wide text-yellow-400">
-                          Grupos incompletos — sin APS
+                          Grupos incompletos — sin ODC
                         </span>
                       </div>
                       <table className="w-full text-xs opacity-60">
@@ -4457,7 +4457,7 @@ export function CampanaDetailPage() {
                             return (
                               <tr key={`pending-${item.rsv_ids}`} className="border-b border-border/50 cursor-not-allowed">
                                 <td className="p-2">
-                                  <div className="w-4 h-4 rounded border border-yellow-500/30 flex items-center justify-center" title="Completa el grupo para poder asignar APS">
+                                  <div className="w-4 h-4 rounded border border-yellow-500/30 flex items-center justify-center" title="Completa el grupo para poder asignar ODC">
                                     <span className="text-yellow-400 text-[8px] font-bold">!</span>
                                   </div>
                                 </td>
@@ -5123,7 +5123,7 @@ export function CampanaDetailPage() {
                     disabled={selectedItemsAPS.size === 0 || quitandoAPS}
                     className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
-                    {quitandoAPS ? 'Quitando...' : 'Quitar APS'}
+                    {quitandoAPS ? 'Quitando...' : 'Quitar ODC'}
                   </button>
                 </div>
               </div>

@@ -2082,7 +2082,7 @@ export function PropuestasPage() {
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'ID Cliente', 'Detalle de operación', 'Vendedor',
+        'Precio por cara (Opcional)', 'ODC Global', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas',
@@ -2193,7 +2193,7 @@ export function PropuestasPage() {
       };
 
       const headers = [
-        'Plaza', 'Tipo', 'Vendedor', 'APS Global', 'APS Específico', 'ID Cliente',
+        'Plaza', 'Tipo', 'Vendedor', 'ODC Global', 'ODC Específica', 'ID Cliente',
         'Fecha Inicio', 'Fecha Fin', 'Anunciante', 'Campaña', 'Operación',
         'Negociación', 'Caras', 'Tarifa', 'Monto Total',
       ];
@@ -2532,7 +2532,7 @@ export function PropuestasPage() {
                     onClick={handleExportLayout}
                     disabled={exportingLayout || exportingOcupacion}
                     className={`flex shrink-0 items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap ${isDark ? 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50 hover:bg-zinc-800 hover:text-zinc-200' : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200 hover:text-gray-900'} border transition-all ${exportingLayout || exportingOcupacion ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title="Exporta CSV en formato Layout (Campaña, Anunciante, Inversión, APS, etc.)"
+                    title="Exporta CSV en formato Layout (Campaña, Anunciante, Inversión, ODC, etc.)"
                   >
                     {exportingLayout ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                     <span className="hidden xl:inline">{exportingLayout ? 'Generando...' : 'Exportar Layout'}</span>
@@ -2541,7 +2541,7 @@ export function PropuestasPage() {
                     onClick={handleExportOcupacion}
                     disabled={exportingLayout || exportingOcupacion}
                     className={`flex shrink-0 items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap ${isDark ? 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50 hover:bg-zinc-800 hover:text-zinc-200' : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200 hover:text-gray-900'} border transition-all ${exportingLayout || exportingOcupacion ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title="Exporta Excel formato Orden de Montaje (Plaza, Tipo, Vendedor, APS, ID Cliente, Caras, Tarifa, Monto)"
+                    title="Exporta Excel formato Orden de Montaje (Plaza, Tipo, Vendedor, ODC, ID Cliente, Caras, Tarifa, Monto)"
                   >
                     {exportingOcupacion ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                     <span className="hidden xl:inline">{exportingOcupacion ? 'Generando...' : 'Exportar Ocupación'}</span>

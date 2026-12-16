@@ -108,7 +108,7 @@ export function CampanaAcciones({
                 ? 'bg-zinc-500/10 text-zinc-400 hover:bg-zinc-500/20 hover:text-zinc-300 border-zinc-500/20 hover:border-zinc-500/40'
                 : 'bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 border-gray-200 hover:border-gray-300'
           }`}
-          title={isEditDisabled ? 'No editable (tiene APS o status no permite edición)' : 'Editar campaña'}
+          title={isEditDisabled ? 'No editable (tiene ODC o status no permite edición)' : 'Editar campaña'}
         >
           <Edit2 className={ico} />
         </button>

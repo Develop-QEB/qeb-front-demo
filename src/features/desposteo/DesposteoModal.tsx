@@ -195,9 +195,9 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
               <h3 className={`text-base font-semibold ${isDark ? 'text-zinc-100' : 'text-gray-900'}`}>{titulo}</h3>
               <p className={`mt-0.5 text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
                 {solicitud ? (
-                  <>Solicitud #{solicitud.id} · Campana #{solicitud.campania_id} · APS {solicitud.aps} · <EstatusBadge estatus={solicitud.estatus} isDark={isDark} /></>
+                  <>Solicitud #{solicitud.id} · Campana #{solicitud.campania_id} · ODC {solicitud.aps} · <EstatusBadge estatus={solicitud.estatus} isDark={isDark} /></>
                 ) : (
-                  <>Campana #{campaniaId} · APS {aps}</>
+                  <>Campana #{campaniaId} · ODC {aps}</>
                 )}
               </p>
             </div>
@@ -407,7 +407,7 @@ function SnapshotView({ snapshot, isDark }: { snapshot: SnapshotAPS; isDark: boo
   return (
     <div className="space-y-1">
       {kv('Campana', <>#{snapshot.campania_id} — {snapshot.campania_nombre}</>)}
-      {kv('APS', <>{snapshot.aps}</>)}
+      {kv('ODC', <>{snapshot.aps}</>)}
       {snapshot.razon_social && kv('Razon social', snapshot.razon_social)}
       {snapshot.cliente_nombre && kv('Cliente', snapshot.cliente_nombre)}
       {kv('Monto estimado', <span className="font-semibold">{fmtMoney(snapshot.monto_estimado || 0)}</span>)}
@@ -431,7 +431,7 @@ function DesgloseView({ desglose, isDark }: { desglose: DesgloseAps; isDark: boo
     <div className="space-y-3">
       <div className="space-y-1">
         {kv('Campana', <>#{desglose.campania_id} — {desglose.campania_nombre}</>)}
-        {kv('APS', <>{desglose.aps}</>)}
+        {kv('ODC', <>{desglose.aps}</>)}
         {desglose.razon_social && kv('Razon social', desglose.razon_social)}
         {desglose.cliente_nombre && kv('Cliente', desglose.cliente_nombre)}
         {desglose.cuic != null && kv('ID Cliente', String(desglose.cuic))}
@@ -492,7 +492,7 @@ function PlazaFormatoCard({ bloque, apsPrincipal, isDark }: {
         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isDark ? 'bg-zinc-700 text-zinc-100' : 'bg-gray-200 text-gray-800'}`}>{bloque.plaza}</span>
         <span className={isDark ? 'text-zinc-500' : 'text-gray-500'}>Formato:</span>
         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isDark ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{bloque.formato}</span>
-        <span className={`ml-auto ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>APS:</span>
+        <span className={`ml-auto ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>ODC:</span>
         <span className={`font-medium ${isDark ? 'text-zinc-100' : 'text-gray-800'}`}>{apsPrincipal}</span>
         <span className={`px-1 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-800'}`}>POST</span>
       </div>

@@ -45,11 +45,11 @@ const SCREEN_SUGGESTIONS: Record<string, string[]> = {
   ],
   '/campanas': [
     'Como veo el detalle de una campana?',
-    'Como asigno APS a los espacios?',
+    'Como asigno ODC a los espacios?',
     'Donde esta la gestion de artes?',
   ],
   '/campanas/detail': [
-    'Como asigno APS a los espacios?',
+    'Como asigno ODC a los espacios?',
     'Como accedo al gestor de tareas?',
     'Como veo el inventario reservado?',
   ],

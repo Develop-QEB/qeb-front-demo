@@ -152,7 +152,7 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
     { key: 'cliente-desalineado', label: 'Cliente desalineado',    icon: UserX,          group: 'Status' },
     { key: 'status-raro',         label: 'Status raro',            icon: Activity,       group: 'Status' },
     { key: 'inv-sucio',           label: 'Inv sucio',              icon: Trash2,         group: 'Catálogo' },
-    { key: 'aps-compartido',      label: 'APS compartido',         icon: Tag,            group: 'APS' },
+    { key: 'aps-compartido',      label: 'ODC compartida',         icon: Tag,            group: 'ODC' },
     { key: 'marca-clientes-dup',  label: 'Marca dup',              icon: Layers,         group: 'Clientes' },
     { key: 'catorcena',           label: 'Por catorcena',          icon: Calendar,       group: 'Agregados' },
     { key: 'cliente',             label: 'Por cliente',            icon: Building2,      group: 'Agregados' },
@@ -255,8 +255,8 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
                 <SectionHeader title="Limpieza de catálogos" isDark={isDark} />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <KpiCard isDark={isDark} label="Inv sucio"          value={kpis.inv_sucio}          severity={kpis.inv_sucio > 0 ? 'warn' : 'ok'} hint="codigo_unico con espacio/coma, typo Contaflujo" onClick={() => goto('inv-sucio')} />
-                  <KpiCard isDark={isDark} label="APS multi-cam"      value={kpis.aps_multi_cam}      severity={kpis.aps_multi_cam > 0 ? 'warn' : 'ok'} hint="Mismo APS en cams distintas" onClick={() => goto('aps-compartido')} />
-                  <KpiCard isDark={isDark} label="APS multi-cliente"  value={kpis.aps_multi_cliente}  severity={kpis.aps_multi_cliente > 0 ? 'warn' : 'ok'} hint="Mismo APS en clientes distintos" onClick={() => goto('aps-compartido')} />
+                  <KpiCard isDark={isDark} label="ODC multi-cam"      value={kpis.aps_multi_cam}      severity={kpis.aps_multi_cam > 0 ? 'warn' : 'ok'} hint="Misma ODC en cams distintas" onClick={() => goto('aps-compartido')} />
+                  <KpiCard isDark={isDark} label="ODC multi-cliente"  value={kpis.aps_multi_cliente}  severity={kpis.aps_multi_cliente > 0 ? 'warn' : 'ok'} hint="Misma ODC en clientes distintos" onClick={() => goto('aps-compartido')} />
                   <KpiCard isDark={isDark} label="Marca dup"          value={kpis.marca_clientes_dup} severity={kpis.marca_clientes_dup > 0 ? 'warn' : 'ok'} hint="Misma marca/producto con varios card_code" onClick={() => goto('marca-clientes-dup')} />
                 </div>
               </div>
@@ -276,7 +276,7 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
                   <div><span className="text-violet-400 font-semibold">Cliente desalineado:</span> Solicitud, propuesta y campaña no apuntan al mismo cliente_id (caso MOTOROLA 80404).</div>
                   <div><span className="text-violet-400 font-semibold">Cam inactiva con reservas:</span> campania.status='inactiva' pero tiene reservas en estatus bloqueante.</div>
                   <div><span className="text-violet-400 font-semibold">Inv sucio:</span> codigo_unico con espacios extras, comas, typo 'Contaflujo' o plaza inválida.</div>
-                  <div><span className="text-violet-400 font-semibold">APS compartido:</span> Mismo APS aparece en cams o clientes distintos. CRÍTICO si combina 2+ cams + 2+ clientes.</div>
+                  <div><span className="text-violet-400 font-semibold">ODC compartida:</span> Misma ODC aparece en cams o clientes distintos. CRÍTICO si combina 2+ cams + 2+ clientes.</div>
                   <div><span className="text-violet-400 font-semibold">Marca dup:</span> Misma T2_U_Marca + T2_U_Producto registrada con varios card_code (varios clientes).</div>
                 </div>
               </div>
@@ -395,7 +395,7 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
             { h: 'cam', cell: r => r.cam_nombre ? `#${r.cam_id} ${r.cam_nombre}` : `#${r.cam_id || '-'}` },
             { h: 'operación', cell: r => r.articulo || '-' },
             { h: 'estatus', cell: r => r.estatus || '-' },
-            { h: 'APS', cell: r => r.APS || '-' },
+            { h: 'ODC', cell: r => r.APS || '-' },
             { h: 'catorcena', cell: r => formatDate(r.fecha_inicio) },
           ]}
         />
@@ -497,10 +497,10 @@ export function AuditoriaReservasTab({ isDark }: { isDark: boolean }) {
       {subTab === 'aps-compartido' && (
         <ResultTable
           isDark={isDark} query={apsQ} data={apsFiltered}
-          title="APS compartido"
-          subtitle="Mismo APS en cams o clientes distintos. CRÍTICO cuando combina 2+ cams y 2+ clientes."
+          title="ODC compartida"
+          subtitle="Misma ODC en cams o clientes distintos. CRÍTICO cuando combina 2+ cams y 2+ clientes."
           columns={[
-            { h: 'APS', cell: r => <span className="font-mono">{r.APS}</span> },
+            { h: 'ODC', cell: r => <span className="font-mono">{r.APS}</span> },
             { h: 'reservas', cell: r => r.n_reservas },
             { h: 'cams', cell: r => <span className={r.n_cams > 1 ? 'text-amber-400 font-bold' : ''}>{r.n_cams}</span> },
             { h: 'clientes', cell: r => <span className={r.n_clientes > 1 ? 'text-red-400 font-bold' : ''}>{r.n_clientes}</span> },

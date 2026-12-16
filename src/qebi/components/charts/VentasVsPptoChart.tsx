@@ -48,12 +48,12 @@ export function VentasVsPptoChart({
         <ChartLegend
           items={[
             { label: 'Total PPTO', color: colores.referencia },
-            { label: 'Monto Total APS', color: colores.real },
+            { label: 'Monto Total ODC', color: colores.real },
           ]}
         />
       }
       tabla={{
-        columnas: ['Mes', 'Total PPTO', 'Monto Total APS', '% Real vs PPTO'],
+        columnas: ['Mes', 'Total PPTO', 'Monto Total ODC', '% Real vs PPTO'],
         filas: data.map((d, i) => [
           d.etiqueta,
           formatMill(d.ppto),
@@ -101,7 +101,7 @@ export function VentasVsPptoChart({
               <Cell key={`ppto-${d.mes}`} fill={colores.referencia} fillOpacity={opacidadBarra(mesesSel, d.mes)} />
             ))}
           </Bar>
-          <Bar dataKey="aps" name="Monto Total APS" fill={colores.real} radius={[4, 4, 0, 0]} maxBarSize={22}>
+          <Bar dataKey="aps" name="Monto Total ODC" fill={colores.real} radius={[4, 4, 0, 0]} maxBarSize={22}>
             {data.map((d) => (
               <Cell key={`aps-${d.mes}`} fill={colores.real} fillOpacity={opacidadBarra(mesesSel, d.mes)} />
             ))}

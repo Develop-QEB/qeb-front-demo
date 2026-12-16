@@ -28,7 +28,7 @@ const accionEs = (...vs: string[]) => conVariantes('accion', 'equals', vs);
 // Mismo ORDEN DE PRIORIDAD que el back (gana la primera regla que matchea).
 export const CATEGORIAS: Regla[] = [
   { value: 'desposteo', label: 'Desposteo', patrones: accionContiene('desposteo') },
-  { value: 'posteo', label: 'Posteo', patrones: accionContiene('post aps', 'post a sap', 'cancelar post') },
+  { value: 'posteo', label: 'Posteo', patrones: accionContiene('post odc', 'post aps', 'post a sap', 'cancelar post') },
   { value: 'solicitud_autorizacion', label: 'Solicitud de autorización', patrones: accionContiene('solicitó autorización', 'solicito autorizacion') },
   { value: 'rechazo', label: 'Rechazo', patrones: accionContiene('echaz', 'devolvió para corrección', 'devolvio para correccion') },
   { value: 'liberacion', label: 'Liberación', patrones: [...accionContiene('iberaci', 'iberadas', 'iberados'), ...accionEs('Liberada')] },

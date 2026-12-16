@@ -257,7 +257,7 @@ function TarjetaCampana({
         </button>
         {campana.has_aps ? (
           <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'} border border-emerald-500/30`}>
-            APS
+            ODC
           </span>
         ) : null}
         {esCampanaIncompleta(campana) && (

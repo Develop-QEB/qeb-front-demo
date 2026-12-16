@@ -2607,7 +2607,7 @@ export function CampanasPage() {
     }
 
     const headers = [
-      'ID', 'Periodo', 'Creador', 'Campaña', 'Marca', 'Estatus', 'Actividad', 'Fecha Inicio', 'Fecha Fin', 'Inversión', 'APS'
+      'ID', 'Periodo', 'Creador', 'Campaña', 'Marca', 'Estatus', 'Actividad', 'Fecha Inicio', 'Fecha Fin', 'Inversión', 'ODC'
     ];
     const hayFiltro = !!(catorcenaInicio && catorcenaFin && yearInicio && yearFin);
     const rows = filteredData.map(c => {
@@ -2716,7 +2716,7 @@ export function CampanasPage() {
 
       const headers = [
         'Campaña', 'Anunciante', 'Inversión Campaña', 'Operación', 'Código de contrato (Opcional)',
-        'Precio por cara (Opcional)', 'APS Global', 'APS Específico', 'ID Cliente', 'Detalle de operación', 'Vendedor',
+        'Precio por cara (Opcional)', 'ODC Global', 'ODC Específica', 'ID Cliente', 'Detalle de operación', 'Vendedor',
         'Descripción (Opcional)', 'Inicio o Periodo', 'Fin o Segmento', 'Arte',
         'Código de arte (Opcional)', 'Arte Url (Opcional)', 'Origen del arte (Opcional)',
         'Unidad', 'Cara', 'Ciudad', 'Tipo de Distribución', 'Reproducciones', 'Notas'
@@ -3424,7 +3424,7 @@ export function CampanasPage() {
           <div className={`col-span-1 rounded-2xl border ${isDark ? 'border-zinc-800/80 bg-zinc-900/50' : 'border-gray-200 bg-white'} backdrop-blur-sm p-5 flex flex-col justify-between relative overflow-hidden group`}>
             <div className="absolute bottom-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl -mr-5 -mb-5 pointer-events-none group-hover:bg-emerald-500/20 transition-all duration-500" />
             <div>
-              <p className={`${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm font-medium mb-1`}>Con APS</p>
+              <p className={`${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm font-medium mb-1`}>Con ODC</p>
               <div className="flex items-baseline gap-2">
                 <h3 className="text-3xl font-bold text-emerald-400">
                   {isLoadingStats ? '...' : (effectiveStats?.conAps ?? 0).toLocaleString()}
@@ -3440,7 +3440,7 @@ export function CampanasPage() {
               />
             </div>
             <div className={`mt-2 flex justify-between text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-              <span>Sin APS: {effectiveStats?.sinAps ?? 0}</span>
+              <span>Sin ODC: {effectiveStats?.sinAps ?? 0}</span>
               <span>{effectiveStats?.total ? Math.round((effectiveStats.conAps / effectiveStats.total) * 100) : 0}%</span>
             </div>
           </div>
@@ -3614,7 +3614,7 @@ export function CampanasPage() {
                             ? 'bg-purple-600 text-white'
                             : isDark ? 'bg-purple-900/50 hover:bg-purple-900/70 border border-purple-500/30 text-purple-300' : 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700'
                         }`}
-                        title="Filtros rápidos: APS"
+                        title="Filtros rápidos: ODC"
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Rápidos</span>
@@ -3630,7 +3630,7 @@ export function CampanasPage() {
                           </div>
                           <div className="space-y-4">
                             <div>
-                              <label className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-gray-500'} mb-2 block`}>APS Específico</label>
+                              <label className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-gray-500'} mb-2 block`}>ODC Específica</label>
                               <div className="flex gap-2">
                                 {(['todas', 'con', 'sin'] as const).map(opt => (
                                   <button
@@ -3642,7 +3642,7 @@ export function CampanasPage() {
                                         : isDark ? 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700' : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'
                                     }`}
                                   >
-                                    {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Con APS' : 'Sin APS'}
+                                    {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Con ODC' : 'Sin ODC'}
                                   </button>
                                 ))}
                               </div>
@@ -4064,7 +4064,7 @@ export function CampanasPage() {
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>Fecha Inicio</th>
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>Fecha Fin</th>
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>Inversión</th>
-                      <th className={`px-4 py-3 text-center text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>APS</th>
+                      <th className={`px-4 py-3 text-center text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>ODC</th>
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-700'} uppercase tracking-wider`}>Acciones</th>
                     </tr>
                   </thead>
@@ -4333,11 +4333,11 @@ export function CampanasPage() {
                           </span>
                           {campana.has_aps ? (
                             <span className={`px-2 py-0.5 rounded-full text-[10px] ${isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-50 text-emerald-700'} border border-emerald-500/30 flex items-center gap-1`}>
-                              <Check className="h-3 w-3" /> APS
+                              <Check className="h-3 w-3" /> ODC
                             </span>
                           ) : (
                             <span className={`px-2 py-0.5 rounded-full text-[10px] ${isDark ? 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30' : 'bg-gray-100 text-gray-500 border-gray-300'} border flex items-center gap-1`}>
-                              <Minus className="h-3 w-3" /> Sin APS
+                              <Minus className="h-3 w-3" /> Sin ODC
                             </span>
                           )}
                           {/* Resumen de campaña: circuitos (grupos), bonificación, inversión */}
@@ -4429,7 +4429,7 @@ export function CampanasPage() {
                                 Cargando inventario...
                               </div>
                             ) : inventarios.length === 0 ? (
-                              <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>No hay inventario con APS</p>
+                              <p className={`text-sm ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>No hay inventario con ODC</p>
                             ) : (
                               <div className="space-y-2">
                                 {apsAgrupados.map(apsGroup => {
@@ -4443,7 +4443,7 @@ export function CampanasPage() {
                                       >
                                         {isAPSExpanded ? <ChevronDown className={`h-3 w-3 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`} /> : <ChevronRight className={`h-3 w-3 ${isDark ? 'text-zinc-400' : 'text-gray-500'}`} />}
                                         <Package className={`h-3 w-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
-                                        <span className={`text-xs ${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{apsGroup.aps ? `APS ${apsGroup.aps}` : 'Sin APS'}</span>
+                                        <span className={`text-xs ${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{apsGroup.aps ? `ODC ${apsGroup.aps}` : 'Sin ODC'}</span>
                                         <span className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{apsGroup.totalItems} ubicaciones</span>
                                       </button>
                                       {isAPSExpanded && (

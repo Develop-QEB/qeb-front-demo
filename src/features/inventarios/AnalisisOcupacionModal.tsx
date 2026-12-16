@@ -1020,7 +1020,7 @@ function MatrizView({
       setReleaseError(
         confirmRelease.card.posted
           ? 'Esta reserva tiene POST y no se puede eliminar'
-          : 'Esta reserva tiene APS asignado y no se puede eliminar'
+          : 'Esta reserva tiene ODC asignada y no se puede eliminar'
       );
       return;
     }
@@ -1574,7 +1574,7 @@ function MatrizView({
         {canRelease && (() => {
           const tooltipBloqueo = c.posted
             ? 'Tiene POST, no se puede eliminar'
-            : 'Tiene APS asignado, no se puede eliminar';
+            : 'Tiene ODC asignada, no se puede eliminar';
           return (
             <button
               type="button"

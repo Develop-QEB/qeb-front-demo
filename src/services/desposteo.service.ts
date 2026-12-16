@@ -194,7 +194,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al obtener desglose');
       return data.data as DesgloseAps;
     } catch (err) {
-      throw extractApiError(err, 'Error al obtener desglose de APS');
+      throw extractApiError(err, 'Error al obtener desglose de ODC');
     }
   },
 
@@ -204,7 +204,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al obtener estados');
       return data.data as EstadosApsMap;
     } catch (err) {
-      throw extractApiError(err, 'Error al obtener estados de APS');
+      throw extractApiError(err, 'Error al obtener estados de ODC');
     }
   },
 

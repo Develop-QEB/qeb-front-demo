@@ -1430,8 +1430,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Plaza': item.plaza || '',
         'Tipo': item.tipo || '',
         'Asesor Comercial': item.asesor || '',
-        'APS Global': item.campania_id || item.aps_global || '',
-        'APS Específico': item.aps_especifico || '',
+        'ODC Global': item.campania_id || item.aps_global || '',
+        'ODC Específica': item.aps_especifico || '',
         'ID Cliente': item.cuic || '',
         'Fecha Inicio Periodo': formatDateCSV(item.fecha_inicio_periodo),
         'Fecha Fin Periodo': formatDateCSV(item.fecha_fin_periodo),
@@ -1456,8 +1456,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Plaza': item.plaza || '',
         'Tipo': item.tipo || '',
         'Asesor': item.asesor || '',
-        'APS Global': item.campania_id || item.aps_global || '',
-        'APS Específico': item.aps_especifico || '',
+        'ODC Global': item.campania_id || item.aps_global || '',
+        'ODC Específica': item.aps_especifico || '',
         'Fecha Inicio': item.fecha_inicio_periodo ? formatDate(item.fecha_inicio_periodo) : '',
         'Fecha Fin': item.fecha_fin_periodo ? formatDate(item.fecha_fin_periodo) : '',
         'Horario': horarioLabel(item.hora_inicio, item.hora_fin),
@@ -1482,8 +1482,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Plaza': item.plaza || '',
         'Tipo': item.tipo || '',
         'Asesor': item.asesor || '',
-        'APS Global': item.campania_id || item.aps_global || '',
-        'APS Específico': item.aps_especifico || '',
+        'ODC Global': item.campania_id || item.aps_global || '',
+        'ODC Específica': item.aps_especifico || '',
         'Fecha Inicio': item.fecha_inicio_periodo ? formatDate(item.fecha_inicio_periodo) : '',
         'Fecha Fin': item.fecha_fin_periodo ? formatDate(item.fecha_fin_periodo) : '',
         'Horario': horarioLabel(item.hora_inicio, item.hora_fin),
@@ -1509,8 +1509,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
         'Plaza': item.plaza || '',
         'Tipo': item.tipo || '',
         'Asesor Comercial': item.asesor || '',
-        'APS Global': item.campania_id || item.aps_global || '',
-        'APS Específico': item.aps_especifico || '',
+        'ODC Global': item.campania_id || item.aps_global || '',
+        'ODC Específica': item.aps_especifico || '',
         'ID Cliente': item.cuic || '',
         'Fecha Inicio': item.fecha_inicio_periodo ? new Date(item.fecha_inicio_periodo).toLocaleDateString() : '',
         'Fecha Fin': item.fecha_fin_periodo ? new Date(item.fecha_fin_periodo).toLocaleDateString() : '',
@@ -1946,7 +1946,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                       </div>
                       <p className="text-[10px] text-zinc-500 mt-1.5 leading-snug">
                         {ocupacionSoloVendido
-                          ? 'Muestra lo que ya está en campañas (vendido). El filtro de APS aplica aquí.'
+                          ? 'Muestra lo que ya está en campañas (vendido). El filtro de ODC aplica aquí.'
                           : 'Incluye inventario libre/reservado del período. La columna Estado muestra RESERVADO / DISPONIBLE.'}
                       </p>
                       {PERIODOS_LIBRES && !ocupacionSoloVendido && !(fechaInicio && fechaFin) && (
@@ -2003,7 +2003,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     {/* APS Específico */}
                     <div className={ocupacionSoloVendido ? '' : 'opacity-40 pointer-events-none'}>
                       <label className="text-xs font-medium text-zinc-400 mb-2 block">
-                        APS Específico {!ocupacionSoloVendido && <span className="text-[10px] text-zinc-500">(solo en Vendido)</span>}
+                        ODC Específica {!ocupacionSoloVendido && <span className="text-[10px] text-zinc-500">(solo en Vendido)</span>}
                       </label>
                       <div className="flex gap-2">
                         {(['todas', 'con', 'sin'] as const).map(opt => (
@@ -2017,7 +2017,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                                 : 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700'
                             }`}
                           >
-                            {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Con APS' : 'Sin APS'}
+                            {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Con ODC' : 'Sin ODC'}
                           </button>
                         ))}
                       </div>
@@ -2347,8 +2347,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Plaza</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Tipo</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">Asesor Comercial</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">APS Global</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">APS Específico</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">ODC Global</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">ODC Específica</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">ID Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">F. Inicio</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-purple-300 uppercase tracking-wider">F. Fin</th>
@@ -2441,8 +2441,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Plaza</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Tipo</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Asesor</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">APS Global</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">APS Específico</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">ODC Global</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">ODC Específica</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">F. Inicio</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">F. Fin</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-sky-300 uppercase tracking-wider">Cliente</th>
@@ -2533,8 +2533,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Plaza</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Tipo</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">Asesor</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">APS Global</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">APS Específico</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">ODC Global</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">ODC Específica</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">ID Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">F. Inicio</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-cyan-300 uppercase tracking-wider">F. Fin</th>
@@ -2628,8 +2628,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Plaza</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Tipo</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">Asesor Comercial</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">APS Global</th>
-                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">APS Específico</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">ODC Global</th>
+                    <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">ODC Específica</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">ID Cliente</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">F. Inicio</th>
                     <th className="px-3 py-3 text-left text-[10px] font-semibold text-orange-300 uppercase tracking-wider">F. Fin</th>

@@ -50,12 +50,12 @@ export function VentasPorCatorcenaChart({
         <ChartLegend
           items={[
             { label: 'Ventas Año Anterior', color: colores.referencia },
-            { label: 'Monto Total APS', color: colores.real },
+            { label: 'Monto Total ODC', color: colores.real },
           ]}
         />
       }
       tabla={{
-        columnas: ['Catorcena', 'Año Anterior', 'Monto Total APS', '% Dif'],
+        columnas: ['Catorcena', 'Año Anterior', 'Monto Total ODC', '% Dif'],
         filas: data.map((d) => [
           d.etiqueta,
           formatMill(d.anioAnterior),
@@ -122,7 +122,7 @@ export function VentasPorCatorcenaChart({
               </Bar>
               <Bar
                 dataKey="aps"
-                name="Monto Total APS"
+                name="Monto Total ODC"
                 fill={colores.real}
                 radius={[4, 4, 0, 0]}
                 maxBarSize={26}

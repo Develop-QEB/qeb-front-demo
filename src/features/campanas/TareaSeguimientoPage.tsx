@@ -335,7 +335,7 @@ const GROUP_BY_OPTIONS: { value: GroupByField; label: string }[] = [
   { value: 'plaza', label: 'Por Plaza' },
   { value: 'mueble', label: 'Por Mueble' },
   { value: 'tipo_medio', label: 'Por Tipo de Medio' },
-  { value: 'aps', label: 'Por APS' },
+  { value: 'aps', label: 'Por ODC' },
 ];
 
 const SORT_OPTIONS: { value: SortField; label: string }[] = [
@@ -345,7 +345,7 @@ const SORT_OPTIONS: { value: SortField; label: string }[] = [
   { value: 'plaza', label: 'Plaza' },
   { value: 'mueble', label: 'Mueble' },
   { value: 'tipo_medio', label: 'Tipo de Medio' },
-  { value: 'aps', label: 'APS' },
+  { value: 'aps', label: 'ODC' },
 ];
 
 interface InventoryRow {
@@ -497,7 +497,7 @@ const FILTER_FIELDS_INVENTARIO: FilterFieldConfig[] = [
   { field: 'nse', label: 'NSE', type: 'string' },
   { field: 'tipo_de_cara', label: 'Tipo Cara', type: 'string' },
   { field: 'catorcena', label: 'Periodo', type: 'number' },
-  { field: 'aps', label: 'APS', type: 'number' },
+  { field: 'aps', label: 'ODC', type: 'number' },
 ];
 
 // Campos de filtro extendidos para el modal de Programación (incluye nombre de archivo)
@@ -520,7 +520,7 @@ const FILTER_FIELDS_TAREAS: FilterFieldConfig[] = [
 // Opciones de agrupación para las tablas
 const GROUPING_OPTIONS_INVENTARIO: { field: GroupByField; label: string }[] = [
   { field: 'catorcena', label: 'Periodo' },
-  { field: 'aps', label: 'APS' },
+  { field: 'aps', label: 'ODC' },
   { field: 'grupo', label: 'Grupo' },
   { field: 'estado_arte', label: 'Estado Arte' },
   { field: 'estado_tarea', label: 'Estado Tarea' },
@@ -739,7 +739,7 @@ function getGroupKeyForField(item: InventoryRow, field: GroupByField, tipoPeriod
     case 'catorcena':
       return getPeriodoLabel(item, tipoPeriodo);
     case 'aps':
-      return `APS ${item.aps ?? 'Sin asignar'}`;
+      return `ODC ${item.aps ?? 'Sin asignar'}`;
     case 'grupo':
       if (item.grupo_id) {
         // Solo articulo + grupo_id en la key — NO incluir ciudad porque
@@ -1898,7 +1898,7 @@ function UploadArtModal({
       let key = '';
       switch (modalGroupBy) {
         case 'aps':
-          key = `APS ${item.aps}`;
+          key = `ODC ${item.aps}`;
           break;
         case 'catorcena':
           key = PERIODOS_LIBRES
@@ -3429,7 +3429,7 @@ function UploadArtModal({
                   className="px-2 py-1 text-[10px] bg-background border border-border rounded focus:ring-1 focus:ring-purple-500"
                 >
                   <option value="none">Sin agrupar</option>
-                  <option value="aps">Por APS</option>
+                  <option value="aps">Por ODC</option>
                   <option value="catorcena">Por Periodo</option>
                   <option value="grupo">Por Grupo</option>
                 </select>
@@ -3439,7 +3439,7 @@ function UploadArtModal({
                   className="px-2 py-1 text-[10px] bg-background border border-border rounded focus:ring-1 focus:ring-purple-500"
                 >
                   <option value="codigo">Codigo</option>
-                  <option value="aps">APS</option>
+                  <option value="aps">ODC</option>
                   <option value="catorcena">Periodo</option>
                 </select>
               </div>
@@ -3459,7 +3459,7 @@ function UploadArtModal({
                           <table className="w-full text-xs">
                             <thead className="bg-purple-900/20">
                               <tr className="text-left border-b border-border">
-                                <th className="p-2 font-medium text-purple-300">APS</th>
+                                <th className="p-2 font-medium text-purple-300">ODC</th>
                                 <th className="p-2 font-medium text-purple-300">Código</th>
                                 <th className="p-2 font-medium text-purple-300">Ubicación</th>
                                 <th className="p-2 font-medium text-purple-300">Formato</th>
@@ -3494,7 +3494,7 @@ function UploadArtModal({
                             <table className="w-full text-xs">
                               <thead className="sticky top-0 bg-purple-900/20 z-10">
                                 <tr className="border-b border-border text-left">
-                                  <th className="p-2 font-medium text-purple-300">APS</th>
+                                  <th className="p-2 font-medium text-purple-300">ODC</th>
                                   <th className="p-2 font-medium text-purple-300">Código</th>
                                   <th className="p-2 font-medium text-purple-300">Ubicación</th>
                                   <th className="p-2 font-medium text-purple-300">Formato</th>
@@ -5610,7 +5610,7 @@ function TaskDetailModal({
     const groups: Record<string, Record<string, Record<string, InventoryRow[]>>> = {};
     taskInventory.forEach(item => {
       const catorcenaKey = getPeriodoLabel(item, tipoPeriodo);
-      const apsKey = `APS ${item.aps ?? 'Sin asignar'}`;
+      const apsKey = `ODC ${item.aps ?? 'Sin asignar'}`;
       let grupoKey: string;
       if (item.grupo_id) {
         const parts: string[] = [];
@@ -5709,7 +5709,7 @@ function TaskDetailModal({
     const getGroupKey = (item: InventoryRow, field: GroupByField): string => {
       switch (field) {
         case 'catorcena': return getPeriodoLabel(item, tipoPeriodo);
-        case 'aps': return `APS ${item.aps ?? 'Sin asignar'}`;
+        case 'aps': return `ODC ${item.aps ?? 'Sin asignar'}`;
         case 'grupo':
           if (item.grupo_id) {
             // Sin ciudad: items del mismo sc.id pueden tener distintos estados
@@ -7483,7 +7483,7 @@ function TaskDetailModal({
                           <th className="p-2 font-medium text-blue-300">Formato</th>
                           <th className="p-2 font-medium text-blue-300">Impresiones</th>
                           <th className="p-2 font-medium text-blue-300">Ciudad</th>
-                          <th className="p-2 font-medium text-blue-300">APS</th>
+                          <th className="p-2 font-medium text-blue-300">ODC</th>
                           <th className="p-2 font-medium text-blue-300">Tarifa Pública</th>
                           <th className="p-2 font-medium text-blue-300">Total</th>
                         </tr>
@@ -7493,7 +7493,7 @@ function TaskDetailModal({
                           const parts = line.split(' | ').map(s => s.trim());
                           // El contenido se genera desde OrdenImpresionModal (línea ~12417)
                           // con este orden: articulo | formato | impresiones | plaza |
-                          // APS: N | Tarifa Publica: $... | Total: $...
+                          // ODC: N (APS: N en tareas anteriores) | Tarifa Publica: $... | Total: $...
                           const tarifaPublica = parts[5]?.replace(/^Tarifa Publica:\s*/, '') || '-';
                           const total = parts[6]?.replace(/^Total:\s*/, '') || '-';
                           return (
@@ -7512,7 +7512,7 @@ function TaskDetailModal({
                               <td className="p-2 text-zinc-300">{parts[3] || '-'}</td>
                               <td className="p-2 text-center">
                                 <span className="px-1.5 py-0.5 rounded font-medium bg-cyan-500/20 text-cyan-400">
-                                  {parts[4]?.replace('APS: ', '') || '-'}
+                                  {parts[4]?.replace(/^(?:ODC|APS): /, '') || '-'}
                                 </span>
                               </td>
                               <td className="p-2 text-right font-mono text-emerald-300">{tarifaPublica}</td>
@@ -7887,7 +7887,7 @@ function TaskDetailModal({
                 <div className="bg-zinc-900/50 rounded-lg border border-border overflow-hidden">
                   <div className="px-4 py-3 border-b border-border bg-zinc-800/50">
                     <h4 className="text-sm font-medium text-purple-300">
-                      Desglose completo ({taskInventory.length} ubicaciones) - Agrupado por Periodo &gt; APS &gt; Grupo
+                      Desglose completo ({taskInventory.length} ubicaciones) - Agrupado por Periodo &gt; ODC &gt; Grupo
                     </h4>
                   </div>
                   <div className="max-h-[400px] overflow-y-auto divide-y divide-border">
@@ -8097,7 +8097,7 @@ function TaskDetailModal({
                 <div className="bg-zinc-900/50 rounded-lg border border-border overflow-hidden">
                   <div className="px-4 py-3 border-b border-border bg-zinc-800/50">
                     <h4 className="text-sm font-medium text-purple-300">
-                      Desglose completo ({taskInventory.length} ubicaciones) - Agrupado por Periodo &gt; APS &gt; Grupo
+                      Desglose completo ({taskInventory.length} ubicaciones) - Agrupado por Periodo &gt; ODC &gt; Grupo
                     </h4>
                   </div>
                   <div className="max-h-[400px] overflow-y-auto divide-y divide-border">
@@ -13183,7 +13183,7 @@ function OrdenImpresionModal({
 
     // Contenido con info de articulos incluyendo tarifa publica y total.
     const articulosInfo = selectedItems.map(i =>
-      `${i.articulo || i.codigo_unico} | ${i.mueble || '-'} | ${i.caras_totales} imp. | ${i.plaza || '-'} | APS: ${i.aps || '-'} | Tarifa Publica: ${fmtMoney(i.tarifa_publica)} | Total: ${fmtMoney(i.costo_total)}`
+      `${i.articulo || i.codigo_unico} | ${i.mueble || '-'} | ${i.caras_totales} imp. | ${i.plaza || '-'} | ODC: ${i.aps || '-'} | Tarifa Publica: ${fmtMoney(i.tarifa_publica)} | Total: ${fmtMoney(i.costo_total)}`
     ).join('\n');
 
     onSubmit({
@@ -20352,7 +20352,7 @@ export function TareaSeguimientoPage() {
                   activeMainTab === 'versionario'
                     ? inventoryArteData.length > 0
                       ? 'Ve a "Revisar y Aprobar" para continuar con el proceso de los artes que subiste'
-                      : 'Asigna APS a los inventarios en "Detalle de Campaña" para que aparezcan aqui'
+                      : 'Asigna ODC a los inventarios en "Detalle de Campaña" para que aparezcan aqui'
                     : activeMainTab === 'atender'
                     ? (formatCounts.tradicional === 0 && formatCounts.digital === 0)
                       ? inventorySinArteData.length > 0
@@ -20363,7 +20363,7 @@ export function TareaSeguimientoPage() {
                       : 'No hay artes de tipo ' + activeFormat + ' para revisar'
                     : activeMainTab === 'impresiones'
                     ? activeEstadoImpresionTab === 'orden_impresion'
-                      ? 'Las operaciones de impresión aparecerán aquí cuando tengan APS asignado'
+                      ? 'Las operaciones de impresión aparecerán aquí cuando tengan ODC asignada'
                       : 'Crea una tarea de Impresion desde "Revisar y Aprobar" para ver items aqui'
                     : inventoryArteData.length > 0
                       ? 'Primero aprueba los artes en "Revisar y Aprobar" para que aparezcan aqui'
@@ -20433,7 +20433,7 @@ export function TareaSeguimientoPage() {
                           { field: 'mueble', label: 'Formato' },
                           { field: 'caras_totales', label: 'Impresiones' },
                           { field: 'plaza', label: 'Ciudad' },
-                          { field: 'aps', label: 'APS' },
+                          { field: 'aps', label: 'ODC' },
                           { field: 'inicio_periodo', label: 'Inicio' },
                           { field: 'fin_periodo', label: 'Fin' },
                           { field: 'estatus', label: 'Estatus' },
@@ -21845,7 +21845,7 @@ export function TareaSeguimientoPage() {
                                   <th className="p-2 pl-6 font-medium text-purple-300">Código</th>
                                   <th className="p-2 font-medium text-purple-300">Tipo Cara</th>
                                   <th className="p-2 font-medium text-purple-300">Periodo</th>
-                                  <th className="p-2 font-medium text-purple-300">APS</th>
+                                  <th className="p-2 font-medium text-purple-300">ODC</th>
                                   <th className="p-2 font-medium text-purple-300">Plaza</th>
                                   <th className="p-2 font-medium text-purple-300">Ciudad</th>
                                   <th className="p-2 font-medium text-purple-300">Testigo</th>

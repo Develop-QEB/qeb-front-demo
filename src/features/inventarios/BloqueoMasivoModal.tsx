@@ -467,7 +467,7 @@ export function BloqueoMasivoModal({ open, onClose, initialInventarios }: Bloque
     const rows: string[][] = [[
       'Inventario ID', 'Código Único', 'Mueble', 'Plaza', 'Ubicación',
       'Estatus', 'Tipo', 'Campaña ID', 'Campaña', 'Cliente',
-      'Propuesta ID', 'Operación', 'Reserva ID', 'APS', 'Inicio', 'Fin',
+      'Propuesta ID', 'Operación', 'Reserva ID', 'ODC', 'Inicio', 'Fin',
     ]];
     for (const inv of matriz.inventarios) {
       const base = [String(inv.id), inv.codigo_unico || '', inv.mueble || '', inv.plaza || '', inv.ubicacion || ''];
@@ -792,7 +792,7 @@ export function BloqueoMasivoModal({ open, onClose, initialInventarios }: Bloque
                     {textos.infinitivo} — {inventariosObjetivo.size} {inventariosObjetivo.size === 1 ? 'inventario' : 'inventarios'}
                   </h3>
                   <p className={`text-xs mt-1 ${isDark ? 'text-zinc-400' : 'text-gray-600'}`}>
-                    Se eliminarán automáticamente las reservas activas sobre estos inventarios (con o sin APS).
+                    Se eliminarán automáticamente las reservas activas sobre estos inventarios (con o sin ODC).
                     Las tarjetas no desaparecen de la matriz: se marcarán como No Disponibles para que puedas seguirlas reasignando.
                   </p>
                 </div>
@@ -1285,7 +1285,7 @@ function MatrizBloqueoView({
       setReleaseError(
         confirmRelease.card.posted
           ? 'Esta reserva tiene POST y no se puede eliminar'
-          : 'Esta reserva tiene APS asignado y no se puede eliminar'
+          : 'Esta reserva tiene ODC asignada y no se puede eliminar'
       );
       return;
     }
@@ -1403,7 +1403,7 @@ function MatrizBloqueoView({
           />
         )}
         {canRelease && !isBloqueadoLocal && (() => {
-          const tooltipBloqueo = c.posted ? 'Tiene POST, no se puede eliminar' : 'Tiene APS asignado, no se puede eliminar';
+          const tooltipBloqueo = c.posted ? 'Tiene POST, no se puede eliminar' : 'Tiene ODC asignada, no se puede eliminar';
           return (
             <button
               type="button"

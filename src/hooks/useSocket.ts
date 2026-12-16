@@ -270,7 +270,7 @@ export function useSocketCampana(campanaId: number | null) {
     };
 
     const handleAPSPosted = (data: { campanaId: number; posted_aps: number[] }) => {
-      console.log('[Socket] APS posteados:', data);
+      console.log('[Socket] ODC posteadas:', data);
       queryClient.setQueryData(['campana', data.campanaId], (old: any) => {
         if (!old) return old;
         return { ...old, posted_aps: data.posted_aps };

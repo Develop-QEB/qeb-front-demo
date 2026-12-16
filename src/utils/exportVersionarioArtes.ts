@@ -334,7 +334,7 @@ export async function exportVersionarioArtes({ campana, items, digitalFilesByRes
     'Tipo',
     'Formato',
     'Asesor Comercial',
-    'APS QEB',
+    'ODC QEB',
     'Fecha Inicio Periodo',
     'Fecha Fin Periodo',
     'Cliente',
@@ -887,7 +887,7 @@ export function buildVersionarioArtesPreview({ campanas }: { campanas: Versionar
 
   return {
     headers: [
-      'ID Campaña', 'Plaza', 'Tipo', 'Formato', 'Asesor Comercial', 'APS QEB',
+      'ID Campaña', 'Plaza', 'Tipo', 'Formato', 'Asesor Comercial', 'ODC QEB',
       'Fecha Inicio Periodo', 'Fecha Fin Periodo', 'Cliente',
       'Marca', 'Campaña', 'Caras', 'Observaciones', 'Nombre Arte', 'Estatus Operaciones', 'Genérico', 'URL Arte',
     ],
@@ -983,7 +983,7 @@ export async function exportVersionarioArtesMulti({ campanas, fileNameSuffix, fi
     'Tipo',
     'Formato',
     'Asesor Comercial',
-    'APS QEB',
+    'ODC QEB',
     'Fecha Inicio Periodo',
     'Fecha Fin Periodo',
     'Cliente',

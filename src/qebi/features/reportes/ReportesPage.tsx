@@ -1157,7 +1157,7 @@ export function VariacionesPage() {
     ...periodoLabels, ...plazasSel, ...digitalSel, ...muebleSel, ...asesoresSel,
     ...clientesSel, ...campaniasSel, ...marcasSel, ...statusSel, ...basesSel, idq ? `ID ${idq}` : '',
     campoFiltro !== 'todos' ? campoFiltro : '', direccion !== 'todas' ? direccion : '',
-    apsFiltro !== 'todos' ? `APS: ${apsFiltro}` : '', !tiposArt.includes('IM') ? 'sin impresiones' : '',
+    apsFiltro !== 'todos' ? `ODC: ${apsFiltro}` : '', !tiposArt.includes('IM') ? 'sin impresiones' : '',
   ].filter(Boolean) as string[];
   const resumenFiltros = chipsActivos.length
     ? chipsActivos.slice(0, 2).join(', ') + (chipsActivos.length > 2 ? ` +${chipsActivos.length - 2}` : '')
@@ -1212,8 +1212,8 @@ export function VariacionesPage() {
             <FiltroGrupo opciones={[['todas', 'Todas'], ['alzas', 'Alzas'], ['bajas', 'Bajas']]} valor={direccion} onSel={(v) => setDireccion(v as typeof direccion)} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">APS</span>
-            <FiltroGrupo opciones={[['todos', 'Todos'], ['con', 'Con APS'], ['sin', 'Sin APS']]} valor={apsFiltro} onSel={(v) => setApsFiltro(v as typeof apsFiltro)} />
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">ODC</span>
+            <FiltroGrupo opciones={[['todos', 'Todos'], ['con', 'Con ODC'], ['sin', 'Sin ODC']]} valor={apsFiltro} onSel={(v) => setApsFiltro(v as typeof apsFiltro)} />
           </div>
         </div>
         <p className="text-[11px] text-zinc-400">

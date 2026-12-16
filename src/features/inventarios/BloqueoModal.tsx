@@ -412,7 +412,7 @@ export function BloqueoModal({ isOpen, onClose, item, onConfirm, isSubmitting }:
                     Este inventario quedará como {textos.participio.toLowerCase()} y no se podrá ocupar. Indica el motivo para que se pueda revertir después.
                   </p>
                   <p className="text-[11px] text-red-300/80">
-                    Cualquier reserva activa sobre este inventario se eliminará automáticamente, con o sin APS.
+                    Cualquier reserva activa sobre este inventario se eliminará automáticamente, con o sin ODC.
                   </p>
                 </div>
               </div>
@@ -444,7 +444,7 @@ export function BloqueoModal({ isOpen, onClose, item, onConfirm, isSubmitting }:
                   </p>
                   {!yaEstaBloquedo && (
                     <p className="text-[11px] text-red-300 mt-1">
-                      Todas las reservas activas de este inventario se eliminarán al confirmar, con o sin APS.
+                      Todas las reservas activas de este inventario se eliminarán al confirmar, con o sin ODC.
                     </p>
                   )}
                 </div>

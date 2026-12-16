@@ -511,7 +511,7 @@ export const campanasService = {
   async getInventarioConAPS(id: number): Promise<InventarioConAPS[]> {
     const response = await api.get<ApiResponse<InventarioConAPS[]>>(`/campanas/${id}/inventario-aps`);
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al obtener inventario con APS');
+      throw new Error(response.data.error || 'Error al obtener inventario con ODC');
     }
     return response.data.data;
   },
@@ -530,7 +530,7 @@ export const campanasService = {
   async assignAPS(id: number, inventarioIds: number[], solicitudCarasIds?: number[], rsvIds?: number[]): Promise<{ aps: number; message: string }> {
     const response = await api.post<ApiResponse<{ aps: number; message: string }>>(`/campanas/${id}/assign-aps`, { inventarioIds, campanaId: id, solicitudCarasIds, rsvIds });
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al asignar APS');
+      throw new Error(response.data.error || 'Error al asignar ODC');
     }
     return response.data.data;
   },
@@ -549,7 +549,7 @@ export const campanasService = {
   async removeAPS(id: number, reservaIds: number[], solicitudCarasIds: number[] = []): Promise<{ message: string; affected: number }> {
     const response = await api.post<ApiResponse<{ message: string; affected: number }>>(`/campanas/${id}/remove-aps`, { reservaIds, solicitudCarasIds });
     if (!response.data.success || !response.data.data) {
-      throw new Error(response.data.error || 'Error al quitar APS');
+      throw new Error(response.data.error || 'Error al quitar ODC');
     }
     return response.data.data;
   },

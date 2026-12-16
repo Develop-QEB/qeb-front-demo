@@ -513,7 +513,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
           { header: 'Espacio', key: 'espacio', width: 10 },
           { header: 'Periodo del circuito', key: 'periodo', width: 26 },
           { header: 'Fecha reserva', key: 'fecha_reserva', width: 18 },
-          { header: 'APS', key: 'aps', width: 10 },
+          { header: 'ODC', key: 'aps', width: 10 },
           { header: 'POST', key: 'post', width: 8 },
           { header: 'Reserva', key: 'reserva', width: 10 },
         ];
@@ -557,7 +557,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
         ['Con Arte / Sin Arte', 'NO son estatus de ocupación: son estado del arte guardado en la columna del estatus. Son ventas; se reportan como la venta que son y el arte va en su columna.'],
         ['Impresión (IM-)', 'NO ocupa: es producción, no renta de la cara. Fuera del conteo y la limpieza nunca la toca.'],
         ['Digital', 'Fuera del conteo: varias campañas comparten pantalla.'],
-        ['Reserva con APS', 'Nunca se borra. Con dos APS en la misma celda, se omite y se revisa a mano.'],
+        ['Reserva con ODC', 'Nunca se borra. Con dos ODC en la misma celda, se omite y se revisa a mano.'],
       ];
       filas.forEach(([k, v]) => resumen.addRow([k, v]));
       resumen.getRow(1).font = { bold: true, size: 13 };
@@ -842,7 +842,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                   {' '}cuentan como tal, pero aquí se muestran como la venta que son y el estado del arte va en su
                   {' '}propia columna del detalle.
                 </div>
-                <div>· Una reserva con <strong>APS</strong> nunca se borra; si hay dos con APS, la celda se omite y se revisa a mano.</div>
+                <div>· Una reserva con <strong>ODC</strong> nunca se borra; si hay dos con ODC, la celda se omite y se revisa a mano.</div>
               </div>
             </div>
           )}
@@ -975,7 +975,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                 <div className={`flex items-center rounded-lg border overflow-hidden ${isDark ? 'border-zinc-700' : 'border-gray-300'}`}>
                   {([
                     { k: 'todos' as const, label: 'Todos', n: conteos.todos, title: 'Todas las celdas con 2+ reservas firmes' },
-                    { k: 'choque' as const, label: 'Choque de campañas', n: conteos.choque, title: 'Campañas distintas en la misma cara. El monitor lo resuelve solo: conserva la venta más antigua y libera la más nueva (salvo APS)' },
+                    { k: 'choque' as const, label: 'Choque de campañas', n: conteos.choque, title: 'Campañas distintas en la misma cara. El monitor lo resuelve solo: conserva la venta más antigua y libera la más nueva (salvo ODC)' },
                     { k: 'duplicado' as const, label: 'Duplicados', n: conteos.duplicado, title: 'Una sola campaña con varias reservas sobre la misma cara: error de armado' },
                   ]).map(opt => (
                     <button
@@ -1110,14 +1110,14 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                         <td className="px-3 py-1.5 text-center">
                           {(r.tentativas_campania ?? 0) > 0 ? (
                             <span
-                              title="Doble venta: una campaña ya vendida tiene la cara solo como apartado tentativo (nunca se marcó Vendido) y otra campaña la vendió en firme encima. No se limpia sola: decidir con Comercial y revisar el APS"
+                              title="Doble venta: una campaña ya vendida tiene la cara solo como apartado tentativo (nunca se marcó Vendido) y otra campaña la vendió en firme encima. No se limpia sola: decidir con Comercial y revisar la ODC"
                               className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${isDark ? 'bg-red-600/30 text-red-200 border-red-500/60' : 'bg-red-100 text-red-800 border-red-400'}`}
                             >
                               Doble venta
                             </span>
                           ) : r.origenes >= 2 ? (
                             <span
-                              title="Campañas distintas en la misma cara. Se resuelve solo: se conserva la venta más antigua (salvo APS)"
+                              title="Campañas distintas en la misma cara. Se resuelve solo: se conserva la venta más antigua (salvo ODC)"
                               className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${isDark ? 'bg-red-500/15 text-red-300 border-red-500/30' : 'bg-red-50 text-red-700 border-red-200'}`}
                             >
                               Choque
@@ -1193,7 +1193,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                                     <th className="px-2 py-1.5 text-left font-medium w-32" title="Cuándo se apartó o vendió la pieza (reservas.fecha_reserva). En una doble venta dice quién llegó primero.">Fecha reserva</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-24">Circuito</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-24">Espacio</th>
-                                    <th className="px-2 py-1.5 text-left font-medium w-28">APS</th>
+                                    <th className="px-2 py-1.5 text-left font-medium w-28">ODC</th>
                                     <th className="px-2 py-1.5 text-left font-medium w-24">Reserva</th>
                                   </tr>
                                 </thead>
@@ -1270,7 +1270,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                                         <td className="px-2 py-1.5">
                                           {res.aps && res.aps > 0 ? (
                                             <span
-                                              title={res.posted ? 'APS ya posteado: esta reserva no se toca' : 'Tiene APS asignado: no se puede borrar'}
+                                              title={res.posted ? 'ODC ya posteada: esta reserva no se toca' : 'Tiene ODC asignada: no se puede borrar'}
                                               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
                                                 res.posted
                                                   ? isDark ? 'bg-red-500/20 text-red-200 border-red-500/40' : 'bg-red-100 text-red-800 border-red-300'
@@ -1344,8 +1344,8 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                 <div>· Los <strong>choques</strong> no entran por este botón (el monitor los resuelve solo: conserva la venta más antigua).</div>
                 <div>· Solo se cuentan y se tocan <strong>ventas firmes</strong> ({ESTATUS_VENTA.join(' / ')}). Los apartados de propuestas ({ESTATUS_TENTATIVO.join(' / ')}) no ocupan y quedan intactos.</div>
                 <div>· Las reservas de <strong>impresión (IM-)</strong> no ocupan la cara: no entran al conteo ni se borran.</div>
-                <div>· Nunca se borra una reserva con <strong>APS</strong>. Si hay dos con APS, la celda se omite.</div>
-                <div>· Se conserva la que tiene APS; si ninguna tiene, la más antigua.</div>
+                <div>· Nunca se borra una reserva con <strong>ODC</strong>. Si hay dos con ODC, la celda se omite.</div>
+                <div>· Se conserva la que tiene ODC; si ninguna tiene, la más antigua.</div>
                 <div>· El borrado es <strong>reversible</strong> (soft-delete) y queda en el historial.</div>
               </div>
 
