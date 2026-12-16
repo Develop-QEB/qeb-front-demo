@@ -591,6 +591,7 @@ interface MultiSelectProps {
 }
 
 function MultiSelectDropdown({ options, selected, onChange, placeholder = 'Seleccionar...' }: MultiSelectProps) {
+  const isDark = useThemeStore((s) => s.theme) === 'dark';
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -620,12 +621,31 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder = 'Selec
         className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-white text-left focus:outline-none focus:ring-1 focus:ring-purple-500/50 flex items-center justify-between"
       >
         <span className={selected.length === 0 ? 'text-zinc-500' : ''}>
-          {selected.length === 0 ? placeholder : selected.length === 1 ? selected[0] : `${selected.length} seleccionados`}
+          {selected.length === 0 ? placeholder : options.length > 1 && options.every(o => selected.includes(o)) ? `Todas (${options.length})` : selected.length === 1 ? selected[0] : `${selected.length} seleccionados`}
         </span>
         <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {isOpen && (
         <div className="absolute z-50 mt-1 w-full bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl max-h-48 overflow-y-auto">
+          {options.length > 1 && (() => {
+            const todas = options.every(o => selected.includes(o));
+            const algunas = !todas && options.some(o => selected.includes(o));
+            return (
+              <label
+                className={`sticky top-0 z-10 flex items-center gap-2 px-3 py-2 border-b cursor-pointer text-sm font-medium ${isDark ? 'bg-zinc-800 border-zinc-700 text-purple-300 hover:bg-zinc-700' : 'bg-white border-gray-200 text-purple-700 hover:bg-gray-100'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={todas}
+                  ref={(el) => { if (el) el.indeterminate = algunas; }}
+                  onChange={() => onChange(todas ? selected.filter(s => !options.includes(s)) : Array.from(new Set([...selected, ...options])))}
+                  className="checkbox-purple"
+                />
+                {todas ? 'Quitar todas' : 'Seleccionar todas'}
+                <span className={`ml-auto text-xs font-normal ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{options.length}</span>
+              </label>
+            );
+          })()}
           {options.map(option => (
             <label
               key={option}
