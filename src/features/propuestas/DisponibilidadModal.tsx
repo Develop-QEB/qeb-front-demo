@@ -97,7 +97,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
   const activo = !!cfg?.activo;
   const recibida = cfg?.estado === 'seleccion_recibida';
   const ajuste = !!data?.ajuste;
-  const bloqueadoSwitch = !!data?.cerrada || recibida || configMut.isPending;
+  const bloqueadoSwitch = !!data?.cerrada || configMut.isPending;
 
   const surface = isDark ? 'bg-zinc-900 border-zinc-700 text-zinc-100' : 'bg-white border-gray-200 text-gray-900';
   const card = isDark ? 'bg-zinc-800/60 border-zinc-700' : 'bg-gray-50 border-gray-200';
@@ -160,10 +160,13 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                             ? 'El cliente elige el inventario sobre la vista de compartir. Lo que elija llega a esta propuesta como reservado.'
                             : 'Método manual: reservas el inventario por circuito con "Asignar inventario", como hoy.'}
                       </p>
-                      {!activo && !data.campania && data.reservas_activas > 0 && (
-                        <p className="text-xs mt-1 text-amber-500">Esta propuesta ya tiene {data.reservas_activas} reserva(s) a mano. Para usar el switch, quítalas primero.</p>
+                      {!data.campania && data.reservas_activas > 0 && (
+                        <p className={`text-xs mt-1 ${muted}`}>
+                          {activo
+                            ? `Las ${data.reservas_activas} reserva(s) que ya tiene la propuesta se conservan y el cliente las ve marcadas: puede completarlas o cambiarlas.`
+                            : `Las ${data.reservas_activas} reserva(s) que ya tiene la propuesta se conservan. Si enciendes el switch, el cliente las verá marcadas.`}
+                        </p>
                       )}
-                      {recibida && <p className="text-xs mt-1 text-amber-500">La selección del cliente ya llegó: el switch se queda encendido.</p>}
                     </div>
                     <button
                       role="switch"
