@@ -20,6 +20,7 @@ Elementos visibles:
 - Tarjetas KPI clickeables (filtran tabla, gráficas y mapa): Total (morado), Disponible (verde), Reservado (amarillo), Vendido (cyan), No Disponible (rosa). 'No Disponible' es el inventario bloqueado; también se le dice 'Bloqueado' o 'Inhabilitado'.
 - Botón 'Filtros': Estado, Plaza, Formato, Tipo de formato, NSE y Periodo (fechas Inicio y Fin). El periodo arranca en el mes en curso y cuenta lo que se traslapa con el rango.
 - Con el KPI Vendido activo aparece el botón 'Reporte ventas confirmadas' (descarga).
+- Bloque desplegable 'Facturado': circuitos y monto pendientes por facturar vs facturados, con barra de avance. Respeta el periodo y los filtros de inventario.
 - Gráficas: Por Mueble, Por Tipo (Tradicional vs Digital), Por Plaza y Por Nivel Socioeconómico.
 - Tabla 'Inventario Detallado' con filtrar, agrupar, ordenar y descarga CSV.
 - Mapa de Inventario (Google Maps) con burbujas por plaza que se abren en pines individuales al acercar, y leyenda 'Densidad por Plaza' (clic = zoom a esa plaza).
@@ -155,7 +156,7 @@ Acciones por fila:
 - Editar (lápiz): visible con permiso de editar campañas. DESHABILITADO si la campaña ya tiene ODC asignada o está finalizada, cancelada o rechazada.
 - Incidencia (triángulo): con permiso de Tareas de Seguimiento. Abre el modal de incidencia (Re-impresión o Bloqueo).
 
-Barra: búsqueda, Filtrar (filtros avanzados), chip Status, filtro de periodo por AÑOS, filtro de Historial, 'Rápidos' (ODC Específica: Todas / Con ODC / Sin ODC), Ordenar, Agrupar (Estatus, Cliente, Fecha Inicio por mes), Exportar CSV y botón 'Órdenes de Montaje' (según permiso).
+Barra: búsqueda, Filtrar (filtros avanzados), chip Status, filtro de periodo por AÑOS, filtro de Historial, 'Rápidos' (solo en Versionario: ODC Específica: Todas / Con ODC / Sin ODC; Facturado: Todas / Facturado / No facturado), Ordenar, Agrupar (Estatus, Cliente, Fecha Inicio por mes), Exportar CSV y botón 'Órdenes de Montaje' (según permiso).
 
 Vistas disponibles (selector compacto; la estrella a su derecha FIJA la vista con la que abre el módulo para ese usuario, en localStorage):
 - Vista Tabla: lista paginada con filtros y agrupación hasta 2 niveles.
@@ -164,7 +165,9 @@ Vistas disponibles (selector compacto; la estrella a su derecha FIJA la vista co
   OJO: la fecha de última edición depende de la columna campania.updated_at. Si el ambiente todavía no tiene esa columna, las tarjetas muestran '—' y el orden 'Último cambio' no reordena. En Propuestas sí funciona (usa propuesta.updated_at).
 
 Menú 'Ordenar' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja, por fecha de aprobación o de inicio), 'Presupuesto' (Alto / Bajo, por inversión de la campaña) y 'Último cambio' (Nueva / Vieja; default del tablero; dentro se elige qué cambios cuentan). Además el chip 'Solo incompletos'.
-Vistas guardadas (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Versionario y Tablero): una vista guarda con nombre los filtros de la barra (incluidos el rápido de ODC y los años), orden, 'Solo incompletos' y columnas del tablero; se aplica con un clic, se renombra, actualiza y borra; una puede marcarse como FIJA (estrella) y se aplica sola al entrar al módulo. Por usuario en localStorage del navegador; no siguen al usuario a otro equipo.
+Vistas guardadas (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Versionario y Tablero): una vista guarda con nombre los filtros de la barra (incluidos los rápidos de ODC y Facturado y los años), orden, 'Solo incompletos' y columnas del tablero; se aplica con un clic, se renombra, actualiza y borra; una puede marcarse como FIJA (estrella) y se aplica sola al entrar al módulo. Por usuario en localStorage del navegador; no siguen al usuario a otro equipo.
+
+Bloque desplegable 'Facturado' (arriba de la barra): inversión total del listado, circuitos y monto pendientes por facturar vs facturados, y avance de facturado. Respeta los filtros.
 
 REGLA CRÍTICA: las campañas NUNCA se eliminan. Para cancelar una campaña se cambia el estatus a 'Rechazada': se liberan todas las ubicaciones reservadas y se eliminan sus circuitos. Es IRREVERSIBLE y no está disponible si la campaña ya tiene ODC asignada.
 La ODC se asigna manualmente desde el detalle de la campaña.`,
@@ -209,7 +212,7 @@ REGLA: las campañas NO se eliminan. Al pasar a Rechazada se pide confirmación:
 Pestañas: Ocupacion VP, Ocupacion Digital, Ocupacion UN+, Inventario VP, Inventario Digital, Inventario UN+.
 Botón 'Filtros' con:
 - Ocupación: Vendido (default, lo que ya está en campañas), Disponible o Todo (incluye inventario libre/reservado del periodo; para Disponible/Todo hay que elegir Desde y Hasta).
-- Formatos (multi-select), ODC Específica (Todas / Con ODC / Sin ODC; solo en Vendido).
+- Formatos (multi-select), ODC Específica (Todas / Con ODC / Sin ODC; solo en Vendido) y Facturado (Todas / Facturado / No facturado; solo en Vendido).
 - 'Aplicar mes actual' (llena Desde/Hasta con el mes en curso) y Periodo de Fechas (Desde / Hasta).
 - Ordenar por y Agrupar por.
 Además: buscador, contador de registros y botón 'Exportar' (Excel de la pestaña activa).

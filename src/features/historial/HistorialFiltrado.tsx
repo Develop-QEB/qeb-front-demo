@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { categoriaDe } from '../../lib/historialTaxonomia';
 import { formatHistorialDetalles } from '../../lib/historial';
+import { etiquetarEstatusEnTexto } from '../../lib/estatusLabels';
 
 // Historial embebido con buscador + filtros (rango de fechas, tipo de acción,
 // usuario) para los detalles de Solicitud / Propuesta / Campaña. Encapsula el
@@ -78,7 +79,7 @@ export function HistorialFiltrado<T extends HistItem>({
         if (dHasta && f > dHasta) return false;
       }
       if (nq) {
-        const hay = norm(`${it.accion || ''} ${formatHistorialDetalles(it.detalles)} ${usuarioDe(it)}`);
+        const hay = norm(`${etiquetarEstatusEnTexto(it.accion)} ${formatHistorialDetalles(it.detalles)} ${usuarioDe(it)}`);
         if (!hay.includes(nq)) return false;
       }
       return true;

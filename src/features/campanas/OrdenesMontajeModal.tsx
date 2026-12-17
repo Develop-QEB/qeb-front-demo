@@ -532,13 +532,15 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
 
   // Filtros globales (aplican en todas las pestañas)
   const [apsEspecificoFilter, setApsEspecificoFilter] = useState<'todas' | 'con' | 'sin'>('todas');
+  // Facturado / no facturado (flag interno posted).
+  const [postFilter, setPostFilter] = useState<'todas' | 'con' | 'sin'>('todas');
   // Filtro Formato (multiselect) — aplica en TODAS las pestañas. Vacío = todos.
   const [formatoFilter, setFormatoFilter] = useState<string[]>([]);
   const [showFormatoPopup, setShowFormatoPopup] = useState(false);
   const [formatoSearch, setFormatoSearch] = useState('');
   // Ocupación: 'vendido' (default = lo que ya está en campañas), 'disponible'
-  // (inventario libre/reservado) o 'todo' (ambos). El filtro de APS
-  // solo tiene sentido con 'vendido' (vive en las reservas ya vendidas).
+  // (inventario libre/reservado) o 'todo' (ambos). Los filtros de APS
+  // y Facturado solo tienen sentido con 'vendido' (viven en las reservas ya vendidas).
   const [ocupacionFilter, setOcupacionFilter] = useState<'vendido' | 'disponible' | 'todo'>('vendido');
   const ocupacionSoloVendido = ocupacionFilter === 'vendido';
   // Cambiar de ocupación resetea los filtros que dependen de la venta para que no
@@ -547,6 +549,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     setOcupacionFilter(v);
     if (v !== 'vendido') {
       setApsEspecificoFilter('todas');
+      setPostFilter('todas');
     }
     setCurrentPage(1);
   };
@@ -873,6 +876,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     } else if (apsEspecificoFilter === 'sin') {
       items = items.filter(item => item.aps_especifico === null || item.aps_especifico === '');
     }
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
+    }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
     }
@@ -920,7 +928,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
+  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
 
   // Filtered Ocupacion Digital data (CAT only digital items)
   const filteredOcupacionDigitalData = useMemo(() => {
@@ -944,6 +952,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
       items = items.filter(item => item.aps_especifico !== null && item.aps_especifico !== '');
     } else if (apsEspecificoFilter === 'sin') {
       items = items.filter(item => item.aps_especifico === null || item.aps_especifico === '');
+    }
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
     }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
@@ -994,7 +1007,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
+  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
 
   // Filtered UDC data (aeropuerto AICM). Mismo pipeline que Ocupación Digital
   // pero SOLO filas UDC. La zona se deriva del ItemCode al render/export.
@@ -1012,6 +1025,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
       items = items.filter(item => item.aps_especifico !== null && item.aps_especifico !== '');
     } else if (apsEspecificoFilter === 'sin') {
       items = items.filter(item => item.aps_especifico === null || item.aps_especifico === '');
+    }
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
     }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
@@ -1061,7 +1079,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
+  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
 
   // Filter Ocupacion UN+ data: solo gran formato (mi macro, kioscos, boleros,
   // bajo puentes, puentes peatonales) Y solo periodos mensuales.
@@ -1078,6 +1096,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
       items = items.filter(item => item.aps_especifico !== null && item.aps_especifico !== '');
     } else if (apsEspecificoFilter === 'sin') {
       items = items.filter(item => item.aps_especifico === null || item.aps_especifico === '');
+    }
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
     }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
@@ -1140,7 +1163,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
+  }, [catData, selectedCatorcenas, fechaInicio, fechaFin, catFilters, catSortField, catSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchCAT]);
 
   // Group CAT data
   const getCATGroupValue = (item: OrdenMontajeCAT, field: CATGroupByField): string => {
@@ -1202,6 +1225,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
       items = items.filter(matchesSearchINVIAN);
     }
 
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
+    }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
     }
@@ -1256,7 +1284,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [invianData, selectedCatorcenas, fechaInicio, fechaFin, invianFilters, invianSortField, invianSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchINVIAN]);
+  }, [invianData, selectedCatorcenas, fechaInicio, fechaFin, invianFilters, invianSortField, invianSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchINVIAN]);
 
   // Group INVIAN data
   const getINVIANGroupValue = (item: OrdenMontajeINVIAN, field: INVIANGroupByField): string => {
@@ -1290,6 +1318,11 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
       items = items.filter(matchesSearchINVIAN);
     }
 
+    if (postFilter === 'con') {
+      items = items.filter(item => item.posted === true);
+    } else if (postFilter === 'sin') {
+      items = items.filter(item => item.posted !== true);
+    }
     if (formatoFilter.length > 0) {
       items = items.filter(item => formatoFilter.includes(formatoDeFila(item)));
     }
@@ -1340,7 +1373,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     }
 
     return items;
-  }, [invianData, selectedCatorcenas, fechaInicio, fechaFin, invianFilters, invianSortField, invianSortDirection, apsEspecificoFilter, formatoFilter, allSearchTerms, matchesSearchINVIAN]);
+  }, [invianData, selectedCatorcenas, fechaInicio, fechaFin, invianFilters, invianSortField, invianSortDirection, apsEspecificoFilter, postFilter, formatoFilter, allSearchTerms, matchesSearchINVIAN]);
 
   // Group INVIAN Digital data
   const groupedINVIANDigitalData = useMemo(() => {
@@ -1746,6 +1779,8 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
     setInvianFilters([]);
     setInvianGroupings([]);
     setInvianSortField(null);
+    setApsEspecificoFilter('todas');
+    setPostFilter('todas');
     setFormatoFilter([]);
     setCurrentPage(1);
   }, []);
@@ -1760,7 +1795,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
   const currentSortOptions = activeTab === 'cat' || activeTab === 'digital' || activeTab === 'ocupacion-digital' || activeTab === 'udc' ? CAT_SORT_FIELDS : INVIAN_SORT_FIELDS;
   const currentUniqueValues = activeTab === 'cat' || activeTab === 'digital' || activeTab === 'ocupacion-digital' || activeTab === 'udc' ? getCATUniqueValues : activeTab === 'invian-digital' ? getINVIANDigitalUniqueValues : getINVIANUniqueValues;
 
-  const hasActiveFilters = currentFilters.length > 0 || currentGroupings.length > 0 || currentSortField !== null || selectedCatorcenas.length > 0 || fechaInicio || fechaFin || apsEspecificoFilter !== 'todas' || ocupacionFilter !== 'vendido' || formatoFilter.length > 0;
+  const hasActiveFilters = currentFilters.length > 0 || currentGroupings.length > 0 || currentSortField !== null || selectedCatorcenas.length > 0 || fechaInicio || fechaFin || apsEspecificoFilter !== 'todas' || postFilter !== 'todas' || ocupacionFilter !== 'vendido' || formatoFilter.length > 0;
 
   if (!isOpen) return null;
 
@@ -1906,7 +1941,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                 Filtros
                 {hasActiveFilters && (
                   <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/20 text-[10px]">
-                    {(selectedCatorcenas.length > 0 ? 1 : 0) + (fechaInicio || fechaFin ? 1 : 0) +(ocupacionFilter !== 'vendido' ? 1 : 0) + (apsEspecificoFilter !== 'todas' ? 1 : 0) + (formatoFilter.length > 0 ? 1 : 0) + currentFilters.length + currentGroupings.length + (currentSortField ? 1 : 0)}
+                    {(selectedCatorcenas.length > 0 ? 1 : 0) + (fechaInicio || fechaFin ? 1 : 0) +(ocupacionFilter !== 'vendido' ? 1 : 0) + (apsEspecificoFilter !== 'todas' ? 1 : 0) + (postFilter !== 'todas' ? 1 : 0) + (formatoFilter.length > 0 ? 1 : 0) + currentFilters.length + currentGroupings.length + (currentSortField ? 1 : 0)}
                   </span>
                 )}
               </button>
@@ -1946,7 +1981,7 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                       </div>
                       <p className="text-[10px] text-zinc-500 mt-1.5 leading-snug">
                         {ocupacionSoloVendido
-                          ? 'Muestra lo que ya está en campañas (vendido). El filtro de ODC aplica aquí.'
+                          ? 'Muestra lo que ya está en campañas (vendido). Los filtros de ODC y Facturado aplican aquí.'
                           : 'Incluye inventario libre/reservado del período. La columna Estado muestra RESERVADO / DISPONIBLE.'}
                       </p>
                       {PERIODOS_LIBRES && !ocupacionSoloVendido && !(fechaInicio && fechaFin) && (
@@ -2018,6 +2053,29 @@ export function OrdenesMontajeModal({ isOpen, onClose, canExport = true }: Orden
                             }`}
                           >
                             {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Con ODC' : 'Sin ODC'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Facturado */}
+                    <div className={ocupacionSoloVendido ? '' : 'opacity-40 pointer-events-none'}>
+                      <label className="text-xs font-medium text-zinc-400 mb-2 block">
+                        Facturado {!ocupacionSoloVendido && <span className="text-[10px] text-zinc-500">(solo en Vendido)</span>}
+                      </label>
+                      <div className="flex gap-2">
+                        {(['todas', 'con', 'sin'] as const).map(opt => (
+                          <button
+                            key={opt}
+                            disabled={!ocupacionSoloVendido}
+                            onClick={() => setPostFilter(opt)}
+                            className={`flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                              postFilter === opt
+                                ? 'bg-purple-600 text-white border border-purple-500'
+                                : 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700'
+                            }`}
+                          >
+                            {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Facturado' : 'No facturado'}
                           </button>
                         ))}
                       </div>

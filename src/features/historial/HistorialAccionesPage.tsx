@@ -205,8 +205,26 @@ function CampoDetalle({ label, isDark, children }: { label: string; isDark: bool
   );
 }
 
+/** Claves internas cuyo nombre ya no es el término vigente. */
+const CLAVE_LABEL: Record<string, string> = {
+  aps: 'ODC',
+  apsPosteados: 'ODC facturadas',
+  totalApsPosteados: 'Total de ODC facturadas',
+  postedAps: 'ODC facturadas',
+  prefacturaAps: 'ODC en prefactura',
+  yaEstabaPosteado: 'Ya estaba facturado',
+  apsCancelados: 'ODC canceladas',
+  totalApsCancelados: 'Total de ODC canceladas',
+};
+
+const ORIGEN_LABEL: Record<string, string> = {
+  campana_sap: 'Facturado de campaña',
+  desposteo: 'Cancelación de facturado',
+};
+
 /** 'reservas_liberadas' -> 'Reservas liberadas'; 'nombreArte' -> 'Nombre Arte'. */
 function humanizarClave(k: string): string {
+  if (CLAVE_LABEL[k]) return CLAVE_LABEL[k];
   const t = k.replace(/_/g, ' ').replace(/([a-z0-9])([A-ZÁÉÍÓÚÑ])/g, '$1 $2').trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
@@ -399,9 +417,9 @@ export function HistorialAccionesPage() {
         'Etapa': etapasMap.get(e.etapa)?.label ?? '',
         'Módulo': modulosMap.get(e.modulo)?.label ?? e.modulo,
         'Tipo de acción': categoriasMap.get(e.categoria)?.label ?? e.categoria,
-        'Expediente': e.tipo,
+        'Expediente': etiquetarEstatusEnTexto(e.tipo),
         'Ref ID': e.ref_id || '',
-        'Acción': e.accion,
+        'Acción': etiquetarEstatusEnTexto(e.accion),
         'Detalles': formatDetalles(e.detalles),
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
@@ -536,7 +554,7 @@ export function HistorialAccionesPage() {
         />
       </td>
       <td className={`px-5 py-3 text-sm font-mono ${headerText}`}>{entry.ref_id || '-'}</td>
-      <td className={`px-5 py-3 text-sm ${headerText}`}>{entry.accion}</td>
+      <td className={`px-5 py-3 text-sm ${headerText}`}>{etiquetarEstatusEnTexto(entry.accion)}</td>
       <td className="px-5 py-3 text-center">
         {entry.detalles ? (
           <button onClick={() => { setVerJson(false); setDetalleModal(entry); }} className={`p-1.5 rounded-lg transition-colors ${isDark ? 'hover:bg-zinc-700 text-zinc-400 hover:text-white' : 'hover:bg-gray-200 text-gray-400 hover:text-gray-700'}`} title="Ver detalle">
@@ -892,7 +910,7 @@ export function HistorialAccionesPage() {
                     modulos={modulosMap} categorias={categoriasMap} isDark={isDark}
                   />
                   <span className={`text-xs ${subText}`}>
-                    {detalleModal.tipo}{detalleModal.ref_id ? ` #${detalleModal.ref_id}` : ''}
+                    {etiquetarEstatusEnTexto(detalleModal.tipo)}{detalleModal.ref_id ? ` #${detalleModal.ref_id}` : ''}
                   </span>
                 </div>
               </div>
@@ -913,7 +931,7 @@ export function HistorialAccionesPage() {
             </div>
 
             <div className="px-6 py-4 space-y-4">
-              <Campo label="Acción">{detalleModal.accion}</Campo>
+              <Campo label="Acción">{etiquetarEstatusEnTexto(detalleModal.accion)}</Campo>
 
               {verJson && (
                 <pre className={`text-[11px] p-3 rounded-lg overflow-x-auto whitespace-pre-wrap break-all ${isDark ? 'bg-zinc-950 text-zinc-300' : 'bg-gray-50 text-gray-700'}`}>
@@ -922,7 +940,7 @@ export function HistorialAccionesPage() {
               )}
 
               {/* Detalles en texto plano: addNota y registros anteriores al JSON. */}
-              {!obj && raw && <Campo label="Detalles">{raw}</Campo>}
+              {!obj && raw && <Campo label="Detalles">{etiquetarEstatusEnTexto(raw)}</Campo>}
               {!raw && <p className={`text-sm ${subText}`}>Sin detalles</p>}
 
               {obj && (
@@ -931,7 +949,7 @@ export function HistorialAccionesPage() {
                     <div className={`flex flex-wrap gap-6 p-3 rounded-lg ${isDark ? 'bg-zinc-800/50' : 'bg-gray-50'}`}>
                       {!!obj.usuario && <Campo label="Usuario">{formatValue(obj.usuario)}</Campo>}
                       {!!obj.usuarioRol && <Campo label="Rol">{formatValue(obj.usuarioRol)}</Campo>}
-                      {!!obj.origen && <Campo label="Origen">{formatValue(obj.origen)}</Campo>}
+                      {!!obj.origen && <Campo label="Origen">{ORIGEN_LABEL[formatValue(obj.origen)] ?? formatValue(obj.origen)}</Campo>}
                     </div>
                   )}
 

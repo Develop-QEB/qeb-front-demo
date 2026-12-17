@@ -38,6 +38,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../lib/api';
 import { Header } from '../../components/layout/Header';
 import { Skeleton } from '../../components/ui/skeleton';
+import { PosteoStatsCard } from '../../components/PosteoStatsCard';
 import { formatMoneyMXN } from '../../lib/utils';
 import { useThemeStore } from '../../store/themeStore';
 import { Button } from '../../components/ui/button';
@@ -2130,6 +2131,36 @@ export function DashboardPage() {
     return filterOptions.catorcenas.find(c => c.id === filters.catorcena_id) || null;
   }, [filters.catorcena_id, filterOptions]);
 
+  // Avance de lo facturado: mismo periodo y filtros de inventario que los KPIs.
+  // Al filtrar por plaza el back prorratea el monto por caras; el conteo de
+  // circuitos no se parte.
+  const facturadoFilters = useMemo(() => ({
+    estado: filters.estado,
+    ciudad: filters.ciudad,
+    formato: filters.formato,
+    nse: filters.nse,
+    tipo: filters.tipo,
+    ...(filters.catorcena_id
+      ? { catorcena_id: filters.catorcena_id }
+      : { fecha_inicio: filters.fecha_inicio, fecha_fin: filters.fecha_fin }),
+  }), [
+    filters.estado, filters.ciudad, filters.formato, filters.nse, filters.tipo,
+    filters.catorcena_id, filters.fecha_inicio, filters.fecha_fin,
+  ]);
+  const { data: facturadoStats, isLoading: loadingFacturado } = useQuery({
+    queryKey: ['dashboard', 'posteo-stats', facturadoFilters],
+    queryFn: () => dashboardService.getPosteoStats(facturadoFilters),
+    enabled: periodoListo,
+  });
+  const facturadoPeriodoLabel = useMemo(() => {
+    if (filters.fecha_inicio && filters.fecha_fin) {
+      // timeZone UTC: 'YYYY-MM-DD' se parsea como medianoche UTC.
+      const fmt = (d: string) => new Date(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      return `${fmt(filters.fecha_inicio)} – ${fmt(filters.fecha_fin)}`;
+    }
+    return filteredCatorcena ? `Cat. ${filteredCatorcena.numero} / ${filteredCatorcena.ano}` : null;
+  }, [filters.fecha_inicio, filters.fecha_fin, filteredCatorcena]);
+
   const graficas = useMemo(() => activeEstatus !== 'total' && estatusStats ? estatusStats.graficas : stats?.graficas, [activeEstatus, estatusStats, stats]);
 
   // Base para los % de los KPIs: el total de inventarios con los filtros activos.
@@ -2465,6 +2496,9 @@ export function DashboardPage() {
           />
           <KPICard title="No Disponible" value={stats?.kpis.bloqueados || 0} icon={Lock} color="pink" isActive={activeEstatus === 'Bloqueado'} onClick={() => handleEstatusChange('Bloqueado')} isLoading={loadingStats} total={kpiTotal} />
         </div>
+
+        {/* Facturado: circuitos pendientes por facturar vs facturados */}
+        <PosteoStatsCard data={facturadoStats} isLoading={loadingFacturado} periodoLabel={facturadoPeriodoLabel} collapseKey="dashboard" />
 
         {/* Charts Row 1 */}
         {(loadingEstatus || loadingInventory) && (

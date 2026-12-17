@@ -1214,6 +1214,8 @@ export function CampanasPage() {
 
   // Filtro rápido del versionario (estilo Órdenes de Montaje): APS.
   const [apsFilter, setApsFilter] = useState<'todas' | 'con' | 'sin'>('todas');
+  // Facturado / no facturado (flag interno has_post).
+  const [postFilter, setPostFilter] = useState<'todas' | 'con' | 'sin'>('todas');
 
   // Estados para filtros expandibles
   const [showFilters, setShowFilters] = useState(false);
@@ -1653,6 +1655,7 @@ export function CampanasPage() {
         conAps,
         sinAps,
         montoTotal: idsStatsData?.montoTotal ?? 0,
+        posteo: idsStatsData?.posteo ?? { pendientes: { count: 0, monto: 0 }, posteadas: { count: 0, monto: 0 }, total: { count: 0, monto: 0 } },
       };
     }
     return statsData || null;
@@ -2226,7 +2229,7 @@ export function CampanasPage() {
   const displayedCampanasPorCatorcena = useMemo(() => {
     const etapaFilters = advancedFilters.filter(f => f.field === 'etapa' && f.value);
 
-    const hasQuickFilter = apsFilter !== 'todas';
+    const hasQuickFilter = apsFilter !== 'todas' || postFilter !== 'todas';
 
     if (etapaFilters.length === 0 && !hasQuickFilter) return campanasPorCatorcena;
 
@@ -2237,6 +2240,8 @@ export function CampanasPage() {
       const tieneAps = !!c.has_aps;
       if (apsFilter === 'con' && !tieneAps) return false;
       if (apsFilter === 'sin' && tieneAps) return false;
+      if (postFilter === 'con' && !c.has_post) return false;
+      if (postFilter === 'sin' && c.has_post) return false;
       return true;
     };
 
@@ -2273,7 +2278,7 @@ export function CampanasPage() {
         return { ...g, campanas: filteredCampanas };
       })
       .filter(g => g.campanas.length > 0);
-  }, [campanasPorCatorcena, advancedFilters, campanaInventarios, itemMatchesCatorcena, apsFilter]);
+  }, [campanasPorCatorcena, advancedFilters, campanaInventarios, itemMatchesCatorcena, apsFilter, postFilter]);
 
   // Campañas únicas en los grupos de catorcena visibles
   const uniqueCampsInCatorcenaView = useMemo(() => {
@@ -2430,7 +2435,7 @@ export function CampanasPage() {
     };
 
     // Construir resultado: primero los con APS (ordenados desc), luego los sin APS
-    const resultado: { aps: number | null; totalItems: number; grupos: { key: string; grupoId: number | null; articulo: string | null; items: InventarioConAPS[] }[] }[] = [];
+    const resultado: { aps: number | null; totalItems: number; posted: boolean; grupos: { key: string; grupoId: number | null; articulo: string | null; items: InventarioConAPS[] }[] }[] = [];
 
     // Agregar los que tienen APS (ordenados descendente).
     Object.entries(conAPS)
@@ -2439,6 +2444,7 @@ export function CampanasPage() {
         resultado.push({
           aps: Number(apsValue),
           totalItems: items.length,
+          posted: items.length > 0 && items.every(it => it.posted === true),
           grupos: agruparPorGrupo(items)
         });
       });
@@ -2448,6 +2454,7 @@ export function CampanasPage() {
       resultado.push({
         aps: null, // null indica "Sin APS"
         totalItems: sinAPS.length,
+        posted: false,
         grupos: agruparPorGrupo(sinAPS)
       });
     }
@@ -2456,7 +2463,7 @@ export function CampanasPage() {
   };
 
   const hasPeriodFilter = yearInicio !== undefined && yearFin !== undefined;
-  const hasActiveFilters = !!(statusSel.length > 0 || hasPeriodFilter || activeGroupings.length > 0 || searchTags.length > 0 || selectedCatorcenaInicio || advancedFilters.length > 0 || ordenRapido !== ordenDefaultVista || soloIncompletos || apsFilter !== 'todas');
+  const hasActiveFilters = !!(statusSel.length > 0 || hasPeriodFilter || activeGroupings.length > 0 || searchTags.length > 0 || selectedCatorcenaInicio || advancedFilters.length > 0 || ordenRapido !== ordenDefaultVista || soloIncompletos || apsFilter !== 'todas' || postFilter !== 'todas');
 
   // Get unique values for each field (for advanced filter dropdowns).
   // Solo se calcula cuando el panel de filtros avanzados está abierto: evita
@@ -2527,8 +2534,8 @@ export function CampanasPage() {
   const filtrosSnapshot = useMemo<FiltrosDatos>(() => ({
     statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin,
     historialFilter, cambiosSeleccion, activeGroupings,
-    advancedFilters, searchTags, apsFilter, selectedCatorcenaInicio,
-  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, historialFilter, cambiosSeleccion, activeGroupings, advancedFilters, searchTags, apsFilter, selectedCatorcenaInicio]);
+    advancedFilters, searchTags, apsFilter, postFilter, selectedCatorcenaInicio,
+  }), [statusSel, tipoPeriodo, yearInicio, yearFin, catorcenaInicio, catorcenaFin, fechaInicio, fechaFin, historialFilter, cambiosSeleccion, activeGroupings, advancedFilters, searchTags, apsFilter, postFilter, selectedCatorcenaInicio]);
   const aplicarFiltrosGuardados = useCallback((d: FiltrosDatos) => {
     setStatusSel(leerStrings(d.statusSel));
     // PERIODOS_LIBRES: el filtro de periodo va por fechas; tipo de
@@ -2552,6 +2559,7 @@ export function CampanasPage() {
     setAdvancedFilters(leerCondiciones<AdvancedFilterCondition>(d.advancedFilters));
     setSearchTags(leerStrings(d.searchTags));
     setApsFilter(leerEnum(d.apsFilter, ['todas', 'con', 'sin'] as const, 'todas'));
+    setPostFilter(leerEnum(d.postFilter, ['todas', 'con', 'sin'] as const, 'todas'));
     setSelectedCatorcenaInicio(PERIODOS_LIBRES ? '' : leerString(d.selectedCatorcenaInicio));
     setSearchInput('');
     setExpandedGroups(new Set());
@@ -2579,6 +2587,7 @@ export function CampanasPage() {
     setExpandedGroups(new Set());
     setAdvancedFilters([]);
     setApsFilter('todas');
+    setPostFilter('todas');
     setPage(1);
   };
 
@@ -3446,9 +3455,10 @@ export function CampanasPage() {
           </div>
         </div>
 
-        {/* Segunda fila: inversión total del universo listado. Es la misma suma
-            que la columna Inversión, con o sin filtro. */}
+        {/* Segunda fila: inversión total del universo listado (la misma suma
+            que la columna Inversión) + avance de lo facturado de sus circuitos. */}
         <PosteoStatsCard
+          data={effectiveStats?.posteo}
           isLoading={isLoadingInversion}
           periodoLabel={inversionPeriodoLabel}
           inversionTotal={effectiveStats?.montoTotal ?? 0}
@@ -3604,7 +3614,7 @@ export function CampanasPage() {
               <div className={`flex flex-wrap items-center gap-2 pt-3 border-t ${isDark ? 'border-zinc-800/50' : 'border-gray-200'} relative z-50`}>
                 {/* Filtro rápido APS (solo en Versionario) — botón + popover */}
                 {activeView === 'catorcena' && (() => {
-                  const quickActive = apsFilter !== 'todas';
+                  const quickActive = apsFilter !== 'todas' || postFilter !== 'todas';
                   return (
                     <div className="relative">
                       <button
@@ -3614,7 +3624,7 @@ export function CampanasPage() {
                             ? 'bg-purple-600 text-white'
                             : isDark ? 'bg-purple-900/50 hover:bg-purple-900/70 border border-purple-500/30 text-purple-300' : 'bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700'
                         }`}
-                        title="Filtros rápidos: ODC"
+                        title="Filtros rápidos: ODC / Facturado"
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Rápidos</span>
@@ -3647,9 +3657,27 @@ export function CampanasPage() {
                                 ))}
                               </div>
                             </div>
+                            <div>
+                              <label className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-gray-500'} mb-2 block`}>Facturado</label>
+                              <div className="flex gap-2">
+                                {(['todas', 'con', 'sin'] as const).map(opt => (
+                                  <button
+                                    key={opt}
+                                    onClick={() => setPostFilter(opt)}
+                                    className={`flex-1 px-2 py-2 rounded-lg text-xs font-medium transition-colors ${
+                                      postFilter === opt
+                                        ? 'bg-purple-600 text-white border border-purple-500'
+                                        : isDark ? 'bg-zinc-800 text-zinc-300 border border-zinc-700 hover:bg-zinc-700' : 'bg-gray-100 text-gray-600 border border-gray-200 hover:bg-gray-200'
+                                    }`}
+                                  >
+                                    {opt === 'todas' ? 'Todas' : opt === 'con' ? 'Facturado' : 'No facturado'}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
                             {quickActive && (
                               <button
-                                onClick={() => setApsFilter('todas')}
+                                onClick={() => { setApsFilter('todas'); setPostFilter('todas'); }}
                                 className={`w-full px-3 py-2 rounded-lg text-xs font-medium ${isDark ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 border border-zinc-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 border border-gray-200'} transition-colors`}
                               >
                                 Limpiar filtros rápidos
@@ -4445,6 +4473,11 @@ export function CampanasPage() {
                                         <Package className={`h-3 w-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                                         <span className={`text-xs ${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{apsGroup.aps ? `ODC ${apsGroup.aps}` : 'Sin ODC'}</span>
                                         <span className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>{apsGroup.totalItems} ubicaciones</span>
+                                        {apsGroup.posted && (
+                                          <span className={`px-2 py-0.5 rounded-full text-[10px] ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'} border border-sky-500/30 flex items-center gap-1`}>
+                                            <Check className="h-3 w-3" /> Facturado
+                                          </span>
+                                        )}
                                       </button>
                                       {isAPSExpanded && (
                                         <div className={`px-3 py-2 space-y-1 ${isDark ? 'bg-zinc-900/50' : 'bg-white'}`}>

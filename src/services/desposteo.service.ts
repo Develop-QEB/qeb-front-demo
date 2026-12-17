@@ -147,10 +147,10 @@ export const desposteoService = {
   async solicitar(input: { campania_id: number; aps: number; nota: string }): Promise<DesposteoSolicitud> {
     try {
       const { data } = await api.post('/desposteo/solicitar', input);
-      if (!data.success) throw new Error(data.error || 'Error al solicitar desposteo');
+      if (!data.success) throw new Error(data.error || 'Error al solicitar la cancelación de facturado');
       return data.data as DesposteoSolicitud;
     } catch (err) {
-      throw extractApiError(err, 'Error al solicitar desposteo');
+      throw extractApiError(err, 'Error al solicitar la cancelación de facturado');
     }
   },
 
@@ -164,7 +164,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al listar');
       return data.data as DesposteoSolicitud[];
     } catch (err) {
-      throw extractApiError(err, 'Error al listar solicitudes de desposteo');
+      throw extractApiError(err, 'Error al listar solicitudes de cancelación de facturado');
     }
   },
 
@@ -174,7 +174,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al obtener detalle');
       return data.data as DesposteoDetalle;
     } catch (err) {
-      throw extractApiError(err, 'Error al obtener detalle de desposteo');
+      throw extractApiError(err, 'Error al obtener detalle de cancelación de facturado');
     }
   },
 
@@ -214,7 +214,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al verificar');
       return data.data as VerificarResult;
     } catch (err) {
-      throw extractApiError(err, 'Error al verificar autorizacion de desposteo');
+      throw extractApiError(err, 'Error al verificar autorizacion de cancelación de facturado');
     }
   },
 
@@ -244,7 +244,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al aprobar');
       return data.data as DesposteoSolicitud;
     } catch (err) {
-      throw extractApiError(err, 'Error al aprobar desposteo');
+      throw extractApiError(err, 'Error al aprobar la cancelación de facturado');
     }
   },
 
@@ -254,7 +254,7 @@ export const desposteoService = {
       if (!data.success) throw new Error(data.error || 'Error al rechazar');
       return data.data as DesposteoSolicitud;
     } catch (err) {
-      throw extractApiError(err, 'Error al rechazar desposteo');
+      throw extractApiError(err, 'Error al rechazar la cancelación de facturado');
     }
   },
 };

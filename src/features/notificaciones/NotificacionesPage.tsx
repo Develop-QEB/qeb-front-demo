@@ -3139,7 +3139,7 @@ function TaskDrawer({
               className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all hover:scale-[1.02] active:scale-[0.98] bg-gradient-to-r from-rose-500 to-red-500 text-white hover:from-rose-400 hover:to-red-400 shadow-lg shadow-rose-500/20"
             >
               <Ban className="h-4 w-4" />
-              {tarea.tipo === 'Filtro Desposteo' ? 'Revisar y dar check' : 'Revisar y autorizar desposteo'}
+              {tarea.tipo === 'Filtro Desposteo' ? 'Revisar y dar check' : 'Revisar y autorizar cancelación'}
             </button>
           )}
           {esDesposteoTask && onOpenDesposteoModal && tarea.estatus !== 'Pendiente' && (
@@ -3148,7 +3148,7 @@ function TaskDrawer({
               className={`mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${isDark ? 'bg-zinc-700 text-zinc-200 hover:bg-zinc-600' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
             >
               <Ban className="h-4 w-4" />
-              Ver desposteo
+              Ver cancelación de facturado
             </button>
           )}
 
