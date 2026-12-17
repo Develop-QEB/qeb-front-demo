@@ -1,5 +1,6 @@
 import api from '../lib/api';
 import { PERIODOS_LIBRES } from '../config/featureFlags';
+import type { PosteoStats } from '../types';
 
 export interface DashboardKPIs {
   total: number;
@@ -220,6 +221,22 @@ class DashboardService {
 
   async getTopClientes(): Promise<TopCliente[]> {
     const response = await api.get('/dashboard/top-clientes');
+    return response.data.data;
+  }
+
+  /** Avance de lo facturado por circuito (endpoint interno: posteo-stats). */
+  async getPosteoStats(filters?: DashboardFilters): Promise<PosteoStats> {
+    const params = new URLSearchParams();
+    appendMulti(params, 'estado', filters?.estado);
+    appendMulti(params, 'ciudad', filters?.ciudad);
+    appendMulti(params, 'formato', filters?.formato);
+    appendMulti(params, 'nse', filters?.nse);
+    appendMulti(params, 'tipo', filters?.tipo);
+    if (filters?.catorcena_id) params.append('catorcena_id', filters.catorcena_id.toString());
+    if (filters?.fecha_inicio) params.append('fecha_inicio', filters.fecha_inicio);
+    if (filters?.fecha_fin) params.append('fecha_fin', filters.fecha_fin);
+    const queryString = params.toString();
+    const response = await api.get(`/dashboard/posteo-stats${queryString ? `?${queryString}` : ''}`);
     return response.data.data;
   }
 

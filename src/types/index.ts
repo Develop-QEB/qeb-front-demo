@@ -387,8 +387,8 @@ export interface Campana {
   catorcena_fin_anio: number | null;
   tipo_periodo: string | null;
   has_aps: boolean | number | null;
-  // true/1 si la campaña se marcó como enviada completa a SAP (posted_to_sap=1).
-  // Lo calcula el backend en getAll para el filtro rápido "Con/Sin POST".
+  // true/1 si la campaña se marcó como facturada completa (posted_to_sap=1).
+  // Lo calcula el backend en getAll para el filtro rápido "Facturado / No facturado".
   // undefined = backend aún no lo manda (el filtro POST se ignora en ese caso).
   has_post?: boolean | number | null;
   reservas_count?: number | null;
@@ -417,7 +417,7 @@ export interface PosteoBucket {
   monto: number;
 }
 
-/** Estado de POST a SAP a nivel circuito (misma forma que /dashboard/posteo-stats). */
+/** Avance de facturado a nivel circuito (misma forma que /dashboard/posteo-stats). */
 export interface PosteoStats {
   pendientes: PosteoBucket;
   posteadas: PosteoBucket;
@@ -433,7 +433,7 @@ export interface CampanaStats {
   sinAps: number;
   /** Suma de la inversión de las campañas del universo (misma fórmula que la columna Inversión). */
   montoTotal: number;
-  /** Estado de POST a SAP de los circuitos de esas campañas. */
+  /** Avance de facturado de los circuitos de esas campañas. */
   posteo: PosteoStats;
 }
 

@@ -937,7 +937,7 @@ export function VersionarioArtesPreviewModal({ isOpen, onClose, preview, isLoadi
       rows = rows.filter(r => !r.apsQebId || r.apsQebId === '' || r.apsQebId === 0);
     }
 
-    // Filtro Con/Sin POST
+    // Filtro Facturado / No facturado
     if (filterPost === 'con_post') {
       rows = rows.filter(r => r.posted);
     } else if (filterPost === 'sin_post') {
@@ -1170,7 +1170,7 @@ export function VersionarioArtesPreviewModal({ isOpen, onClose, preview, isLoadi
                 Sin ODC
               </button>
             </div>
-            {/* Filtro Con/Sin POST */}
+            {/* Filtro Facturado / No facturado */}
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setFilterPost(filterPost === 'con_post' ? '' : 'con_post')}
@@ -1180,7 +1180,7 @@ export function VersionarioArtesPreviewModal({ isOpen, onClose, preview, isLoadi
                     : isDark ? 'bg-zinc-800/80 text-zinc-400 border border-zinc-700/50 hover:border-zinc-600' : 'bg-gray-100 text-gray-500 border border-gray-200 hover:border-gray-300'
                 }`}
               >
-                Con POST
+                Facturado
               </button>
               <button
                 onClick={() => setFilterPost(filterPost === 'sin_post' ? '' : 'sin_post')}
@@ -1190,7 +1190,7 @@ export function VersionarioArtesPreviewModal({ isOpen, onClose, preview, isLoadi
                     : isDark ? 'bg-zinc-800/80 text-zinc-400 border border-zinc-700/50 hover:border-zinc-600' : 'bg-gray-100 text-gray-500 border border-gray-200 hover:border-gray-300'
                 }`}
               >
-                Sin POST
+                No facturado
               </button>
             </div>
             {activeFilterCount > 0 && (

@@ -2491,7 +2491,7 @@ export function CampanaDetailPage() {
                     <div className={`flex-shrink-0 w-2 h-2 rounded-full mt-1.5 ${dotColor}`} />
                     <div className="flex-1 min-w-0">
                       <span className={`text-sm ${isDark ? 'text-zinc-200' : 'text-gray-800'}`}>
-                        {item.accion}
+                        {etiquetarEstatusEnTexto(item.accion)}
                       </span>
                       {isAuthEntry && parsedDetalles ? (
                         <div className="mt-0.5">

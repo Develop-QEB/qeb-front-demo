@@ -149,10 +149,10 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
 
   if (!isOpen) return null;
 
-  const titulo = modo === 'solicitar' ? 'Solicitar quitar posteo'
-    : modo === 'filtro' ? 'Filtro gerente comercial — Desposteo'
-    : modo === 'facturacion' ? 'Autorizar desposteo — Facturacion'
-    : 'Detalle desposteo';
+  const titulo = modo === 'solicitar' ? 'Solicitar cancelación de facturado'
+    : modo === 'filtro' ? 'Filtro gerente comercial — Cancelación de facturado'
+    : modo === 'facturacion' ? 'Autorizar cancelación de facturado — Facturación'
+    : 'Detalle de cancelación de facturado';
 
   const labelCls = `text-xs font-medium mb-1 block ${isDark ? 'text-zinc-400' : 'text-gray-500'}`;
   const textareaCls = `w-full rounded-lg border px-3 py-2 text-sm resize-none ${
@@ -215,7 +215,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
             </div>
           )}
 
-          {/* Datos del posteo a cancelar — snapshot resumido + desglose vivo */}
+          {/* Datos de lo facturado a cancelar — snapshot resumido + desglose vivo */}
           {(snapshot || desglose) && (
             <div className={`rounded-lg border ${isDark ? 'border-zinc-800 bg-zinc-800/40' : 'border-gray-200 bg-gray-50'}`}>
               <button
@@ -224,7 +224,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
                 className={`w-full flex items-center justify-between px-3 py-2 text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-gray-700'}`}
               >
                 <span className="flex items-center gap-2">
-                  <ClipboardList className="h-3.5 w-3.5" /> Datos del posteo a cancelar
+                  <ClipboardList className="h-3.5 w-3.5" /> Datos de lo facturado a cancelar
                 </span>
                 {detallesVisible ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               </button>
@@ -271,7 +271,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
             <div className={`pt-3 border-t ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
               <label className={labelCls}>
                 {modo === 'solicitar'
-                  ? 'Nota inicial (obligatoria) — explica por que necesitas quitar el posteo'
+                  ? 'Nota inicial (obligatoria) — explica por que necesitas cancelar lo facturado'
                   : (modo === 'filtro' || modo === 'facturacion')
                     ? 'Nota (obligatoria si rechazas, opcional si apruebas)'
                     : 'Nota'}
@@ -281,7 +281,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
                 value={nota}
                 onChange={e => setNota(e.target.value)}
                 className={textareaCls}
-                placeholder={modo === 'solicitar' ? 'Motivo del desposteo...' : 'Comentario para el hilo...'}
+                placeholder={modo === 'solicitar' ? 'Motivo de la cancelación...' : 'Comentario para el hilo...'}
                 disabled={anyPending}
               />
 
@@ -301,7 +301,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
                     className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
                   >
                     {solicitarMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    Solicitar desposteo
+                    Solicitar cancelación
                   </button>
                 )}
                 {modo === 'filtro' && solicitud?.estatus === 'solicitado' && (
@@ -344,7 +344,7 @@ export function DesposteoModal({ isOpen, onClose, modo, campaniaId, aps, solicit
                       className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
                     >
                       {factApruebaMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                      Aprobar desposteo
+                      Aprobar cancelación
                     </button>
                   </>
                 )}
@@ -411,7 +411,7 @@ function SnapshotView({ snapshot, isDark }: { snapshot: SnapshotAPS; isDark: boo
       {snapshot.razon_social && kv('Razon social', snapshot.razon_social)}
       {snapshot.cliente_nombre && kv('Cliente', snapshot.cliente_nombre)}
       {kv('Monto estimado', <span className="font-semibold">{fmtMoney(snapshot.monto_estimado || 0)}</span>)}
-      {snapshot.posted_at && kv('Posteado', new Date(snapshot.posted_at).toLocaleString('es-MX'))}
+      {snapshot.posted_at && kv('Facturado', new Date(snapshot.posted_at).toLocaleString('es-MX'))}
     </div>
   );
 }
@@ -436,7 +436,7 @@ function DesgloseView({ desglose, isDark }: { desglose: DesgloseAps; isDark: boo
         {desglose.cliente_nombre && kv('Cliente', desglose.cliente_nombre)}
         {desglose.cuic != null && kv('ID Cliente', String(desglose.cuic))}
         {desglose.marca && kv('Marca', desglose.marca)}
-        {desglose.posted_at && kv('Posteado', new Date(desglose.posted_at).toLocaleString('es-MX'))}
+        {desglose.posted_at && kv('Facturado', new Date(desglose.posted_at).toLocaleString('es-MX'))}
         {kv('Total caras', <span className="font-semibold">{desglose.caras_total}</span>)}
         {kv('Inversion total', <span className={`font-semibold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>{fmtMoney(desglose.inversion_total)}</span>)}
       </div>
@@ -494,7 +494,7 @@ function PlazaFormatoCard({ bloque, apsPrincipal, isDark }: {
         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isDark ? 'bg-fuchsia-500/20 text-fuchsia-200' : 'bg-fuchsia-100 text-fuchsia-800'}`}>{bloque.formato}</span>
         <span className={`ml-auto ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>ODC:</span>
         <span className={`font-medium ${isDark ? 'text-zinc-100' : 'text-gray-800'}`}>{apsPrincipal}</span>
-        <span className={`px-1 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-800'}`}>POST</span>
+        <span className={`px-1 py-0.5 rounded text-[9px] font-semibold ${isDark ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-800'}`}>Facturado</span>
       </div>
       <div className="px-2 py-1 space-y-1">
         {bloque.articulos.map(a => (

@@ -514,7 +514,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
           { header: 'Periodo del circuito', key: 'periodo', width: 26 },
           { header: 'Fecha reserva', key: 'fecha_reserva', width: 18 },
           { header: 'ODC', key: 'aps', width: 10 },
-          { header: 'POST', key: 'post', width: 8 },
+          { header: 'Facturado', key: 'post', width: 10 },
           { header: 'Reserva', key: 'reserva', width: 10 },
         ];
         const detHeader = det.getRow(1);
@@ -1270,7 +1270,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                                         <td className="px-2 py-1.5">
                                           {res.aps && res.aps > 0 ? (
                                             <span
-                                              title={res.posted ? 'ODC ya posteada: esta reserva no se toca' : 'Tiene ODC asignada: no se puede borrar'}
+                                              title={res.posted ? 'ODC ya facturada: esta reserva no se toca' : 'Tiene ODC asignada: no se puede borrar'}
                                               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
                                                 res.posted
                                                   ? isDark ? 'bg-red-500/20 text-red-200 border-red-500/40' : 'bg-red-100 text-red-800 border-red-300'
@@ -1278,7 +1278,7 @@ export function AuditoriaConflictosModal({ open, onClose, onOpenEnMatriz, autoIn
                                               }`}
                                             >
                                               <Lock className="h-2.5 w-2.5" />
-                                              #{res.aps}{res.posted ? ' - POST' : ''}
+                                              #{res.aps}{res.posted ? ' - Facturada' : ''}
                                             </span>
                                           ) : (
                                             <span className={isDark ? 'text-zinc-600' : 'text-gray-400'}>-</span>
