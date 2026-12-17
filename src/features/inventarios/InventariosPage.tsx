@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { CargaAudienciaModal } from '../audiencia/CargaAudienciaModal';
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -155,6 +156,7 @@ function FilterChip({ label, options, value, onChange, onClear }: {
 export function InventariosPage() {
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const { user } = useAuthStore();
+  const [cargaAudienciaOpen, setCargaAudienciaOpen] = useState(false);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { analisisId: analisisIdParam } = useParams<{ analisisId?: string }>();
@@ -1139,6 +1141,7 @@ export function InventariosPage() {
   return (
     <div className="min-h-screen">
       <Header title="Inventarios" />
+      {cargaAudienciaOpen && <CargaAudienciaModal isDark={isDark} onClose={() => setCargaAudienciaOpen(false)} />}
 
       <div className="p-6 space-y-5">
         {/* KPI Cards */}
@@ -1298,6 +1301,16 @@ export function InventariosPage() {
                     {selectedRows.size}
                   </span>
                 )}
+              </button>
+
+              {/* Carga masiva de métricas de audiencia (Excel por Código Único) */}
+              <button
+                onClick={() => setCargaAudienciaOpen(true)}
+                title="Cargar impactos, alcance y frecuencia desde Excel por Código Único"
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border transition-all ${isDark ? 'bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border-violet-500/30' : 'bg-violet-50 hover:bg-violet-100 text-violet-700 border-violet-200'}`}
+              >
+                <Upload className="h-4 w-4" />
+                Cargar métricas
               </button>
 
               {/* Análisis ▾ */}

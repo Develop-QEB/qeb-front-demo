@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { AudienciaIcono } from '../audiencia/AudienciaModal';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -1382,7 +1383,13 @@ const PropuestaRow = React.memo(function PropuestaRow({
         })() : <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Sin asignar</span>}
       </td>
       <td className="px-4 py-3">
-        <span className={`font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>{formatCurrency(item.inversion)}</span>
+        <div className="flex items-center gap-1.5">
+          <span className={`font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>{formatCurrency(item.inversion)}</span>
+          {/* Métricas de audiencia: solo con inventario reservado */}
+          <AudienciaIcono tipo="propuesta" id={item.id} isDark={isDark}
+            titulo={`Propuesta #${(item as any).campania_id || item.id} · ${item.campana_nombre || item.nombre_campania || item.marca_nombre || ''}`}
+            activo={Number(item.reservas_validas_total || 0) > 0} />
+        </div>
       </td>
       <td className="px-4 py-3">
         {/* PERIODOS_LIBRES: todo es por fechas (nunca "Cat N / AAAA"). */}

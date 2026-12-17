@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { AudienciaIcono } from '../audiencia/AudienciaModal';
 import { flushSync, createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -1113,9 +1114,15 @@ const CampanaRow = React.memo(function CampanaRow({
       </td>
       {/* Inversión */}
       <td className="px-4 py-3">
-        <span className={`font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
-          {inv > 0 ? formatCurrency(inv) : '-'}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className={`font-medium ${isDark ? 'text-amber-400' : 'text-amber-600'}`}>
+            {inv > 0 ? formatCurrency(inv) : '-'}
+          </span>
+          {/* Métricas de audiencia: solo con inventario reservado (se calculan sobre lo vendido) */}
+          <AudienciaIcono tipo="campania" id={item.id} isDark={isDark}
+            titulo={`Campaña #${item.id} · ${item.nombre || ''}`}
+            activo={Number((item as any).reservas_validas_total || 0) > 0} />
+        </div>
       </td>
       {/* APS */}
       <td className="px-4 py-3 text-center">

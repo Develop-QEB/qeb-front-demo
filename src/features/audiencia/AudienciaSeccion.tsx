@@ -8,7 +8,7 @@ import { fmtCorto, fmtEntero, fmtFrecuencia, LEYENDA_ALCANCE, leyendaFuente } fr
  * desglose por plaza y circuito, y la leyenda de fuente y alcance acumulado.
  * Solo presenta lo que regresa el servicio único (no calcula nada).
  */
-export function AudienciaSeccion({ data, cargando, isDark = false, titulo = 'Audiencia', subtitulo, variante = 'completa', vacio, className = '' }: {
+export function AudienciaSeccion({ data, cargando, isDark = false, titulo = 'Audiencia', subtitulo, variante = 'completa', vacio, className = '', apilado = false }: {
   data: ResultadoAudiencia | null | undefined;
   cargando?: boolean;
   isDark?: boolean;
@@ -18,6 +18,8 @@ export function AudienciaSeccion({ data, cargando, isDark = false, titulo = 'Aud
   variante?: 'completa' | 'compacta';
   vacio?: string;
   className?: string;
+  /** Tablas de desglose una debajo de otra (modales angostos). */
+  apilado?: boolean;
 }) {
   const t = data?.total;
   const sinNada = !t || t.caras_totales === 0;
@@ -63,7 +65,7 @@ export function AudienciaSeccion({ data, cargando, isDark = false, titulo = 'Aud
           </div>
 
           {completa && (data!.por_plaza.length > 1 || data!.por_circuito.length > 0) && (
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div className={`mt-4 grid gap-4 ${apilado ? '' : 'lg:grid-cols-2'}`}>
               {data!.por_plaza.length > 0 && <TablaDesglose titulo="Por plaza" grupos={data!.por_plaza} isDark={isDark} />}
               {data!.por_circuito.length > 0 && <TablaDesglose titulo="Por circuito" grupos={data!.por_circuito} isDark={isDark} />}
             </div>
@@ -88,11 +90,11 @@ function TablaDesglose({ titulo, grupos, isDark }: { titulo: string; grupos: Gru
       <table className="w-full text-xs">
         <thead>
           <tr className={isDark ? 'border-b border-zinc-700' : 'border-b border-zinc-200'}>
-            <th className={`${th} text-left`}>{titulo.replace('Por ', '')}</th>
+            <th className={`${th} text-left`}>{(t => t.charAt(0).toUpperCase() + t.slice(1))(titulo.replace('Por ', ''))}</th>
             <th className={`${th} text-right`}>Impactos</th>
-            <th className={`${th} text-right`}>Alcance acum.</th>
-            <th className={`${th} text-right`}>Frec.</th>
-            <th className={`${th} text-right`}>Con dato</th>
+            <th className={`${th} text-right`}>Alcance acumulado</th>
+            <th className={`${th} text-right`}>Frecuencia</th>
+            <th className={`${th} text-right`}>Caras con dato</th>
           </tr>
         </thead>
         <tbody>

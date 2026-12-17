@@ -1306,6 +1306,26 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
     refetchOnMount: 'always',
   });
 
+  // Audiencia de lo reservado (servicio único): subtotal por circuito y total
+  // de la propuesta. Se recalcula cada vez que cambian las reservas.
+  const firmaReservas = useMemo(
+    () => (existingReservas || []).map(r => r.reserva_id).sort((x, y) => x - y).join(','),
+    [existingReservas],
+  );
+  const { data: audReservada, isFetching: cargandoAudReservada } = useQuery({
+    queryKey: ['propuesta-audiencia-reservada', propuesta.id, firmaReservas],
+    queryFn: () => audienciaService.calcularRegistro('propuesta', propuesta.id),
+    enabled: isOpen && !!propuesta.id && firmaReservas.length > 0,
+    staleTime: 30_000,
+  });
+  const audPorCircuito = useMemo(() => {
+    const m = new Map<string, { impactos: number | null; alcance: number | null; frecuencia: number | null; con: number; tot: number }>();
+    (audReservada?.por_circuito || []).forEach(g => m.set(String(g.clave), {
+      impactos: g.impactos, alcance: g.alcance, frecuencia: g.frecuencia, con: g.caras_con_dato, tot: g.caras_totales,
+    }));
+    return m;
+  }, [audReservada]);
+
   // Historial del circuito (reservas que salieron: quitadas/desplazadas/bloqueo)
   const { data: historialInventario, refetch: refetchHistorial, isFetching: historialFetching } = useQuery({
     queryKey: ['propuesta-reservas-historial', propuesta.id],
@@ -9806,6 +9826,14 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                   </div>
                 )}
 
+                {/* Audiencia reservada: total de la propuesta (el subtotal va en cada circuito) */}
+                {caras.length > 0 && firmaReservas.length > 0 && (
+                  <div className={`px-5 py-3 border-b ${isDark ? 'border-zinc-800' : 'border-gray-200'}`}>
+                    <AudienciaSeccion data={audReservada} cargando={cargandoAudReservada} isDark={isDark} variante="compacta"
+                      titulo="Audiencia reservada · total de la propuesta" vacio="Sin inventario reservado." />
+                  </div>
+                )}
+
                 <div ref={caraTableRef} className="divide-y divide-zinc-700/30">
                   {caras.length === 0 ? (
                     <div className={`p-8 text-center ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
@@ -9937,7 +9965,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                     statusColor === 'blue' ? 'bg-blue-500' : statusColor === 'red' ? 'bg-red-500 animate-pulse' : statusColor === 'emerald' ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
                                   }`} />
 
-                                  <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3 text-sm">
+                                  <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-9 gap-3 text-sm">
                                     <div>
                                       <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Formato</span>
                                       <p className={`${isDark ? 'text-white' : 'text-gray-900'} font-medium`}>{cara.formato || '-'}</p>
@@ -10001,6 +10029,22 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                                           )}
                                         </div>
                                       )}
+                                    </div>
+                                    {/* Subtotal de audiencia del circuito (lo reservado, servicio único) */}
+                                    <div title="Impactos de lo reservado en este circuito, según el operador. Alcance acumulado y frecuencia en el detalle.">
+                                      <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Impactos</span>
+                                      {(() => {
+                                        const a = cara.id != null ? audPorCircuito.get(String(cara.id)) : undefined;
+                                        if (!a || a.tot === 0) return <p className={`${isDark ? 'text-zinc-600' : 'text-gray-300'} text-xs`}>—</p>;
+                                        return (
+                                          <>
+                                            <p className="text-violet-500 font-semibold tabular-nums">{fmtEntero(a.impactos)}</p>
+                                            <p className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-[10px] tabular-nums leading-tight`}>
+                                              Alcance acumulado {fmtEntero(a.alcance)} · Frecuencia {fmtFrecuencia(a.frecuencia)}
+                                            </p>
+                                          </>
+                                        );
+                                      })()}
                                     </div>
                                     <div>
                                       <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Autorización</span>

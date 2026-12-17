@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { AudienciaDashboard } from '../audiencia/AudienciaDashboard';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GoogleMap, useLoadScript, InfoWindow } from '@react-google-maps/api';
@@ -2483,6 +2484,9 @@ export function DashboardPage() {
           <DistribucionPieChart data={graficas?.porPlaza || []} title="Por Plaza" />
           <SimpleBarChart data={graficas?.porNSE || []} title="Por Nivel Socioeconomico" />
         </div>
+
+        {/* Audiencia del inventario (servicio único) */}
+        <AudienciaDashboard isDark={isDark} filtros={{ estado: filters.estado, ciudad: filters.ciudad, formato: filters.formato, nse: filters.nse, tipo: filters.tipo }} />
 
         {/* Inventory Table */}
         <InventoryTable

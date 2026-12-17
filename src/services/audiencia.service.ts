@@ -47,6 +47,7 @@ export interface ResultadoAudiencia {
   por_plaza: GrupoAudiencia[];
   por_circuito: GrupoAudiencia[];
   por_formato: GrupoAudiencia[];
+  por_tipo?: GrupoAudiencia[];
   por_cara: CaraAudiencia[];
   periodo_base: PeriodoBase;
   tratamiento_ubicacion: TratamientoUbicacion;
@@ -70,6 +71,37 @@ export interface MetricasCara {
   aud_nivel?: 'cara' | 'ubicacion' | string | null;
 }
 
+export interface RankingUbicacion {
+  ubicacion: string;
+  plaza: string | null;
+  formato: string | null;
+  caras: number;
+  impactos: number | null;
+  alcance: number | null;
+  frecuencia: number | null;
+}
+
+export type AudienciaDashboard = ResultadoAudiencia & { ranking: RankingUbicacion[] };
+
+export interface FilaCargaAudiencia {
+  codigo: string;
+  impactos?: number | string | null;
+  alcance?: number | string | null;
+  frecuencia?: number | string | null;
+  nivel?: string | null;
+}
+
+export interface ResultadoCargaAudiencia {
+  aplicado: boolean;
+  filas: number;
+  caras_actualizadas: number;
+  detalle: Array<{
+    fila: number; codigo: string; estado: 'ok' | 'no_encontrado' | 'invalido' | 'duplicado';
+    caras: string[]; impactos: number | null; alcance: number | null; frecuencia: number | null; nivel: 'cara' | 'ubicacion' | null;
+    antes?: { impactos: number | null; alcance: number | null } | null; motivo?: string;
+  }>;
+}
+
 type Resp<T> = { success: boolean; data: T; error?: string };
 
 export const audienciaService = {
@@ -80,6 +112,21 @@ export const audienciaService = {
   async calcularRegistro(tipo: TipoRegistro, id: number): Promise<ResultadoAudiencia> {
     const r = await api.post<Resp<ResultadoAudiencia>>('/audiencia/calcular', { tipo, id });
     return r.data.data;
+  },
+  /** Dashboard de inventarios: audiencia del inventario con los filtros del dashboard. */
+  async dashboard(f: { estado?: string[]; ciudad?: string[]; formato?: string[]; nse?: string[]; tipo?: string[] }): Promise<AudienciaDashboard> {
+    const params = new URLSearchParams();
+    (['estado', 'ciudad', 'formato', 'nse', 'tipo'] as const).forEach((k) => { if (f[k]?.length) params.append(k, f[k]!.join(',')); });
+    return (await api.get<Resp<AudienciaDashboard>>(`/audiencia/dashboard?${params}`)).data.data;
+  },
+  /** Carga masiva por Excel: aplicar=false regresa la vista previa del cruce. */
+  async cargaExcel(filas: FilaCargaAudiencia[], fuente: string, aplicar: boolean): Promise<ResultadoCargaAudiencia> {
+    try {
+      return (await api.post<Resp<ResultadoCargaAudiencia>>('/audiencia/carga', { filas, fuente, aplicar })).data.data;
+    } catch (e) {
+      const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      throw new Error(msg || 'No se pudo procesar la carga de métricas');
+    }
   },
   async getConfig(): Promise<ConfigAudiencia> {
     return (await api.get<Resp<ConfigAudiencia>>('/audiencia/config')).data.data;
