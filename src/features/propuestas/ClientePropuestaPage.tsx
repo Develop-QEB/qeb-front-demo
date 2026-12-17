@@ -38,6 +38,7 @@ import { agregarPaginaAudiencia } from '../audiencia/pdfAudiencia';
 import { colorImpactos, fmtEntero, fmtFrecuencia, ESCALA_IMPACTOS } from '../audiencia/formato';
 import { MiniaturaSitio } from './fichasProveedor';
 import { useFichaLightbox } from './useFichaLightbox';
+import { agregarFichasInventario } from './pdfFichas';
 import { mostrarOperacion } from '../../lib/articuloManual';
 
 // Paleta de marca (config/marca.ts)
@@ -332,6 +333,8 @@ export function ClientePropuestaPage() {
   // propuesta compartida ("Circuitos Muestra"). Aplica en UI, PDF (pie de TODAS
   // las páginas, no removible) y Excel.
   const esCampana = searchParams.get('ctx') === 'campana';
+  // Mismo folio que la Vista Compartir interna (lista, PDF y encabezado).
+  const folio = data?.campania?.id ?? propuestaId;
   const leyendaCircuitos = esCampana ? 'Circuitos Confirmados' : 'Circuitos Muestra';
 
   // Colorear por origen SOLO en campañas y solo si el backend pudo clasificar
@@ -648,159 +651,214 @@ export function ClientePropuestaPage() {
     }
   };
 
+  // PDF de la vista del cliente: mismo formato que el de Compartir Propuesta
+  // (encabezado con logo, bloques de cliente/propuesta/métricas, tablas por
+  // plaza y formato, fichas técnicas y audiencia). Solo se quita lo interno:
+  // la leyenda "Documento Interno", la columna Estado y la explicación del gris
+  // de reasignación.
   const handleGeneratePDF = async () => {
     try {
-      const { jsPDF } = await import('jspdf');
-      const autoTable = (await import('jspdf-autotable')).default;
+    const { jsPDF } = await import('jspdf');
+    const autoTable = (await import('jspdf-autotable')).default;
 
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
     const marginX = 15;
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     let y = 15;
 
     // Colores de marca (config/marca.ts)
-    const PDF_PRIMARIO = rgb(MARCA.colores.primario);
-    const PDF_ACENTO = rgb(MARCA.colores.acento);
+    const MARCA_PRIMARIO = rgb(MARCA.colores.primario);
+    const MARCA_ACENTO = rgb(MARCA.colores.acento);
+    const MARCA_OSCURO = rgb(MARCA.colores.oscuro);
+    const WHITE: [number, number, number] = [255, 255, 255];
 
-    // Píldora resaltada para la leyenda de contexto: ámbar = Circuitos Muestra,
-    // color de acento = Circuitos Confirmados. Header (pág. 1) + pie de TODAS las páginas.
-    const LEY_BG = esCampana ? PDF_ACENTO : ([255, 193, 7] as const);
-    const LEY_TX = esCampana ? ([255, 255, 255] as const) : ([102, 60, 0] as const);
+    // Píldora con la leyenda de contexto: ámbar = Circuitos Muestra, acento =
+    // Circuitos Confirmados. Header (pág. 1) y pie de TODAS las páginas.
+    const LEY_BG: [number, number, number] = esCampana ? MARCA_ACENTO : [255, 193, 7];
+    const LEY_TX: [number, number, number] = esCampana ? WHITE : [102, 60, 0];
     const drawLeyendaPill = (centerX: number, topY: number) => {
       doc.setFontSize(8);
       doc.setFont('helvetica', 'bold');
       const h = 5.6;
       const w = doc.getTextWidth(leyendaCircuitos) + 8;
-      doc.setFillColor(LEY_BG[0], LEY_BG[1], LEY_BG[2]);
+      doc.setFillColor(...LEY_BG);
       doc.roundedRect(centerX - w / 2, topY, w, h, h / 2, h / 2, 'F');
-      doc.setTextColor(LEY_TX[0], LEY_TX[1], LEY_TX[2]);
+      doc.setTextColor(...LEY_TX);
       doc.text(leyendaCircuitos, centerX, topY + h / 2 + 1.2, { align: 'center' });
       return w;
     };
 
-    const clientViewUrl = `${window.location.origin}/cliente/propuesta/${propuestaId}${esCampana ? '?ctx=campana' : ''}`;
+    // Header blanco con barras de marca
+    doc.setFillColor(...WHITE);
+    doc.rect(0, 0, pageWidth, 30, 'F');
+    doc.setFillColor(...MARCA_ACENTO);
+    doc.rect(0, 0, pageWidth, 3, 'F');
+    doc.setFillColor(...MARCA_PRIMARIO);
+    doc.rect(0, 27, pageWidth, 3, 'F');
 
-    const addSectionTitle = (title: string, yPos: number) => {
-      doc.setFillColor(PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]);
-      doc.rect(marginX, yPos, pageWidth - marginX * 2, 7, 'F');
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(255, 255, 255);
-      doc.text(title, marginX + 4, yPos + 5);
-      return yPos + 12;
-    };
-
-    const createFieldRow = (fields: { label: string; value: string }[], yPos: number) => {
-      const fieldWidth = (pageWidth - marginX * 2) / fields.length;
-      fields.forEach((field, idx) => {
-        const x = marginX + (fieldWidth * idx);
-        doc.setFillColor(252, 252, 252);
-        doc.setDrawColor(220, 220, 220);
-        doc.rect(x + 1, yPos, fieldWidth - 2, 14, 'FD');
-        doc.setFontSize(7);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]);
-        doc.text(field.label, x + 3, yPos + 4);
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(field.value === 'N/A' ? 150 : 40, field.value === 'N/A' ? 150 : 40, field.value === 'N/A' ? 150 : 40);
-        const valueText = doc.splitTextToSize(field.value, fieldWidth - 6);
-        doc.text(valueText[0] || '', x + 3, yPos + 10);
+    // Logo con su proporción
+    try {
+      const logoImg = new Image();
+      logoImg.src = MARCA.logoUrl;
+      await new Promise((resolve, reject) => {
+        logoImg.onload = resolve;
+        logoImg.onerror = reject;
+        setTimeout(resolve, 1000);
       });
-      return yPos + 18;
-    };
-
-    // Header
-    doc.setFillColor(PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]);
-    doc.rect(0, 0, pageWidth, 22, 'F');
-    doc.setFillColor(PDF_ACENTO[0], PDF_ACENTO[1], PDF_ACENTO[2]);
-    doc.rect(0, 20, pageWidth, 2, 'F');
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(255, 255, 255);
-    doc.text('PROPUESTA DE CAMPAÑA PUBLICITARIA', pageWidth / 2, 13, { align: 'center' });
-    // Píldora de leyenda a la izquierda del header (centrada vertical en la banda azul)
-    {
-      doc.setFontSize(8);
+      if (logoImg.complete && logoImg.naturalWidth > 0) {
+        const aspectRatio = logoImg.naturalWidth / logoImg.naturalHeight;
+        const logoHeight = 18;
+        doc.addImage(logoImg, 'PNG', marginX, 6, logoHeight * aspectRatio, logoHeight);
+      }
+    } catch {
+      doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
-      const leyW = doc.getTextWidth(leyendaCircuitos) + 8;
-      drawLeyendaPill(marginX + leyW / 2, 7.2);
-      doc.setTextColor(255, 255, 255); // restaurar blanco para la fecha
+      doc.setTextColor(...MARCA_PRIMARIO);
+      doc.text(MARCA.nombre, marginX, 18);
     }
+
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...MARCA_OSCURO);
+    doc.text('PROPUESTA DE CAMPAÑA PUBLICITARIA', pageWidth / 2, 14, { align: 'center' });
+    drawLeyendaPill(pageWidth / 2, 16.2);
+
     const fechaActual = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.text(fechaActual, pageWidth - marginX, 8, { align: 'right' });
-    doc.setTextColor(200, 230, 255);
-    const linkText = 'Ver propuesta en linea';
-    const linkWidth = doc.getTextWidth(linkText);
-    doc.textWithLink(linkText, pageWidth - marginX - linkWidth, 15, { url: clientViewUrl });
-    y = 30;
+    doc.setTextColor(80, 80, 80);
+    doc.text(fechaActual, pageWidth - marginX, 10, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...MARCA_PRIMARIO);
+    doc.text(`Propuesta #${folio}`, pageWidth - marginX, 16, { align: 'right' });
 
-    // Client Info
-    y = addSectionTitle('INFORMACION DEL CLIENTE', y);
-    y = createFieldRow([
-      { label: 'Cliente', value: data?.solicitud?.cliente || 'N/A' },
-      { label: 'Razon Social', value: data?.solicitud?.razon_social || 'N/A' },
-      { label: 'Marca', value: data?.solicitud?.marca_nombre || 'N/A' },
-    ], y);
-    y = createFieldRow([
-      { label: 'Asesor Comercial', value: data?.solicitud?.asesor || 'N/A' },
-      { label: 'Agencia', value: data?.solicitud?.agencia || 'N/A' },
-      { label: 'Producto', value: data?.solicitud?.producto_nombre || 'N/A' },
-      { label: 'Categoria', value: data?.solicitud?.categoria_nombre || 'N/A' },
-    ], y);
-    y += 5;
+    const clientViewUrl = `${window.location.origin}/cliente/propuesta/${propuestaId}${esCampana ? '?ctx=campana' : ''}`;
+    doc.setFillColor(...MARCA_ACENTO);
+    doc.roundedRect(pageWidth - marginX - 45, 19, 45, 6, 1, 1, 'F');
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...WHITE);
+    doc.textWithLink('Ver propuesta en línea >', pageWidth - marginX - 43, 23, { url: clientViewUrl });
 
-    // Campaign
-    y = addSectionTitle('DATOS DE LA CAMPAÑA', y);
-    y = createFieldRow([
-      { label: 'Nombre de Campaña', value: data?.cotizacion?.nombre_campania || 'N/A' },
-    ], y);
-    y += 3;
+    y = 38;
 
-    // Period
-    y = addSectionTitle('PERIODO DE CAMPAÑA', y);
-    y = createFieldRow([
-      { label: tipoPeriodo === 'mensual' ? 'Periodo Inicio' : 'Fecha Inicio', value: periodoInicio },
-      { label: tipoPeriodo === 'mensual' ? 'Periodo Fin' : 'Fecha Fin', value: periodoFin },
-    ], y);
-    y += 5;
+    // Información del cliente
+    doc.setFillColor(...MARCA_PRIMARIO);
+    doc.rect(marginX, y, pageWidth - marginX * 2, 7, 'F');
+    doc.setFontSize(10);
+    doc.setTextColor(...WHITE);
+    doc.text('INFORMACIÓN DEL CLIENTE', marginX + 5, y + 5);
+    y += 12;
 
-    // KPIs
-    y = addSectionTitle('RESUMEN DE INVERSION', y);
-    const kpiBoxWidth = (pageWidth - marginX * 2 - 15) / 4;
-    const kpiItems = [
-      { label: 'Caras Totales', value: String(kpis.total), color: PDF_PRIMARIO },
-      { label: 'En Renta', value: String(kpis.renta), color: [66, 133, 244] as const },
-      { label: 'Bonificadas', value: String(kpis.bonificadas), color: PDF_ACENTO },
-      { label: 'Inversion Total', value: formatCurrency(kpis.inversion), color: [0, 59, 113] as const },
+    const clientFields = [
+      ['Cliente', data?.solicitud?.cliente || 'N/A'],
+      ['Razón Social', data?.solicitud?.razon_social || 'N/A'],
+      ['Marca', data?.solicitud?.marca_nombre || 'N/A'],
+      ['Asesor', data?.solicitud?.asesor || 'N/A'],
+      ['Agencia', data?.solicitud?.agencia || 'N/A'],
     ];
-    kpiItems.forEach((kpi, idx) => {
-      const x = marginX + idx * (kpiBoxWidth + 5);
-      const isLast = idx === kpiItems.length - 1;
-      const boxHeight = isLast ? 24 : 20;
-      doc.setFillColor(kpi.color[0], kpi.color[1], kpi.color[2]);
-      doc.roundedRect(x, y, kpiBoxWidth, boxHeight, 2, 2, 'F');
-      doc.setFontSize(8);
-      doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'normal');
-      doc.text(kpi.label, x + kpiBoxWidth / 2, y + 6, { align: 'center' });
-      doc.setFontSize(14);
+    doc.setFontSize(9);
+    clientFields.forEach(([label, value], idx) => {
+      const x = marginX + (idx % 3) * 95;
+      const row = Math.floor(idx / 3);
       doc.setFont('helvetica', 'bold');
-      doc.text(kpi.value, x + kpiBoxWidth / 2, y + 15, { align: 'center' });
+      doc.setTextColor(...MARCA_PRIMARIO);
+      doc.text(`${label}:`, x, y + row * 7);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      doc.text(String(value), x + 30, y + row * 7);
+    });
+    y += 22;
+
+    // Datos de la propuesta
+    doc.setFillColor(...MARCA_PRIMARIO);
+    doc.rect(marginX, y, pageWidth - marginX * 2, 7, 'F');
+    doc.setTextColor(...WHITE);
+    doc.text('DATOS DE LA PROPUESTA', marginX + 5, y + 5);
+    y += 12;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...MARCA_PRIMARIO);
+    doc.text('Nombre Campaña:', marginX, y);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(60, 60, 60);
+    doc.text(data?.cotizacion?.nombre_campania || 'N/A', marginX + 40, y);
+
+    let periodoText: string | null = null;
+    if (tipoPeriodo === 'mensual') {
+      const fi = data?.cotizacion?.fecha_inicio;
+      const ff = data?.cotizacion?.fecha_fin;
+      if (fi && ff) {
+        const partsI = String(fi).split(/[-T]/);
+        const partsF = String(ff).split(/[-T]/);
+        if (partsI.length >= 2 && partsF.length >= 2) {
+          const monthI = parseInt(partsI[1]);
+          const monthF = parseInt(partsF[1]);
+          periodoText = (partsI[0] === partsF[0] && monthI === monthF)
+            ? `${MESES_LABEL[monthI - 1]} ${partsI[0]}`
+            : `${MESES_LABEL[monthI - 1]} ${partsI[0]} - ${MESES_LABEL[monthF - 1]} ${partsF[0]}`;
+        }
+      }
+    } else if (inventario.length > 0) {
+      const catorcenas = inventario
+        .filter(i => i.numero_catorcena && i.anio_catorcena)
+        .map(i => ({ num: i.numero_catorcena!, year: i.anio_catorcena! }))
+        .sort((a, b) => (a.year !== b.year ? a.year - b.year : a.num - b.num));
+      if (catorcenas.length > 0) {
+        const first = catorcenas[0];
+        const last = catorcenas[catorcenas.length - 1];
+        periodoText = (first.year === last.year && first.num === last.num)
+          ? `Cat ${first.num} / ${first.year}`
+          : `Cat ${first.num} / ${first.year} - Cat ${last.num} / ${last.year}`;
+      }
+    }
+    if (periodoText) {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...MARCA_PRIMARIO);
+      doc.text('Periodo:', marginX + 150, y);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      doc.text(periodoText, marginX + 170, y);
+    }
+    y += 8;
+
+    // Resumen de métricas
+    doc.setFillColor(...MARCA_PRIMARIO);
+    doc.rect(marginX, y, pageWidth - marginX * 2, 7, 'F');
+    doc.setTextColor(...WHITE);
+    doc.text('RESUMEN DE MÉTRICAS', marginX + 5, y + 5);
+    y += 12;
+
+    const kpiData = [
+      { label: 'Total Caras', value: String(kpis.total), color: MARCA_PRIMARIO },
+      { label: 'En Renta', value: String(kpis.renta), color: MARCA_ACENTO },
+      { label: 'Bonificadas', value: String(kpis.bonificadas), color: [0, 150, 180] as [number, number, number] },
+      { label: 'Inversión Total', value: formatCurrency(kpis.inversion), color: [220, 160, 0] as [number, number, number] },
+    ];
+    const kpiWidth = (pageWidth - marginX * 2 - 15) / 4;
+    kpiData.forEach((kpi, idx) => {
+      const x = marginX + idx * (kpiWidth + 5);
+      const isLast = idx === kpiData.length - 1;
+      doc.setFillColor(...kpi.color);
+      doc.roundedRect(x, y, kpiWidth, isLast ? 19 : 15, 2, 2, 'F');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...WHITE);
+      doc.text(kpi.label, x + kpiWidth / 2, y + 5, { align: 'center' });
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text(kpi.value, x + kpiWidth / 2, y + 12, { align: 'center' });
       if (isLast) {
         doc.setFontSize(6);
         doc.setFont('helvetica', 'italic');
-        doc.setTextColor(255, 255, 255, 150);
-        doc.text('*Precios más IVA', x + kpiBoxWidth / 2, y + 21, { align: 'center' });
+        doc.text('*Precios más IVA', x + kpiWidth / 2, y + 17, { align: 'center' });
       }
     });
-    y += 30;
+    y += 25;
 
-    // Leyenda de versionado: solo la fecha de la ultima version completada. El
-    // gris de reasignación NO se explica al cliente (queda como simple atenuado).
+    // Leyendas: fecha de la última versión completada (el gris de reasignación
+    // no se explica al cliente) y, en campañas, el origen azul/verde.
     {
       const leyVer = leyendaVersion(inventario);
       if (leyVer) {
@@ -810,25 +868,30 @@ export function ClientePropuestaPage() {
         doc.text(leyVer, marginX, y);
         y += 6.5;
       }
-      // Leyenda de origen (solo campañas): azul de propuesta, verde agregado.
       if (mostrarOrigen) {
         doc.setFontSize(8);
         doc.setFont('helvetica', 'italic');
         doc.setTextColor(90, 90, 90);
         doc.setDrawColor(180, 180, 180);
-        doc.setFillColor(PDF_ORIGEN_FONDO.propuesta[0], PDF_ORIGEN_FONDO.propuesta[1], PDF_ORIGEN_FONDO.propuesta[2]);
+        doc.setFillColor(...PDF_ORIGEN_FONDO.propuesta);
         doc.rect(marginX, y - 3, 6, 3.5, 'FD');
         doc.text(ORIGEN_LABEL.propuesta, marginX + 8, y);
         const anchoIzq = doc.getTextWidth(ORIGEN_LABEL.propuesta) + 16;
-        doc.setFillColor(PDF_ORIGEN_FONDO.campana[0], PDF_ORIGEN_FONDO.campana[1], PDF_ORIGEN_FONDO.campana[2]);
+        doc.setFillColor(...PDF_ORIGEN_FONDO.campana);
         doc.rect(marginX + anchoIzq, y - 3, 6, 3.5, 'FD');
         doc.text(ORIGEN_LABEL.campana, marginX + anchoIzq + 8, y);
         y += 6.5;
       }
     }
 
-    // Grouped inventory table
+    // Tablas agrupadas por periodo > operación
     if (inventario.length > 0) {
+      const cortosPdf = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      const fmtDM = (d: string | null) => {
+        if (!d) return '';
+        const p = d.split(/[-T]/);
+        return p.length >= 3 ? `${parseInt(p[2])} ${cortosPdf[parseInt(p[1]) - 1] || ''}` : '';
+      };
       const grouped: Record<string, Record<string, typeof inventario>> = {};
       inventario.forEach(item => {
         const catKey = formatInicioPeriodo(item, tipoPeriodo);
@@ -844,20 +907,14 @@ export function ClientePropuestaPage() {
         const gFechasFin = allGroupItems.map(i => i.fin_periodo).filter(Boolean).sort() as string[];
         const gFechaIni = gFechas.length ? gFechas[0] : null;
         const gFechaFin = gFechasFin.length ? gFechasFin[gFechasFin.length - 1] : null;
-        const cortosPdf = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-        const fmtDM = (d: string | null) => {
-          if (!d) return '';
-          const p = d.split(/[-T]/);
-          return p.length >= 3 ? `${parseInt(p[2])} ${cortosPdf[parseInt(p[1]) - 1] || ''}` : '';
-        };
         const catHeaderLabel = tipoPeriodo === 'mensual' && gFechaIni && gFechaFin
           ? `${catorcena}  |  ${fmtDM(gFechaIni)} – ${fmtDM(gFechaFin)}`
           : catorcena;
-        doc.setFillColor(PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]);
+        doc.setFillColor(...MARCA_PRIMARIO);
         doc.roundedRect(marginX, y, pageWidth - marginX * 2, 8, 1, 1, 'F');
         doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(255, 255, 255);
+        doc.setTextColor(...WHITE);
         doc.text(catHeaderLabel, marginX + 5, y + 5.5);
         y += 10;
 
@@ -865,49 +922,60 @@ export function ClientePropuestaPage() {
           const groupCaras = items.reduce((sum, i) => sum + (Number(i.caras_renta) || 0), 0);
           const groupBonif = items.reduce((sum, i) => sum + (Number(i.caras_bonificadas) || 0), 0);
           const groupTarifa = items.reduce((sum, i) => sum + inversionBruta(i), 0);
+          const groupTarifaUnit = items.length > 0 ? tarifaBruta(items[0]) : 0;
 
-          doc.setFillColor(PDF_ACENTO[0], PDF_ACENTO[1], PDF_ACENTO[2]);
+          // La barra se rotula con plaza y formato, no con la operación (que es
+          // nomenclatura interna); se recorta para no chocar con los totales.
+          doc.setFillColor(...MARCA_ACENTO);
           doc.roundedRect(marginX + 5, y, pageWidth - marginX * 2 - 10, 6, 1, 1, 'F');
           doc.setFontSize(8);
           doc.setFont('helvetica', 'bold');
-          doc.setTextColor(255, 255, 255);
-          const groupTarifaUnit = items.length > 0 ? tarifaBruta(items[0]) : 0;
-          doc.text(mostrarOperacion(articulo), marginX + 10, y + 4);
+          doc.setTextColor(...WHITE);
+          const etiquetaDe = (vals: (string | null)[]) => [...new Set(vals.filter(Boolean) as string[])].join(', ');
+          let etiquetaGrupo = [etiquetaDe(items.map(i => i.plaza)), etiquetaDe(items.map(i => i.mueble))].filter(Boolean).join('  ·  ') || mostrarOperacion(articulo);
+          const anchoMaxEtiqueta = pageWidth - marginX * 2 - 120;
+          if (doc.getTextWidth(etiquetaGrupo) > anchoMaxEtiqueta) {
+            while (etiquetaGrupo.length > 8 && doc.getTextWidth(`${etiquetaGrupo}…`) > anchoMaxEtiqueta) {
+              etiquetaGrupo = etiquetaGrupo.slice(0, -1);
+            }
+            etiquetaGrupo = `${etiquetaGrupo}…`;
+          }
+          doc.text(etiquetaGrupo, marginX + 10, y + 4);
           doc.setFont('helvetica', 'normal');
           doc.text(`Renta: ${groupCaras}${groupBonif > 0 ? `  |  Bonif: ${groupBonif}` : ''}  |  Tarifa: ${formatCurrency(groupTarifaUnit)}  |  Inversion: ${formatCurrency(groupTarifa)}`, pageWidth - marginX - 10, y + 4, { align: 'right' });
           y += 8;
 
-          // Si todos los items del grupo son puente peatonal, usar "Puentes"
-          const groupAllPP = items.length > 0 && items.every(i => (i.mueble || '').toUpperCase().includes('PUENTE PEATONAL'));
           autoTable(doc, {
-            head: [['Ciudad', 'Ubicacion', 'Formato', groupAllPP ? 'Puentes' : 'Caras', 'Latitud', 'Longitud', 'Periodo', ...(mostrarOrigen ? ['Origen'] : [])]],
+            head: [['codigo_unico', 'Plaza', 'Ubicación', 'Formato', 'Tipo Inventario', 'Periodo', 'Lat', 'Long', ...(mostrarOrigen ? ['Origen'] : [])]],
             body: items.map(i => [
-              i.plaza || '-',
-              (i.ubicacion || '-').substring(0, 50),
-              i.mueble || '-',
-              String(i.caras_totales || 0),
+              i.codigo_unico || '',
+              i.plaza || '',
+              (i.ubicacion || '').substring(0, 50),
+              i.mueble || '',
+              i.tradicional_digital || '',
+              formatInicioPeriodo(i, tipoPeriodo) + (i.tradicional_digital === 'Digital' && (i.hora_inicio || i.hora_fin) ? `\n${horarioLabel(i.hora_inicio, i.hora_fin)}` : ''),
               i.latitud?.toFixed(6) || '-',
               i.longitud?.toFixed(6) || '-',
-              formatInicioPeriodo(i, tipoPeriodo) + (i.tradicional_digital === 'Digital' && (i.hora_inicio || i.hora_fin) ? `\n${horarioLabel(i.hora_inicio, i.hora_fin)}` : ''),
               ...(mostrarOrigen ? [origenTexto(i, true)] : []),
             ]),
             startY: y,
             margin: { left: marginX + 5, right: marginX + 5 },
-            styles: { fontSize: 7, cellPadding: 2, textColor: [40, 40, 40] },
-            headStyles: { fillColor: [230, 240, 250], textColor: [PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]], fontStyle: 'bold', fontSize: 7 },
+            styles: { fontSize: 7, cellPadding: 2 },
+            headStyles: { fillColor: [230, 240, 250], textColor: MARCA_PRIMARIO, fontStyle: 'bold', fontSize: 7 },
             alternateRowStyles: { fillColor: [250, 252, 255] },
             columnStyles: {
-              0: { cellWidth: 30 },
-              1: { cellWidth: 65 },
-              2: { cellWidth: 30 },
-              3: { halign: 'center', cellWidth: 18 },
+              0: { cellWidth: 52 },
+              1: { cellWidth: 34 },
+              2: { cellWidth: 80 },
+              3: { cellWidth: 36 },
               4: { cellWidth: 28 },
-              5: { cellWidth: 28 },
-              6: { cellWidth: 40 },
-              7: { cellWidth: 40 },
+              5: { cellWidth: 32 },
+              6: { cellWidth: 28 },
+              7: { cellWidth: 28 },
+              8: { cellWidth: 40 },
             },
             // Gris = pieza en reasignación (solo atenuado, sin texto para el cliente).
-            // Azul/verde = origen en la campaña (propuesta vs agregado despues).
+            // Azul/verde = origen en la campaña (propuesta vs agregado después).
             didParseCell: pdfEstiloCompartir(items, mostrarOrigen),
           });
 
@@ -916,34 +984,34 @@ export function ClientePropuestaPage() {
         });
         y += 5;
       });
+
+      // Fichas técnicas de cada sitio de la propuesta.
+      await agregarFichasInventario(doc, inventario, { marginX, primario: MARCA_PRIMARIO, acento: MARCA_ACENTO });
     }
 
-    // Footer
     // Página de audiencia (solo si el asesor la activó al compartir).
-    if (verAudiencia) agregarPaginaAudiencia(doc, autoTable as never, data?.audiencia, { marginX, primario: PDF_PRIMARIO, acento: PDF_ACENTO });
+    if (verAudiencia) agregarPaginaAudiencia(doc, autoTable as never, data?.audiencia, { marginX, primario: MARCA_PRIMARIO, acento: MARCA_ACENTO });
 
+    // Pie en todas las páginas
     const totalPages = doc.getNumberOfPages();
     for (let i = 1; i <= totalPages; i++) {
       doc.setPage(i);
-      doc.setFillColor(PDF_PRIMARIO[0], PDF_PRIMARIO[1], PDF_PRIMARIO[2]);
-      doc.rect(0, pageHeight - 14, pageWidth, 14, 'F');
-      doc.setFillColor(PDF_ACENTO[0], PDF_ACENTO[1], PDF_ACENTO[2]);
-      doc.rect(0, pageHeight - 14, 4, 14, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.text(`${MARCA.nombre} - ${MARCA.lema}`, marginX + 5, pageHeight - 6);
-      doc.setFontSize(7);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Desarrollado por QEB', marginX + 5, pageHeight - 2);
-      drawLeyendaPill(pageWidth / 2, pageHeight - 9.8);
+      doc.setFillColor(...MARCA_ACENTO);
+      doc.rect(0, pageHeight - 12, pageWidth, 1, 'F');
+      doc.setFillColor(...MARCA_PRIMARIO);
+      doc.rect(0, pageHeight - 11, pageWidth, 11, 'F');
+      doc.setTextColor(...WHITE);
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(255, 255, 255);
-      doc.text(`Pagina ${i} de ${totalPages}`, pageWidth - marginX, pageHeight - 5, { align: 'right' });
+      doc.text(`${MARCA.nombre} | Documento generado automaticamente`, marginX, pageHeight - 4);
+      drawLeyendaPill(pageWidth / 2, pageHeight - 8.3);
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...WHITE);
+      doc.text(`Pagina ${i} de ${totalPages}`, pageWidth - marginX, pageHeight - 4, { align: 'right' });
     }
 
-    doc.save(`Propuesta_${data?.cotizacion?.nombre_campania || propuestaId}.pdf`);
+    doc.save(`Propuesta_${folio}.pdf`);
     } catch (error) {
       console.error('Error generando PDF:', error);
       alert('Error al generar el PDF. Revisa la consola para mas detalles.');
@@ -1010,7 +1078,7 @@ export function ClientePropuestaPage() {
             </div>
             <div className={`border-l pl-4 ${isDark ? 'border-zinc-700' : 'border-gray-300'}`}>
               <h1 className="text-xl font-bold text-marca-primario">Propuesta de Campaña</h1>
-              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Referencia #{propuestaId}</p>
+              <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>Referencia #{folio}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
