@@ -7473,9 +7473,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                     <td className="px-3 py-2 text-zinc-300 font-mono text-xs">{inv.codigo_unico}{(inv as any).reservas_tentativas_count > 0 && (<span title="Veces apartado (tentativo) por otras propuestas en el periodo" className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">{(inv as any).reservas_tentativas_count}×</span>)}</td>
                                     {hasDigitalInventory && (
                                       <td className="px-3 py-2 text-zinc-400 text-xs">
-                                        {inv.tradicional_digital === 'Digital' ? (
-                                          <span className="px-2 py-0.5 bg-violet-500/20 text-violet-300 rounded-full text-xs">
-                                            Sin límite
+                                        {inv.isCollapsedSpot ? (
+                                          <span className="px-2 py-0.5 bg-violet-500/20 text-violet-300 rounded-full text-xs" title="Slots libres de la pantalla en el periodo">
+                                            {inv.spots_disponibles} de {inv.total_espacios} libres
                                           </span>
                                         ) : inv.numero_espacio && inv.total_espacios ? (
                                           <span className="px-2 py-0.5 bg-orange-500/20 text-orange-300 rounded-full text-xs">
@@ -7536,9 +7536,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                 <td className="px-3 py-2 text-zinc-300 font-mono text-xs">{inv.codigo_unico}{(inv as any).reservas_tentativas_count > 0 && (<span title="Veces apartado (tentativo) por otras propuestas en el periodo" className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300">{(inv as any).reservas_tentativas_count}×</span>)}</td>
                                 {hasDigitalInventory && (
                                   <td className="px-3 py-2 text-zinc-400 text-xs">
-                                    {inv.tradicional_digital === 'Digital' ? (
-                                      <span className="px-2 py-0.5 bg-violet-500/20 text-violet-300 rounded-full text-xs">
-                                        Sin límite
+                                    {inv.isCollapsedSpot ? (
+                                      <span className="px-2 py-0.5 bg-violet-500/20 text-violet-300 rounded-full text-xs" title="Slots libres de la pantalla en el periodo">
+                                        {inv.spots_disponibles} de {inv.total_espacios} libres
                                       </span>
                                     ) : inv.numero_espacio && inv.total_espacios ? (
                                       <span className="px-2 py-0.5 bg-orange-500/20 text-orange-300 rounded-full text-xs">
