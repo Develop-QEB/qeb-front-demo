@@ -112,12 +112,13 @@ export function OdcTareaPanel({ tarea, onChanged }: { tarea: Notificacion; onCha
             {c.caras_bonificadas > 0 && <span className={`block text-[10px] ${tenue}`}>{c.caras_bonificadas} bonif.</span>}
           </td>
           <td className={`px-2 py-2 align-top text-right tabular-nums ${tachado}`}>{formatCurrency(c.tarifa_publica)}</td>
+          <td className={`px-2 py-2 align-top text-right tabular-nums ${tachado}`}>{c.descuento ? `${c.descuento}%` : '—'}</td>
           <td className={`pl-2 pr-3 py-2 align-top text-right tabular-nums font-medium ${tachado}`}>{formatCurrency(c.monto)}</td>
         </tr>
         {abierto && (
           <tr className={isDark ? 'bg-zinc-950/40' : 'bg-gray-50'}>
             <td />
-            <td colSpan={5} className="px-2 pb-2">
+            <td colSpan={6} className="px-2 pb-2">
               <table className="w-full text-[11px]">
                 <thead>
                   <tr className={tenue}>
@@ -232,7 +233,7 @@ export function OdcTareaPanel({ tarea, onChanged }: { tarea: Notificacion; onCha
               <span className="tabular-nums">{p.caras} caras · {formatCurrency(p.monto)}</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[520px]">
+              <table className="w-full text-xs min-w-[580px]">
                 <thead>
                   <tr className={tenue}>
                     <th />
@@ -240,6 +241,7 @@ export function OdcTareaPanel({ tarea, onChanged }: { tarea: Notificacion; onCha
                     <th className="text-left font-medium px-2 py-1.5">Formato</th>
                     <th className="text-right font-medium px-2 py-1.5">Caras</th>
                     <th className="text-right font-medium px-2 py-1.5">Tarifa</th>
+                    <th className="text-right font-medium px-2 py-1.5">Desc.</th>
                     <th className="text-right font-medium pl-2 pr-3 py-1.5">Importe</th>
                   </tr>
                 </thead>
