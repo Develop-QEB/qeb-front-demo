@@ -190,6 +190,9 @@ const FILTER_OPERATORS: { value: FilterOperator; label: string; forTypes: ('stri
 // Resumen types
 interface ResumenArticuloGroup {
   articulo: string;
+  /** Llave del circuito y su nombre: "Circuito N · formato · operación". */
+  clave: string;
+  circuito: string;
   items: InventarioReservado[];
   totalCaras: number;
   totalBonificadas: number;
@@ -429,15 +432,30 @@ export function ClientePropuestaPage() {
     return filtered;
   }, [catorcenaFilteredInventario, filters, filterText, filterPeriodo, sortField, sortOrder]);
 
-  // Resumen de Caras (grouped by catorcena > articulo from filtered data)
+  // Circuitos numerados como en la propuesta (orden de creación), sobre TODO el inventario.
+  const numeroCircuito = useMemo(() => {
+    const ids = [...new Set((data?.inventario || []).map(i => i.solicitud_caras_id).filter((x): x is number => !!x))].sort((a, b) => a - b);
+    return new Map(ids.map((id, i) => [id, i + 1]));
+  }, [data?.inventario]);
+  const claveCircuito = (item: InventarioReservado) => item.solicitud_caras_id
+    ? `sc:${String(numeroCircuito.get(item.solicitud_caras_id) ?? 0).padStart(4, '0')}`
+    : `art:${item.articulo || 'Sin operación'}`;
+  const etiquetaCircuito = (item?: InventarioReservado): string => {
+    if (!item) return 'Circuito';
+    const n = item.solicitud_caras_id ? numeroCircuito.get(item.solicitud_caras_id) : undefined;
+    return [n ? `Circuito ${n}` : 'Circuito', item.formato || item.mueble, mostrarOperacion(item.articulo)].filter(Boolean).join(' · ');
+  };
+
+  // Resumen de Caras (grouped by catorcena > circuito from filtered data)
   const resumenCaras = useMemo((): ResumenCatorcenaGroup[] => {
     if (filteredInventario.length === 0) return [];
 
     const catorcenaMap = new Map<string, Map<string, InventarioReservado[]>>();
 
+    // Un grupo por circuito (dos circuitos pueden compartir operación).
     filteredInventario.forEach(item => {
       const catKey = formatInicioPeriodo(item, tipoPeriodo);
-      const artKey = item.articulo || 'Sin operación';
+      const artKey = claveCircuito(item);
       if (!catorcenaMap.has(catKey)) catorcenaMap.set(catKey, new Map());
       const artMap = catorcenaMap.get(catKey)!;
       if (!artMap.has(artKey)) artMap.set(artKey, []);
@@ -445,8 +463,12 @@ export function ClientePropuestaPage() {
     });
 
     return Array.from(catorcenaMap.entries()).map(([catorcena, artMap]) => {
-      const articulos: ResumenArticuloGroup[] = Array.from(artMap.entries()).map(([articulo, items]) => ({
-        articulo,
+      const articulos: ResumenArticuloGroup[] = Array.from(artMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([clave, items]) => ({
+        articulo: items[0]?.articulo || 'Sin operación',
+        clave,
+        circuito: etiquetaCircuito(items[0]),
         items,
         totalCaras: items.reduce((sum, i) => sum + (Number(i.caras_renta) || 0), 0),
         totalBonificadas: items.reduce((sum, i) => sum + (Number(i.caras_bonificadas) || 0), 0),
@@ -470,7 +492,8 @@ export function ClientePropuestaPage() {
         fechaFin: fechasFin.length ? fechasFin[fechasFin.length - 1] : null,
       };
     });
-  }, [filteredInventario, tipoPeriodo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredInventario, tipoPeriodo, numeroCircuito]);
 
   const chartCiudades = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -895,7 +918,7 @@ export function ClientePropuestaPage() {
       const grouped: Record<string, Record<string, typeof inventario>> = {};
       inventario.forEach(item => {
         const catKey = formatInicioPeriodo(item, tipoPeriodo);
-        const artKey = item.articulo || 'Sin operación';
+        const artKey = claveCircuito(item);
         if (!grouped[catKey]) grouped[catKey] = {};
         if (!grouped[catKey][artKey]) grouped[catKey][artKey] = [];
         grouped[catKey][artKey].push(item);
@@ -918,7 +941,7 @@ export function ClientePropuestaPage() {
         doc.text(catHeaderLabel, marginX + 5, y + 5.5);
         y += 10;
 
-        Object.entries(articulos).forEach(([articulo, items]) => {
+        Object.entries(articulos).sort(([x], [y]) => x.localeCompare(y)).forEach(([, items]) => {
           const groupCaras = items.reduce((sum, i) => sum + (Number(i.caras_renta) || 0), 0);
           const groupBonif = items.reduce((sum, i) => sum + (Number(i.caras_bonificadas) || 0), 0);
           const groupTarifa = items.reduce((sum, i) => sum + inversionBruta(i), 0);
@@ -932,7 +955,7 @@ export function ClientePropuestaPage() {
           doc.setFont('helvetica', 'bold');
           doc.setTextColor(...WHITE);
           const etiquetaDe = (vals: (string | null)[]) => [...new Set(vals.filter(Boolean) as string[])].join(', ');
-          let etiquetaGrupo = [etiquetaDe(items.map(i => i.plaza)), etiquetaDe(items.map(i => i.mueble))].filter(Boolean).join('  ·  ') || mostrarOperacion(articulo);
+          let etiquetaGrupo = [etiquetaCircuito(items[0]), etiquetaDe(items.map(i => i.plaza))].filter(Boolean).join('  ·  ');
           const anchoMaxEtiqueta = pageWidth - marginX * 2 - 120;
           if (doc.getTextWidth(etiquetaGrupo) > anchoMaxEtiqueta) {
             while (etiquetaGrupo.length > 8 && doc.getTextWidth(`${etiquetaGrupo}…`) > anchoMaxEtiqueta) {
@@ -1425,7 +1448,7 @@ export function ClientePropuestaPage() {
                         return <span className="text-gray-500 text-xs">{fromLabel} – {toLabel}</span>;
                       })()}
                       <span className="text-gray-400 text-xs">
-                        ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'operaciones' : 'operación'})
+                        ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'circuitos' : 'circuito'})
                       </span>
                     </div>
                     <div className="flex items-center gap-4">
@@ -1450,7 +1473,7 @@ export function ClientePropuestaPage() {
                   {expandedResumen.has(catGroup.catorcena) && (
                     <div className="pl-6 border-l-2 border-marca-primario/20 ml-5">
                       {catGroup.articulos.map((artGroup) => {
-                        const artKey = `${catGroup.catorcena}|${artGroup.articulo}`;
+                        const artKey = `${catGroup.catorcena}|${artGroup.clave}`;
                         return (
                           <div key={artKey} className="border-b border-gray-100 last:border-b-0">
                             <button
@@ -1478,6 +1501,7 @@ export function ClientePropuestaPage() {
                                   <ChevronRight className="h-3.5 w-3.5 text-marca-acento/50" />
                                 )}
                                 <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-medium text-marca-acento mr-1">{artGroup.circuito}</span>
                                   <span className="text-[10px] text-gray-400">Plazas:</span>
                                   {artGroup.plazas.map(p => (
                                     <span key={p} className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-700">{p}</span>

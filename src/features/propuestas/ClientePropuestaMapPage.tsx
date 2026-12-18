@@ -366,12 +366,19 @@ export function ClientePropuestaMapPage() {
     setCapasActivas(activar ? new Set(capas.map(c => c.id)) : new Set());
   };
 
-  // Lista agrupada: catorcena -> circuito (articulo) -> filas. Ordenada como inventario.
+  // Circuitos numerados como en la propuesta (orden de creación).
+  const numeroCircuito = useMemo(() => {
+    const ids = [...new Set(baseRows.map(r => r.solicitud_caras_id).filter((x): x is number => !!x))].sort((a, b) => a - b);
+    return new Map(ids.map((id, i) => [id, i + 1]));
+  }, [baseRows]);
+
+  // Lista agrupada: catorcena -> circuito -> filas (un grupo por circuito, aunque
+  // dos compartan la misma operación).
   const grouped = useMemo(() => {
     const byCat = new Map<string, Map<string, Row[]>>();
     visibleRows.forEach(r => {
       if (!byCat.has(r._catKey)) byCat.set(r._catKey, new Map());
-      const circ = r.articulo || 'Sin circuito';
+      const circ = r.solicitud_caras_id ? `sc:${String(numeroCircuito.get(r.solicitud_caras_id) ?? 0).padStart(4, '0')}` : `art:${r.articulo || 'Sin circuito'}`;
       const m = byCat.get(r._catKey)!;
       if (!m.has(circ)) m.set(circ, []);
       m.get(circ)!.push(r);
@@ -382,14 +389,21 @@ export function ClientePropuestaMapPage() {
         const circMap = byCat.get(c.key)!;
         const circuitos = Array.from(circMap.entries())
           .sort((a, b) => a[0].localeCompare(b[0]))
-          .map(([articulo, rows]) => ({
-            articulo,
-            rows: rows.sort((a, b) => (a.codigo_unico || '').localeCompare(b.codigo_unico || '')),
-          }));
+          .map(([clave, rows]) => {
+            const r0 = rows[0];
+            const n = r0?.solicitud_caras_id ? numeroCircuito.get(r0.solicitud_caras_id) : undefined;
+            const nombre = [n ? `Circuito ${n}` : 'Circuito', r0?.formato || r0?.mueble, mostrarOperacion(r0?.articulo)].filter(Boolean).join(' · ');
+            return {
+              clave,
+              articulo: r0?.articulo || '',
+              nombre,
+              rows: rows.sort((a, b) => (a.codigo_unico || '').localeCompare(b.codigo_unico || '')),
+            };
+          });
         const count = circuitos.reduce((s, ci) => s + ci.rows.length, 0);
         return { ...c, circuitos, count };
       });
-  }, [visibleRows, catorcenas]);
+  }, [visibleRows, catorcenas, numeroCircuito]);
 
   // Descargas: mismo conjunto que muestra el mapa (seleccion o lo visible).
   const downloadRows = effectiveRows;
@@ -806,11 +820,11 @@ export function ClientePropuestaMapPage() {
                         const ciAll = ciRks.every(rk => selected.has(rk));
                         const ciSome = ciRks.some(rk => selected.has(rk));
                         return (
-                          <div key={ci.articulo} className="pl-2">
+                          <div key={ci.clave} className="pl-2">
                             {/* Circuito */}
                             <div className="flex items-center gap-2 px-2 py-1 bg-gray-50/60">
                               <TriCheckbox checked={ciAll} indeterminate={ciSome && !ciAll} onChange={() => toggleMany(ciRks, !ciAll)} />
-                              <span className="text-[11px] font-medium text-gray-600 truncate">{mostrarOperacion(ci.articulo)}</span>
+                              <span className="text-[11px] font-medium text-gray-600 truncate" title={ci.nombre}>{ci.nombre}</span>
                               <span className="text-[10px] text-gray-400 ml-auto shrink-0">{ci.rows.length}</span>
                             </div>
                             {/* Inventarios */}

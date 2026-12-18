@@ -5670,7 +5670,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       const catorcenaKey = tipoPeriodo === 'mensual'
         ? `${MESES_LABEL[r.catorcena - 1] || `Mes ${r.catorcena}`} ${r.anio}`
         : `Cat ${r.catorcena}/${r.anio}`;
-      const articuloKey = r.articulo || 'Sin Operación';
+      // Un grupo por circuito (Circuito N · formato · operación), aunque compartan operación.
+      const articuloKey = etiquetaCircuitoReserva(r);
       const plazaKey = r.plaza || 'Sin Plaza';
       const formatoKey = r.formato || 'Sin Formato';
 
@@ -5682,8 +5683,14 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       hierarchy[catorcenaKey][articuloKey][plazaKey][formatoKey].push(r);
     });
 
-    return hierarchy;
-  }, [filteredReservados, tipoPeriodo]);
+    // Circuitos en orden numérico (Circuito 2 antes que Circuito 10).
+    const ordenado: Level0 = {};
+    Object.entries(hierarchy).forEach(([cat, arts]) => {
+      ordenado[cat] = Object.fromEntries(Object.entries(arts).sort(([x], [y]) => x.localeCompare(y, undefined, { numeric: true })));
+    });
+    return ordenado;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredReservados, tipoPeriodo, caras]);
 
   // Helper to get type breakdown for reservados tab
   const getReservadosBreakdown = (items: ReservaItem[]) => {

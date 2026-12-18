@@ -157,6 +157,9 @@ const FILTER_OPERATORS: { value: FilterOperator; label: string; forTypes: ('stri
 // Resumen types
 interface ResumenArticuloGroup {
   articulo: string;
+  /** Llave del circuito (solicitud_caras_id) y su nombre: "Circuito N · formato · operación". */
+  clave: string;
+  circuito: string;
   items: InventarioReservado[];
   totalCaras: number;
   totalBonificadas: number;
@@ -666,15 +669,27 @@ export function CompartirPropuestaPage() {
     return filtered;
   }, [catorcenaFilteredInventario, filters, filterText, filterPeriodo, sortField, sortOrder]);
 
-  // Resumen de Caras (grouped by catorcena > articulo from filtered data)
+  // Circuitos numerados como en la propuesta (orden de creación), sobre TODO el inventario.
+  const numeroCircuito = useMemo(() => {
+    const ids = [...new Set((inventario || []).map(i => i.solicitud_caras_id).filter((x): x is number => !!x))].sort((a, b) => a - b);
+    return new Map(ids.map((id, i) => [id, i + 1]));
+  }, [inventario]);
+  const etiquetaCircuito = useCallback((item?: InventarioReservado): string => {
+    if (!item) return 'Circuito';
+    const n = item.solicitud_caras_id ? numeroCircuito.get(item.solicitud_caras_id) : undefined;
+    return [n ? `Circuito ${n}` : 'Circuito', item.formato || item.mueble, mostrarOperacion(item.articulo)].filter(Boolean).join(' · ');
+  }, [numeroCircuito]);
+
+  // Resumen de Caras (grouped by catorcena > circuito from filtered data)
   const resumenCaras = useMemo((): ResumenCatorcenaGroup[] => {
     if (filteredInventario.length === 0) return [];
 
     const catorcenaMap = new Map<string, Map<string, InventarioReservado[]>>();
 
+    // Un grupo por circuito (no por operación: dos circuitos pueden compartirla).
     filteredInventario.forEach(item => {
       const catKey = formatInicioPeriodo(item, tipoPeriodo);
-      const artKey = item.articulo || 'Sin operación';
+      const artKey = item.solicitud_caras_id ? `sc:${item.solicitud_caras_id}` : `art:${item.articulo || 'Sin operación'}`;
       if (!catorcenaMap.has(catKey)) catorcenaMap.set(catKey, new Map());
       const artMap = catorcenaMap.get(catKey)!;
       if (!artMap.has(artKey)) artMap.set(artKey, []);
@@ -682,8 +697,12 @@ export function CompartirPropuestaPage() {
     });
 
     return Array.from(catorcenaMap.entries()).map(([catorcena, artMap]) => {
-      const articulos: ResumenArticuloGroup[] = Array.from(artMap.entries()).map(([articulo, items]) => ({
-        articulo,
+      const articulos: ResumenArticuloGroup[] = Array.from(artMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+        .map(([clave, items]) => ({
+        articulo: items[0]?.articulo || 'Sin operación',
+        clave,
+        circuito: etiquetaCircuito(items[0]),
         items,
         totalCaras: items.reduce((sum, i) => sum + (Number(i.caras_renta) || 0), 0),
         totalBonificadas: items.reduce((sum, i) => sum + (Number(i.caras_bonificadas) || 0), 0),
@@ -705,7 +724,7 @@ export function CompartirPropuestaPage() {
         fechaFin: fechasFin.length ? fechasFin[fechasFin.length - 1] : null,
       };
     });
-  }, [filteredInventario, tipoPeriodo]);
+  }, [filteredInventario, tipoPeriodo, etiquetaCircuito]);
 
   // Period display — usa fechas GLOBALES de cotización (no caras)
   const periodoInicio = useMemo(() => {
@@ -1348,7 +1367,8 @@ export function CompartirPropuestaPage() {
       const grouped: Record<string, Record<string, typeof inventario>> = {};
       inventario.forEach(item => {
         const catKey = formatInicioPeriodo(item, tipoPeriodo);
-        const artKey = item.articulo || 'Sin operación';
+        // Un bloque por circuito (dos circuitos pueden compartir operación).
+        const artKey = item.solicitud_caras_id ? `sc:${String(numeroCircuito.get(item.solicitud_caras_id) ?? 0).padStart(4, '0')}` : (item.articulo || 'Sin operación');
         if (!grouped[catKey]) grouped[catKey] = {};
         if (!grouped[catKey][artKey]) grouped[catKey][artKey] = [];
         grouped[catKey][artKey].push(item);
@@ -1372,7 +1392,8 @@ export function CompartirPropuestaPage() {
         doc.text(catHeaderLabel, marginX + 5, y + 5.5);
         y += 10;
 
-        Object.entries(articulos).forEach(([articulo, items]) => {
+        Object.entries(articulos).sort(([x], [y]) => x.localeCompare(y)).forEach(([, items]) => {
+          const articulo = items[0]?.articulo || 'Sin operación';
           // Calculate group totals
           const groupCaras = items.reduce((sum, i) => sum + (Number(i.caras_renta) || 0), 0);
           const groupBonif = items.reduce((sum, i) => sum + (Number(i.caras_bonificadas) || 0), 0);
@@ -1414,7 +1435,7 @@ export function CompartirPropuestaPage() {
           // es justo lo que separa un bloque de fichas del siguiente.
           let etiquetaGrupo = esUDC
             ? mostrarOperacion(articulo)
-            : ([plazasGrupo, formatosGrupo].filter(Boolean).join('  ·  ') || mostrarOperacion(articulo));
+            : [etiquetaCircuito(items[0]), plazasGrupo].filter(Boolean).join('  ·  ');
           const anchoMaxEtiqueta = pageWidth - marginX * 2 - 120;
           if (doc.getTextWidth(etiquetaGrupo) > anchoMaxEtiqueta) {
             while (etiquetaGrupo.length > 8 && doc.getTextWidth(`${etiquetaGrupo}…`) > anchoMaxEtiqueta) {
@@ -2216,7 +2237,7 @@ export function CompartirPropuestaPage() {
                           </span>
                         )}
                         <span className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                          ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'operaciones' : 'operación'})
+                          ({catGroup.articulos.length} {catGroup.articulos.length > 1 ? 'circuitos' : 'circuito'})
                         </span>
                       </div>
                       <div className="flex items-center gap-4">
@@ -2250,7 +2271,7 @@ export function CompartirPropuestaPage() {
                   {expandedResumen.has(catGroup.catorcena) && (
                     <div className={`pl-6 border-l-2 ml-5 ${isDark ? 'border-purple-500/20' : 'border-gray-200'}`}>
                       {catGroup.articulos.map((artGroup) => {
-                        const artKey = `${catGroup.catorcena}|${artGroup.articulo}`;
+                        const artKey = `${catGroup.catorcena}|${artGroup.clave}`;
                         const artKeys = artGroup.items.map(itemKey);
                         const allArtSelected = artKeys.length > 0 && artKeys.every(k => selectedItems.has(k));
                         const someArtSelected = artKeys.some(k => selectedItems.has(k));
@@ -2274,6 +2295,7 @@ export function CompartirPropuestaPage() {
                                     <ChevronRight className="h-3.5 w-3.5 text-violet-500/50" />
                                   )}
                                   <div className="flex items-center gap-2 flex-wrap">
+                                    <span className={`text-xs font-medium mr-1 ${isDark ? 'text-pink-300' : 'text-pink-700'}`}>{artGroup.circuito}</span>
                                     <span className={`text-[10px] ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Plazas:</span>
                                     {artGroup.plazas.map(p => (
                                       <span key={p} className={`px-2 py-0.5 rounded text-[10px] font-medium ${isDark ? 'bg-zinc-700 text-zinc-300' : 'bg-gray-200 text-gray-700'}`}>{p}</span>
