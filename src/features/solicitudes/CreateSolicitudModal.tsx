@@ -11,6 +11,7 @@ import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
 import { modoTarifaDe, importeConDescuento, type ModoTarifa, type PiezaLibre } from '../../services/tarifaInventario.service';
+import { ModoTarifaSelector } from '../../components/ModoTarifaSelector';
 import { SeleccionInventarioCircuito, type ModoSeleccion } from '../../components/SeleccionInventarioCircuito';
 import { componerBf, componerArticulo, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 import type { OrdenCircuito } from '../../lib/solicitudPrefill';
@@ -4044,9 +4045,34 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
                 {/* Demo: sin NSE (el inventario no lo trae). */}
 
-                {/* Disponibilidad: autoselección o elegir en el mapa */}
+                {/* Cómo se cobra: por inventario o por operación (mismo switch en todos lados) */}
+                <div className="mb-4">
+                  <ModoTarifaSelector
+                    modo={newCara.modoTarifa === 'articulo' ? 'articulo' : 'inventario'}
+                    onModo={(modo) => setNewCara(prev => ({ ...prev, modoTarifa: modo, tarifaPublica: modo === 'inventario' ? 0 : prev.tarifaPublica }))}
+                    articuloClave={newCara.modoTarifa === 'articulo' ? (parsearArticulo(newCara.articulo?.ItemCode).clave || null) : null}
+                    onArticulo={(art) => setNewCara(prev => {
+                      const op = parsearArticulo(prev.articulo?.ItemCode).operacion || 'RT';
+                      return {
+                        ...prev,
+                        modoTarifa: 'articulo',
+                        articulo: componerArticulo(op, art.clave) as typeof prev.articulo,
+                        articuloBf: op === 'RT' ? componerBf(art.clave) as typeof prev.articuloBf : null,
+                        formato: art.formato,
+                        tipo: ((art.tipo === 'Digital' || art.tipo === 'Tradicional') ? art.tipo : prev.tipo) as typeof prev.tipo,
+                        tarifaPublica: art.tarifa,
+                      };
+                    })}
+                    plaza={newCara.plaza || newCara.estado || undefined}
+                    formato={newCara.formato || undefined}
+                    tipo={newCara.tipo || undefined}
+                    isDark={isDark}
+                  />
+                </div>
+
+                {/* Disponibilidad: oculta; aparta sola las caras del circuito */}
                 {!editingCaraId && (
-                  <div className="mb-4">
+                  <div className="hidden">
                     <SeleccionInventarioCircuito
                       circuito={(() => {
                         const per = newCara.periodo ? availablePeriods.find(p => `${p.a_o}-${p.numero_catorcena}` === newCara.periodo) : undefined;

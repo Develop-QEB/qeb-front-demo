@@ -71,6 +71,7 @@ const MAPA_ESTILOS = [
 ];
 
 interface InventarioReservado extends ConVersion, ConOrigen {
+  solicitud_caras_id?: number | null;
   id: number;
   codigo_unico: string;
   mueble: string | null;

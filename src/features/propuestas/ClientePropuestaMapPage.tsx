@@ -392,7 +392,7 @@ export function ClientePropuestaMapPage() {
           .map(([clave, rows]) => {
             const r0 = rows[0];
             const n = r0?.solicitud_caras_id ? numeroCircuito.get(r0.solicitud_caras_id) : undefined;
-            const nombre = [n ? `Circuito ${n}` : 'Circuito', r0?.formato || r0?.mueble, mostrarOperacion(r0?.articulo)].filter(Boolean).join(' · ');
+            const nombre = [n ? `Circuito ${n}` : 'Circuito', r0?.mueble, mostrarOperacion(r0?.articulo)].filter(Boolean).join(' · ');
             return {
               clave,
               articulo: r0?.articulo || '',

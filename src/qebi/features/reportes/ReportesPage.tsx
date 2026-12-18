@@ -1812,7 +1812,7 @@ function AvanceObjetivos() {
         <div className="flex gap-1 rounded-full bg-purple-500/10 p-0.5">
           {(['mes', 'semana'] as const).map((p) => (
             <button key={p} onClick={() => setPeriodo(p)} className={cn('rounded-full px-3 py-0.5 text-xs font-medium', periodo === p ? 'bg-white text-purple-700 shadow dark:bg-[#241633] dark:text-purple-200' : 'text-zinc-500')}>
-              {p === 'mes' ? 'Mensual' : p === 'catorcena' ? 'Catorcenal' : 'Semanal'}
+              {p === 'mes' ? 'Mensual' : 'Semanal'}
             </button>
           ))}
         </div>
