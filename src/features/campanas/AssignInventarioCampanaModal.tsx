@@ -36,7 +36,7 @@ import { useAuthStore } from '../../store/authStore';
 import { usePermissions, esAsesorComercial, esTrafico } from '../../lib/permissions';
 import { buildUdcInventarioDisponible, udcPantallaNum, udcFichaDe, UDC_FORMATO } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { componerBf, parsearArticulo, articuloDesdeCodigo } from '../../lib/articuloManual';
+import { componerBf, parsearArticulo, articuloDesdeCodigo, cambioTipoOperacion, mostrarOperacion } from '../../lib/articuloManual';
 
 // Mini-preview (cuadrito cyan con el aspect-ratio real) para las filas UDC.
 function UdcPreview({ codigo }: { codigo?: string | null }) {
@@ -421,6 +421,7 @@ interface ReservaItem {
   isla?: string | null; // Isla from inventory
   solicitudCaraId?: number; // For linking to cara
   reservaId?: number; // For existing reservas from DB
+  espacio_id?: number; // Slot reservado (digital: cada slot es un espacio)
   grupo_completo_id?: number | null; // For grouping complete groups
   aps?: number | null; // APS asignado (si > 0, no se puede editar)
   articulo?: string; // Operación SAP de la cara
@@ -463,7 +464,6 @@ const FILTER_FIELDS_DISPONIBLES: FilterFieldConfig[] = [
   { field: 'isla', label: 'Isla', type: 'string' },
   { field: 'mueble_isla', label: 'M. Isla', type: 'string' },
   { field: 'sentido', label: 'Sentido', type: 'string' },
-  { field: 'nivel_socioeconomico', label: 'NSE', type: 'string' },
   { field: 'ubicacion', label: 'Ubicación', type: 'string' },
   { field: 'tradicional_digital', label: 'Tipo', type: 'string' },
   { field: 'isla_vip', label: 'Isla VIP', type: 'string' },
@@ -523,7 +523,7 @@ const FILTER_OPERATORS: { value: FilterOperator; label: string; forTypes: ('stri
 ];
 
 // Opciones de agrupación (soporta múltiples niveles)
-type GroupByFieldReservas = 'catorcena' | 'tipo' | 'plaza' | 'formato' | 'grupo' | 'articulo';
+type GroupByFieldReservas = 'catorcena' | 'circuito' | 'tipo' | 'plaza' | 'formato' | 'grupo' | 'articulo';
 interface GroupConfigReservas {
   field: GroupByFieldReservas;
   label: string;
@@ -531,6 +531,7 @@ interface GroupConfigReservas {
 
 const AVAILABLE_GROUPINGS_RESERVAS: GroupConfigReservas[] = [
   { field: 'catorcena', label: 'Periodo' },
+  { field: 'circuito', label: 'Circuito' },
   { field: 'grupo', label: 'Grupo Completo' },
   { field: 'articulo', label: 'Operación' },
   { field: 'plaza', label: 'Plaza' },
@@ -953,6 +954,21 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
 
   // Caras state
   const [caras, setCaras] = useState<CaraItem[]>([]);
+
+  // Desglose de reservas por CIRCUITO: dos circuitos con la misma operación no se
+  // mezclan. La bonificación (pareja BF) se muestra dentro de su circuito de renta.
+  const etiquetaCircuitoReserva = (r: { id: string; solicitudCaraId?: number }): string => {
+    let cara = caras.find(c => (!!c.id && r.solicitudCaraId === c.id) || r.id.startsWith(`${c.localId}-`));
+    if (!cara) return 'Sin circuito';
+    if (cara.esBf && cara.grupo_rt_bf) {
+      const rt = caras.find(c => !c.esBf && c.grupo_rt_bf === cara!.grupo_rt_bf);
+      if (rt) cara = rt;
+    }
+    const principales = caras.filter(c => !c.esBf);
+    const n = principales.findIndex(c => c.localId === cara!.localId) + 1;
+    const op = cara.articulo ? mostrarOperacion(cara.articulo) : '';
+    return [`Circuito ${n || '-'}`, cara.formato, op].filter(Boolean).join(' · ');
+  };
   const [expandedCaras, setExpandedCaras] = useState<Set<string>>(new Set());
   const [expandedCatorcenas, setExpandedCatorcenas] = useState<Set<string>>(new Set());
   // Selección masiva de circuitos (eliminar en lote por circuito / catorcena). Guarda localId.
@@ -1036,7 +1052,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
   // Reservas summary states - Advanced Filter System
   const [filtersReservas, setFiltersReservas] = useState<FilterCondition[]>([]);
   const [showFiltersReservas, setShowFiltersReservas] = useState(false);
-  const [activeGroupingsReservas, setActiveGroupingsReservas] = useState<GroupByFieldReservas[]>(['catorcena', 'articulo']);
+  const [activeGroupingsReservas, setActiveGroupingsReservas] = useState<GroupByFieldReservas[]>(['catorcena', 'circuito']);
   const [showGroupingConfigReservas, setShowGroupingConfigReservas] = useState(false);
   const [sortFieldReservas, setSortFieldReservas] = useState<string | null>(null);
   const [sortDirectionReservas, setSortDirectionReservas] = useState<'asc' | 'desc'>('asc');
@@ -1396,6 +1412,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
           isla: r.isla,
           solicitudCaraId: r.solicitud_cara_id,
           reservaId: r.reserva_id,
+          espacio_id: r.espacio_id,
           grupo_completo_id: r.grupo_completo_id,
           aps: r.aps,
           articulo: matchingCara?.articulo || r.articulo || '',
@@ -2133,7 +2150,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         case 'plaza': return r.plaza || 'Sin Plaza';
         case 'formato': return r.formato || 'Sin Formato';
         case 'grupo': return r.grupo_completo_id ? `Grupo ${r.grupo_completo_id}` : 'Sin Grupo';
-        case 'articulo': return r.articulo || 'Sin Operación';
+        case 'articulo': return r.articulo ? mostrarOperacion(r.articulo) : 'Sin Operación';
+          case 'circuito': return etiquetaCircuitoReserva(r);
         default: return 'Otros';
       }
     };
@@ -2150,7 +2168,12 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       else if (r.tipo === 'Bonificacion') b.bonificacion++;
     };
 
-    for (const r of filteredReservasData) {
+    // Circuitos en orden numérico (Circuito 1, 2, ... 10), también en el 2° nivel.
+    const numCircuito = (r: ReservaItem) => parseInt((etiquetaCircuitoReserva(r).match(/^Circuito (\d+)/) || [])[1] || '9999', 10);
+    const ordenadas = fields.includes('circuito')
+      ? [...filteredReservasData].sort((a, b) => numCircuito(a) - numCircuito(b))
+      : filteredReservasData;
+    for (const r of ordenadas) {
       const k1 = getKey(r, fields[0]);
       pushFlat(k1, r);
       if (fields.length === 1) {
@@ -2180,8 +2203,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
       arr3.push(r);
     }
 
-    return { grouped, groupKeys: Object.keys(grouped).sort(), flatBySubKey, breakdownBySubKey };
-  }, [filteredReservasData, activeGroupingsReservas, tipoPeriodo]);
+    return { grouped, groupKeys: Object.keys(grouped).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), flatBySubKey, breakdownBySubKey };
+  }, [filteredReservasData, activeGroupingsReservas, tipoPeriodo, caras]);
   // ============ END ADVANCED FILTER FUNCTIONS ============
 
   // Effect to re-fit map bounds when filtered reservas change (for "Resumen de Reservas" map)
@@ -3152,7 +3175,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         const periodoCambio =
           String(newCara.inicio_periodo || '').slice(0, 10) !== String(caraToEdit.inicio_periodo || '').slice(0, 10) ||
           String(newCara.fin_periodo || '').slice(0, 10) !== String(caraToEdit.fin_periodo || '').slice(0, 10);
-        const articuloCambio = (newCara.articulo || '') !== (caraToEdit.articulo || '');
+        const articuloCambio = cambioTipoOperacion(caraToEdit.articulo, newCara.articulo);
         if (periodoCambio || articuloCambio) {
           const grupoLocal = caraToEdit.grupo_rt_bf
             ? caras.filter(c => c.grupo_rt_bf === caraToEdit.grupo_rt_bf)
@@ -3161,7 +3184,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
             grupoLocal.some(g => r.id.startsWith(g.localId) || (g.id && r.solicitudCaraId === g.id))
           );
           if (tieneReservasPeriodo) {
-            const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'la operación'].filter(Boolean).join(' y ');
+            const queCambia = [periodoCambio && 'el periodo', articuloCambio && 'el tipo de operación'].filter(Boolean).join(' y ');
             const ok = window.confirm(
               `Este circuito tiene inventario reservado.\n\nAl cambiar ${queCambia} se liberará TODO el inventario reservado del circuito (renta y bonificada): las reservas quedan en 0 y hay que volver a reservar el inventario.\n\n¿Deseas continuar?`
             );
@@ -4516,12 +4539,22 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     let data: ProcessedInventoryItem[] = [...inventarioDisponible];
 
     // Filter out items reserved ONLY for the current cara (not all caras)
-    const currentCaraReservedIds = new Set(
-      reservas
-        .filter(r => selectedCaraForSearch && (r.solicitudCaraId === selectedCaraForSearch.id))
-        .map(r => r.inventario_id)
-    );
-    data = data.filter(inv => !currentCaraReservedIds.has(inv.id));
+    // Digital por slots: solo se esconde el SLOT ya reservado; los demás slots de
+    // la misma pantalla siguen disponibles (para quitarlos está "Únicos Digitales").
+    const reservasCaraActual = reservas.filter(r => selectedCaraForSearch && (r.solicitudCaraId === selectedCaraForSearch.id));
+    const currentCaraReservedIds = new Set(reservasCaraActual.map(r => r.inventario_id));
+    const currentCaraReservedEspacios = new Set(reservasCaraActual.map(r => r.espacio_id).filter((x): x is number => !!x));
+    data = data.filter(inv => {
+      const esSlotDigital = inv.tradicional_digital === 'Digital' && !!inv.espacio_id;
+      if (esSlotDigital) {
+        // Reserva recién hecha sin espacio_id aún (antes del refetch): cae al criterio por inventario.
+        const reservasInv = reservasCaraActual.filter(r => r.inventario_id === inv.id);
+        if (reservasInv.length === 0) return true;
+        if (reservasInv.every(r => !!r.espacio_id)) return !currentCaraReservedEspacios.has(inv.espacio_id!);
+        return false;
+      }
+      return !currentCaraReservedIds.has(inv.id);
+    });
 
     // Apply text search filter
     if (disponiblesSearchTerm.trim()) {
@@ -4886,8 +4919,8 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     if (processedInventory.length === 0) return;
 
     // Determine columns based on active filters
-    const baseColumns = ['codigo_unico', 'tipo_de_cara', 'plaza', 'nivel_socioeconomico', 'ubicacion'];
-    const headers = ['codigo_unico', 'Tipo', 'Plaza', 'NSE', 'Ubicación'];
+    const baseColumns = ['codigo_unico', 'tipo_de_cara', 'plaza', 'ubicacion'];
+    const headers = ['codigo_unico', 'Tipo', 'Plaza', 'Ubicación'];
 
     // Add group column if groupByDistance is active
     if (groupByDistance && groupedInventory) {
@@ -7350,18 +7383,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             </th>
                             <th
                               className="px-3 py-2 text-left text-xs text-zinc-400 font-medium cursor-pointer hover:text-white transition-colors"
-                              onClick={() => handleSort('nivel_socioeconomico')}
-                            >
-                              <div className="flex items-center gap-1">
-                                NSE
-                                {sortColumn === 'nivel_socioeconomico' && (
-                                  sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-                                )}
-                                {sortColumn !== 'nivel_socioeconomico' && <ArrowUpDown className="h-3 w-3 opacity-30" />}
-                              </div>
-                            </th>
-                            <th
-                              className="px-3 py-2 text-left text-xs text-zinc-400 font-medium cursor-pointer hover:text-white transition-colors"
                               onClick={() => handleSort('ubicacion')}
                             >
                               <div className="flex items-center gap-1">
@@ -7496,7 +7517,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                     <td className="px-3 py-2 text-zinc-400 text-sm">{inv.isla || '-'}</td>
                                     <td className={`px-3 py-2 ${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm`}>{(inv as any).mueble_isla || '-'}</td>
                                     <td className="px-3 py-2 text-zinc-400 text-sm">{(inv as any).sentido || '-'}</td>
-                                    <td className="px-3 py-2 text-zinc-400 text-sm">{inv.nivel_socioeconomico || '-'}</td>
                                     <td className="px-3 py-2 text-zinc-400 text-sm" title={inv.ubicacion || ''}>
                                       {inv.ubicacion}
                                     </td>
@@ -7559,7 +7579,6 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                 <td className="px-3 py-2 text-zinc-400 text-sm">{inv.isla || '-'}</td>
                                 <td className={`px-3 py-2 ${isDark ? 'text-zinc-400' : 'text-gray-500'} text-sm`}>{(inv as any).mueble_isla || '-'}</td>
                                 <td className="px-3 py-2 text-zinc-400 text-sm">{(inv as any).sentido || '-'}</td>
-                                <td className="px-3 py-2 text-zinc-400 text-sm">{inv.nivel_socioeconomico || '-'}</td>
                                 <td className="px-3 py-2 text-zinc-400 text-sm" title={inv.ubicacion || ''}>
                                   {inv.ubicacion}
                                 </td>
@@ -9670,15 +9689,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         />
                       </div>
                       )}
-                      <div className="space-y-1">
-                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>NSE {newCara.nivel_socioeconomico && <span className="text-purple-400">({newCara.nivel_socioeconomico.split(',').filter(Boolean).length})</span>}</label>
-                        <MultiSelectDropdown
-                          options={solicitudFilters?.nse || []}
-                          selected={newCara.nivel_socioeconomico ? newCara.nivel_socioeconomico.split(',').map(s => s.trim()).filter(Boolean) : []}
-                          onChange={(selected) => setNewCara({ ...newCara, nivel_socioeconomico: selected.join(', ') })}
-                          placeholder="Seleccionar NSE..."
-                        />
-                      </div>
+                      {/* Demo: sin NSE (el inventario no lo trae). */}
                     </div>
 
                     {/* Bonificación: se registra sola como la pareja BF del artículo de renta
@@ -9941,7 +9952,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                                     </div>
                                     <div>
                                       <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>Operación</span>
-                                      <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs`}>{cara.articulo || '-'}</p>
+                                      <p className={`${isDark ? 'text-zinc-300' : 'text-gray-700'} text-xs`}>{cara.articulo ? mostrarOperacion(cara.articulo) : '-'}</p>
                                     </div>
                                     <div>
                                       <span className={`${isDark ? 'text-zinc-500' : 'text-gray-400'} text-xs`}>F. Inicio</span>

@@ -2334,22 +2334,6 @@ export function DashboardPage() {
                   }}
                   options={filterOptions?.tipos || []}
                 />
-                <MultiSelectFilter
-                  label="NSE"
-                  values={filters.nse || []}
-                  onChange={(v) => {
-                    setFilters(p => ({ ...p, nse: v.length ? v : undefined }));
-                    setInventoryPage(1);
-                  }}
-                  options={[...new Set(
-                    (filterOptions?.nses || [])
-                      .filter(n =>
-                        (!filters.estado?.length || filters.estado.includes(n.estado)) &&
-                        (!filters.ciudad?.length || filters.ciudad.includes(n.ciudad))
-                      )
-                      .map(n => n.nse)
-                  )].sort()}
-                />
               </div>
               <div className={`px-4 pb-4 pt-0`}>
                 {/* Sin catorcenas (PERIODOS_LIBRES) solo existe el modo "Periodo":
@@ -2514,9 +2498,8 @@ export function DashboardPage() {
         </div>
 
         {/* Charts Row 2 */}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4">
           <DistribucionPieChart data={graficas?.porPlaza || []} title="Por Plaza" />
-          <SimpleBarChart data={graficas?.porNSE || []} title="Por Nivel Socioeconomico" />
         </div>
 
         {/* Audiencia del inventario (servicio único) */}

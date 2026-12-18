@@ -1050,7 +1050,6 @@ export function InventariosPage() {
     { key: 'ancho', label: 'Ancho (m)', type: 'number' },
     { key: 'alto', label: 'Alto (m)', type: 'number' },
     { key: 'orientacion', label: 'Orientación' },
-    { key: 'nivel_socioeconomico', label: 'NSE' },
     { key: 'isla', label: 'Isla' },
     { key: 'mueble_isla', label: 'Mueble Isla' },
     { key: 'total_espacios', label: 'Total Espacios', type: 'number' },

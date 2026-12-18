@@ -494,7 +494,6 @@ const FILTER_FIELDS_INVENTARIO: FilterFieldConfig[] = [
   { field: 'plaza', label: 'Plaza', type: 'string' },
   { field: 'municipio', label: 'Municipio', type: 'string' },
   { field: 'ubicacion', label: 'Ubicación', type: 'string' },
-  { field: 'nse', label: 'NSE', type: 'string' },
   { field: 'tipo_de_cara', label: 'Tipo Cara', type: 'string' },
   { field: 'catorcena', label: 'Periodo', type: 'number' },
   { field: 'aps', label: 'ODC', type: 'number' },
@@ -7973,7 +7972,6 @@ function TaskDetailModal({
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Formato</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Plaza</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Municipio</th>
-                                                        <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">NSE</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Rsv ID</th>
                                                       </tr>
                                                     </thead>
@@ -8003,7 +8001,6 @@ function TaskDetailModal({
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.mueble || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.plaza || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.municipio || '-'}</td>
-                                                          <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.nse || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.rsv_id || '-'}</td>
                                                         </tr>
                                                       ))}
@@ -8183,7 +8180,6 @@ function TaskDetailModal({
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Formato</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Plaza</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Municipio</th>
-                                                        <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">NSE</th>
                                                         <th className="px-3 py-2 font-medium text-purple-300 whitespace-nowrap">Rsv ID</th>
                                                       </tr>
                                                     </thead>
@@ -8213,7 +8209,6 @@ function TaskDetailModal({
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.mueble || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.plaza || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.municipio || '-'}</td>
-                                                          <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.nse || '-'}</td>
                                                           <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">{item.rsv_id || '-'}</td>
                                                         </tr>
                                                       ))}
@@ -10193,7 +10188,7 @@ function TaskDetailModal({
                       </div>
                       <button
                         onClick={() => {
-                          const headers = ['ID', 'Código', 'Tipo', 'Ubicación', 'Plaza', 'Mueble', 'Ciudad', 'NSE', 'Periodo', 'Estado Arte'];
+                          const headers = ['ID', 'Código', 'Tipo', 'Ubicación', 'Plaza', 'Mueble', 'Ciudad', 'Periodo', 'Estado Arte'];
                           const rows = filteredProgramacionModalData.map(item => [
                             item.id,
                             item.codigo_unico,
@@ -10202,7 +10197,6 @@ function TaskDetailModal({
                             item.plaza,
                             item.mueble,
                             item.ciudad,
-                            item.nse,
                             PERIODOS_LIBRES ? getPeriodoShort(item, tipoPeriodo) : item.catorcena,
                             item.estado_arte,
                           ]);
@@ -10235,7 +10229,6 @@ function TaskDetailModal({
                           <th className="text-left p-2 text-zinc-400 font-medium">Plaza</th>
                           <th className="text-left p-2 text-zinc-400 font-medium">Mueble</th>
                           <th className="text-left p-2 text-zinc-400 font-medium">Ciudad</th>
-                          <th className="text-left p-2 text-zinc-400 font-medium">NSE</th>
                           <th className="text-left p-2 text-zinc-400 font-medium">Periodo</th>
                           <th className="text-left p-2 text-zinc-400 font-medium">Estado Arte</th>
                         </tr>
@@ -10250,7 +10243,6 @@ function TaskDetailModal({
                             <td className="p-2 text-zinc-300">{item.plaza}</td>
                             <td className="p-2 text-zinc-300">{item.mueble}</td>
                             <td className="p-2 text-zinc-300">{item.ciudad}</td>
-                            <td className="p-2 text-zinc-300">{item.nse}</td>
                             <td className="p-2 text-zinc-300">{PERIODOS_LIBRES ? getPeriodoShort(item, tipoPeriodo) : item.catorcena}</td>
                             <td className="p-2">
                               <span className={`text-[10px] px-1.5 py-0.5 rounded ${
@@ -10583,7 +10575,7 @@ function TaskDetailModal({
                       {/* Botón exportar CSV */}
                       <button
                         onClick={() => {
-                          const headers = ['ID', 'Código', 'Tipo', 'Ubicación', 'Plaza', 'Mueble', 'Ciudad', 'NSE', 'Periodo', 'Estado Arte'];
+                          const headers = ['ID', 'Código', 'Tipo', 'Ubicación', 'Plaza', 'Mueble', 'Ciudad', 'Periodo', 'Estado Arte'];
                           const rows = filteredProgramacionModalData.map(item => [
                             item.id,
                             item.codigo_unico,
@@ -10592,7 +10584,6 @@ function TaskDetailModal({
                             item.plaza,
                             item.mueble,
                             item.ciudad,
-                            item.nse,
                             tipoPeriodo === 'mensual' ? getPeriodoShort(item, tipoPeriodo) : (item.catorcena ? `C${item.catorcena}` : '-'),
                             item.estado_arte || '-',
                           ]);
@@ -10742,7 +10733,6 @@ function TaskDetailModal({
                                                               <th className="p-2 font-medium text-purple-300">Plaza</th>
                                                               <th className="p-2 font-medium text-purple-300">Mueble</th>
                                                               <th className="p-2 font-medium text-purple-300">Ciudad</th>
-                                                              <th className="p-2 font-medium text-purple-300">NSE</th>
                                                             </tr>
                                                           </thead>
                                                           <tbody>
@@ -10784,7 +10774,6 @@ function TaskDetailModal({
                                                                 <td className="p-2 text-zinc-300">{item.plaza}</td>
                                                                 <td className="p-2 text-zinc-300">{item.mueble}</td>
                                                                 <td className="p-2 text-zinc-300">{item.ciudad}</td>
-                                                                <td className="p-2 text-zinc-300">{item.nse}</td>
                                                               </tr>
                                                             );})}
                                                           </tbody>
@@ -10818,7 +10807,6 @@ function TaskDetailModal({
                               <th className="p-2 text-left text-xs font-medium text-zinc-400">Plaza</th>
                               <th className="p-2 text-left text-xs font-medium text-zinc-400">Mueble</th>
                               <th className="p-2 text-left text-xs font-medium text-zinc-400">Ciudad</th>
-                              <th className="p-2 text-left text-xs font-medium text-zinc-400">NSE</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -10860,7 +10848,6 @@ function TaskDetailModal({
                                 <td className="p-2 text-xs text-zinc-300">{item.plaza}</td>
                                 <td className="p-2 text-xs text-zinc-300">{item.mueble}</td>
                                 <td className="p-2 text-xs text-zinc-300">{item.ciudad}</td>
-                                <td className="p-2 text-xs text-zinc-300">{item.nse}</td>
                               </tr>
                             );})}
                           </tbody>
@@ -11253,7 +11240,6 @@ function TaskDetailModal({
                           <th className="p-2 text-left text-xs font-medium text-zinc-400">Plaza</th>
                           <th className="p-2 text-left text-xs font-medium text-zinc-400">Mueble</th>
                           <th className="p-2 text-left text-xs font-medium text-zinc-400">Ciudad</th>
-                          <th className="p-2 text-left text-xs font-medium text-zinc-400">NSE</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -11290,7 +11276,6 @@ function TaskDetailModal({
                             <td className="p-2 text-xs text-zinc-300">{item.plaza}</td>
                             <td className="p-2 text-xs text-zinc-300">{item.mueble}</td>
                             <td className="p-2 text-xs text-zinc-300">{item.ciudad}</td>
-                            <td className="p-2 text-xs text-zinc-300">{item.nse}</td>
                           </tr>
                         );})}
                       </tbody>
@@ -18782,7 +18767,6 @@ export function TareaSeguimientoPage() {
       <td className="p-2 text-xs text-zinc-300">{item.mueble}</td>
       <td className="p-2 text-xs text-zinc-300">{item.plaza}</td>
       <td className="p-2 text-xs text-zinc-300">{item.municipio}</td>
-      <td className="p-2 text-xs text-zinc-300">{item.nse}</td>
       <td className="p-2 text-xs text-purple-300">{item.rsv_id}</td>
     </tr>
   );
@@ -21386,7 +21370,6 @@ export function TareaSeguimientoPage() {
                                                     <th className="p-1.5 font-medium text-purple-300 text-[10px]">Formato</th>
                                                     <th className="p-1.5 font-medium text-purple-300 text-[10px]">Plaza</th>
                                                     <th className="p-1.5 font-medium text-purple-300 text-[10px]">Municipio</th>
-                                                    <th className="p-1.5 font-medium text-purple-300 text-[10px]">NSE</th>
                                                     <th className="p-1.5 font-medium text-purple-300 text-[10px]">Rsv ID</th>
                                                   </tr>
                                                 </thead>

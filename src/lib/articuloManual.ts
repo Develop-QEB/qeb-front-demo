@@ -117,3 +117,18 @@ export function mostrarOperacion(codigo: string | null | undefined): string {
   const clave = guion > 0 ? code.slice(guion + 1) : '';
   return clave ? `${nombre} · ${clave}` : nombre;
 }
+
+/**
+ * ¿Cambió el TIPO de operación (Renta, Cortesía, Intercambio, ...)? El nombre
+ * que se escribe a mano es solo una etiqueta: cambiarlo no toca el inventario.
+ * Solo un cambio de tipo libera las reservas del circuito.
+ */
+export function cambioTipoOperacion(antes: string | null | undefined, despues: string | null | undefined): boolean {
+  const pref = (c: string | null | undefined) => {
+    const code = String(c ?? '').trim().toUpperCase();
+    const g = code.indexOf('-');
+    return g > 0 ? code.slice(0, g) : code;
+  };
+  if (!String(despues ?? '').trim()) return false;
+  return pref(antes) !== pref(despues);
+}

@@ -281,7 +281,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                                     <td className="px-3 py-2 font-semibold whitespace-nowrap">C{i + 1}</td>
                                     <td className="px-3 py-2">
                                       <div>{c.etiqueta}</div>
-                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, c.nse && `NSE ${c.nse}`, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, c.zona && `zona por mapa (${c.zona.pines.length} ${c.zona.pines.length === 1 ? 'pin' : 'pines'})`].filter(Boolean).join(' · ')}</div>
+                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, c.zona && `zona por mapa (${c.zona.pines.length} ${c.zona.pines.length === 1 ? 'pin' : 'pines'})`].filter(Boolean).join(' · ')}</div>
                                       {c.fuera_zona > 0 && <div className="text-[11px] text-orange-600">{c.fuera_zona} elegida(s) fuera de zona · se conservan</div>}
                                     </td>
                                     <td className="px-3 py-2 text-center whitespace-nowrap">
@@ -381,7 +381,7 @@ function CircuitoCard({ c, propuestaId, recibida, cerrada, isDark, onHecho, onEr
         <div className="min-w-0">
           <p className="font-medium">{c.etiqueta}</p>
           <p className={`text-xs ${muted}`}>
-            {[c.articulo, c.tipo, c.nse && `NSE ${c.nse}`, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}
+            {[c.articulo, c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">

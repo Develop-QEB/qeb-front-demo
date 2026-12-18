@@ -572,7 +572,7 @@ function Ficha({ it, sel, hl, datos, onClick, onHover, onFicha }: {
       </div>
       <div className="px-1.5 pt-2.5 pb-1">
         {it.ubicacion && <p className="font-medium text-[13px] leading-snug text-zinc-900 line-clamp-2">{it.ubicacion}</p>}
-        <p className="mt-1 text-zinc-500">{[lugar(it), it.tipo_de_cara, it.nivel_socioeconomico && `NSE ${it.nivel_socioeconomico}`].filter(Boolean).join(' · ')}</p>
+        <p className="mt-1 text-zinc-500">{[lugar(it), it.tipo_de_cara].filter(Boolean).join(' · ')}</p>
         {it.entre_calles && <p className="text-zinc-400 mt-0.5 line-clamp-1">Entre {it.entre_calles}</p>}
         {it.medidas && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-400"><Ruler className="h-3 w-3" />{it.medidas}</p>}
         {(it.aud_impactos != null || it.aud_alcance != null) && (

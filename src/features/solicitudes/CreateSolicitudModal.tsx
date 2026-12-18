@@ -2867,16 +2867,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     if (orden.formato) nuevo.formato = orden.formato;
     if (orden.tipo) nuevo.tipo = orden.tipo;
 
-    // NSE: con la misma plaza se validan contra las opciones ya cargadas; si la plaza
-    // cambió, se ponen tal cual (el back ya los validó contra el inventario).
-    const mismaPlaza = nuevo.estado === newCara.estado;
-    if (orden.nseTodos) {
-      nuevo.nse = mismaPlaza ? [...filteredNse] : [...(inventarioFilters?.nse || filteredNse)];
-    } else if (orden.nse?.length) {
-      const validos = mismaPlaza && filteredNse.length ? orden.nse.filter(n => filteredNse.includes(n)) : orden.nse;
-      if (validos.length < orden.nse.length) avisos.push(`NSE no disponible en la plaza: ${orden.nse.filter(n => !validos.includes(n)).join(', ')}`);
-      nuevo.nse = validos;
-    }
+    // Demo: sin NSE (el inventario no lo trae).
+    nuevo.nse = [];
 
     // Fechas: el mes del selector es el de la fecha de inicio; ambas fechas deben
     // caer dentro del periodo (meses) de la campaña.
@@ -2934,7 +2926,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       const art = articuloDesdeCodigo(o.articulo);
       const renta = Number(o.renta) || 0;
       const tarifa = Number(o.tarifaPublica) || 0;
-      if (!art || !o.plaza || !o.formato || !o.tipo || !o.fechaInicio || !o.fechaFin || !o.nse?.length || renta <= 0 || tarifa <= 0) {
+      if (!art || !o.plaza || !o.formato || !o.tipo || !o.fechaInicio || !o.fechaFin || renta <= 0 || tarifa <= 0) {
         omitidos.push(`${etiqueta} (datos incompletos)`);
         continue;
       }
@@ -3142,7 +3134,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       lineas.push(
         `Circuito en captura (aún sin agregar): operación ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
         `plaza ${newCara.plaza || newCara.estado || 'sin elegir'} · formato ${newCara.formato || 'sin elegir'} · tipo ${newCara.tipo || 'sin elegir'} · ` +
-        `NSE ${newCara.nse.join(', ') || 'sin elegir'} · fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · renta ${newCara.renta} · bonif ${newCara.bonificacion} · ` +
+        `fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · renta ${newCara.renta} · bonif ${newCara.bonificacion} · ` +
         `tarifa ${formatCurrency(newCara.tarifaPublica)} · importe ${formatCurrency(newCara.tarifaPublica * newCara.renta)}` +
         (faltanC.length ? `. Falta para agregarlo: ${faltanC.join(', ')}.` : '. Listo para dar "Agregar".'),
       );
@@ -4050,27 +4042,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   </div>
                 </div>
 
-                {/* Row 4: NSE */}
-                {filteredNse.length > 0 && (
-                <div className="mb-4">
-                  <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Nivel socioeconómico <span className={isDark ? 'text-zinc-600' : 'text-gray-400'}>(opcional)</span></label>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    {filteredNse.map(n => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => toggleNse(n)}
-                        className={`px-3 py-1 rounded-full text-xs transition-all ${newCara.nse.includes(n)
-                          ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                          : isDark ? 'bg-zinc-700/50 text-zinc-400 border border-zinc-600/50 hover:border-zinc-500' : 'bg-gray-100 text-gray-500 border border-gray-200 hover:border-gray-300'
-                          }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                )}
+                {/* Demo: sin NSE (el inventario no lo trae). */}
 
                 {/* Disponibilidad: autoselección o elegir en el mapa */}
                 {!editingCaraId && (

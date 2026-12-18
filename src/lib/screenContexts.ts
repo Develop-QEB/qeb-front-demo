@@ -18,10 +18,10 @@ export const SCREEN_CONTEXTS: Record<string, string> = {
 Elementos visibles:
 - Encabezado 'Resumen de Inventario' con indicador de periodo: 'Periodo Actual' (por defecto, el mes en curso) o 'Periodo Filtrado' si se eligió otro rango.
 - Tarjetas KPI clickeables (filtran tabla, gráficas y mapa): Total (morado), Disponible (verde), Reservado (amarillo), Vendido (cyan), No Disponible (rosa). 'No Disponible' es el inventario bloqueado; también se le dice 'Bloqueado' o 'Inhabilitado'.
-- Botón 'Filtros': Estado, Plaza, Formato, Tipo de formato, NSE y Periodo (fechas Inicio y Fin). El periodo arranca en el mes en curso y cuenta lo que se traslapa con el rango.
+- Botón 'Filtros': Estado, Plaza, Formato, Tipo de formato y Periodo (fechas Inicio y Fin). El periodo arranca en el mes en curso y cuenta lo que se traslapa con el rango.
 - Con el KPI Vendido activo aparece el botón 'Reporte ventas confirmadas' (descarga).
 - Bloque desplegable 'Facturado': circuitos y monto pendientes por facturar vs facturados, con barra de avance. Respeta el periodo y los filtros de inventario.
-- Gráficas: Por Mueble, Por Tipo (Tradicional vs Digital), Por Plaza y Por Nivel Socioeconómico.
+- Gráficas: Por Mueble, Por Tipo (Tradicional vs Digital), y Por Plaza.
 - Tabla 'Inventario Detallado' con filtrar, agrupar, ordenar y descarga CSV.
 - Mapa de Inventario (Google Maps) con burbujas por plaza que se abren en pines individuales al acercar, y leyenda 'Densidad por Plaza' (clic = zoom a esa plaza).
 - Actualización en tiempo real por WebSocket.
@@ -71,7 +71,6 @@ PASO 3 - Asignar Circuitos (formulario 'Agregar Circuito'):
 - Caras: la etiqueta cambia según la operación ('Caras', 'Caras en Cortesía', 'Impresiones', 'Intercambio', 'Producción activación').
 - Bonificación: se oculta en Cortesía y se deshabilita en Impresión, Intercambio y Ejecución especial; máximo = caras de renta.
 - Tarifa Pública: se captura a mano (deshabilitada en Cortesía).
-- Nivel Socioeconómico: multi-toggle.
 - Vista previa del cálculo: Inversión (caras × tarifa), caras totales (renta + bonificación) y Tarifa Efectiva. Botones 'Agregar Circuito' / 'Actualizar Circuito' y 'Limpiar Campos'.
 
 PASO 4 - Resumen:
@@ -132,7 +131,7 @@ BLOQUEOS:
 Flujo: la solicitud Aprobada se atiende > se crea la Propuesta (Abierto) > Tráfico asigna inventario > ajustes si hacen falta > Confirmar venta > se comparte con el cliente > se Aprueba > el sistema crea la Campaña automáticamente.`,
 
   'Propuestas:Asignar Inventario Propuesta': `El usuario tiene abierto el modal de asignación de inventario de una propuesta.
-Panel de circuitos: lista de circuitos (operación, plaza, formato, tipo, NSE, fechas) con totales de caras (Flujo, Contraflujo, Bonificación) e indicador de completitud: check verde (completo), alerta amarilla (parcial), X roja (sin reservas). Botón 'Agregar Circuito' y edición/eliminación por circuito.
+Panel de circuitos: lista de circuitos (operación, plaza, formato, tipo, fechas) con totales de caras (Flujo, Contraflujo, Bonificación) e indicador de completitud: check verde (completo), alerta amarilla (parcial), X roja (sin reservas). Botón 'Agregar Circuito' y edición/eliminación por circuito.
 'Buscar Inventario' (por circuito): tabla + mapa del inventario disponible en las fechas del circuito. Filtros: búsqueda, Flujo (con periodos por fechas se reserva como Flujo), Únicos, Únicos Digitales, Spot único, Isla, filtros avanzados, Agrupar (modo Distancia por GPS con radios de 100 m a 3 km, o modo Listado; tamaño de grupo 2-50, default 10), Filtro POI, carga por CSV (con plantilla) y exclusión por categoría de cliente (por distancia o contracara). Botón 'Reservar' para los seleccionados; pestañas Historial y Capas.
 Mapa interactivo: espacios como pins. Verde = disponible, naranja = reservado por esta propuesta, gris = reservado por otra o No Disponible/Inhabilitado.
 
