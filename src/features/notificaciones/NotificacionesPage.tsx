@@ -39,6 +39,8 @@ import { TAREA_TIPO_VIGENCIA_BLOQUEO, esInventarioBloqueado, describirVigencia }
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { MESES_LARGO } from '../../lib/periodos';
 import { mostrarOperacion } from '../../lib/articuloManual';
+import { OdcTareaPanel } from './OdcTareaPanel';
+import { esTareaOdc } from '../../services/odcTareas.service';
 
 // Clave de periodo de una cara de autorización. Con PERIODOS_LIBRES el back no
 // resuelve catorcena (llega null), así que se agrupa por el rango exacto de fechas.
@@ -317,6 +319,8 @@ function esSeleccionableMasivo(tarea: Notificacion, contentType: ContentType, ro
   if (tipo.includes('Autorización') || tipo.includes('Autorizacion')) return false;
   if (isTareaGestorArtes(tipo)) return false;
   if (tipo === 'Filtro Desposteo') return false;
+  // ODC: finalizar factura la ODC; se hace una por una desde su panel.
+  if (esTareaOdc(tipo)) return false;
   return true;
 }
 
@@ -1805,6 +1809,10 @@ function hasNavigationRoute(tarea: Notificacion): boolean {
   if (tarea.tipo === 'Mención en Ticket') {
     return true;
   }
+  // Tareas de ODC → detalle de la campaña
+  if (esTareaOdc(tarea.tipo)) {
+    return !!tarea.campania_id;
+  }
   // Si tiene referencia_tipo y referencia_id válidos
   if (tarea.referencia_tipo && tarea.referencia_id && tarea.referencia_tipo !== 'sistema') {
     return true;
@@ -1839,6 +1847,9 @@ function hasNavigationRoute(tarea: Notificacion): boolean {
 function getNavigationLabel(tipo: string, tipoTarea?: string, campaniaId?: number | null, propuestaId?: string | null, idSolicitud?: string | null, titulo?: string, contenido?: string | null): string {
   if (tipoTarea === 'Mención en Ticket') {
     return 'Ver Ticket';
+  }
+  if (esTareaOdc(tipoTarea)) {
+    return 'Ver Campaña';
   }
   // Notificaciones de artes aprobados/rechazados → Ver Gestión de Artes
   // (tienen tipo='Notificación' pero pertenecen al flujo de Gestión de Artes)
@@ -2700,6 +2711,7 @@ function TaskDrawer({
   onOpenApprovalModal,
   onOpenDesposteoModal,
   onEditActividad,
+  onTareaChanged,
 }: {
   tarea: Notificacion & { comentarios?: ComentarioTarea[] };
   onClose: () => void;
@@ -2714,6 +2726,8 @@ function TaskDrawer({
   // [#266] Callback para abrir el modal de edicion de Actividad Comercial
   // desde el boton "Editar" del drawer.
   onEditActividad?: (tarea: Notificacion) => void;
+  // Tareas de ODC: su panel cambia el estatus y pide refrescar la tarea abierta.
+  onTareaChanged?: () => void;
 }) {
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const [comment, setComment] = useState('');
@@ -2917,6 +2931,11 @@ function TaskDrawer({
       onNavigate(`/admin/tickets-historial?ticketId=${tarea.id_solicitud}`);
       return;
     }
+    // Tareas de ODC → detalle de la campaña
+    if (esTareaOdc(tarea.tipo) && tarea.campania_id) {
+      onNavigate(`/campanas/detail/${tarea.campania_id}`);
+      return;
+    }
     // Pruebas de Color (Revisión / Seguimiento / Notificación / Impresión / Recepción):
     // propuesta o campaña + id de la TAREA para que el modal haga deep-link al submodal
     // específico. Sin este branch el handler caía sin llamar onNavigate, o pasaba el id
@@ -3018,7 +3037,7 @@ function TaskDrawer({
   };
 
   return (
-    <div className={`fixed inset-y-0 right-0 w-full max-w-md ${isDark ? 'bg-zinc-900/95' : 'bg-white/95'} backdrop-blur-xl border-l ${isDark ? 'border-zinc-800' : 'border-gray-200'} shadow-2xl z-50 flex flex-col ${isClosing ? 'animate-slide-out-right' : 'animate-slide-in-right'}`}>
+    <div className={`fixed inset-y-0 right-0 w-full ${esTareaOdc(tarea.tipo) ? 'max-w-3xl' : 'max-w-md'} ${isDark ? 'bg-zinc-900/95' : 'bg-white/95'} backdrop-blur-xl border-l ${isDark ? 'border-zinc-800' : 'border-gray-200'} shadow-2xl z-50 flex flex-col ${isClosing ? 'animate-slide-out-right' : 'animate-slide-in-right'}`}>
       {/* Header con gradiente */}
       <div className="relative">
         <div className={`absolute inset-0 ${statusConfig.bg} opacity-30`} />
@@ -3165,6 +3184,7 @@ function TaskDrawer({
           {contentType === 'tareas'
             && !['Director General', 'Gerente Comercial Vía Pública', 'Gerente Comercial Plazas', 'Gerente Comercial'].includes(user?.rol || '')
             && !isTareaGestorArtes(tarea.tipo)
+            && !esTareaOdc(tarea.tipo)
             && !esDesposteoTask && (
             <button
               onClick={(e) => {
@@ -3206,6 +3226,11 @@ function TaskDrawer({
               {tarea.mensaje}
             </p>
           </div>
+        )}
+
+        {/* ODC: estado, finalizar/reabrir y resumen para facturar */}
+        {contentType === 'tareas' && esTareaOdc(tarea.tipo) && (
+          <OdcTareaPanel tarea={tarea} onChanged={() => onTareaChanged?.()} />
         )}
 
         {/*Contenido de Seguimiento Campaña */}
@@ -5071,6 +5096,11 @@ export function NotificacionesPage() {
                                   }
                                   return;
                                 }
+                                // Tareas de ODC → detalle de campaña.
+                                if (esTareaOdc(tarea.tipo) && tarea.campania_id) {
+                                  navigate(`/campanas/detail/${tarea.campania_id}`);
+                                  return;
+                                }
                                 // Aviso de Eliminación → detalle de campaña (solo lectura).
                                 if (tarea.tipo === 'Aviso Eliminación' && tarea.campania_id) {
                                   navigate(`/campanas/detail/${tarea.campania_id}`);
@@ -5194,6 +5224,11 @@ export function NotificacionesPage() {
               setTimeout(() => navigate(path), 250);
             }}
             isClosing={isDrawerClosing}
+            onTareaChanged={() => {
+              notificacionesService.getById(selectedTarea.id)
+                .then(updated => setSelectedTarea(updated))
+                .catch(console.error);
+            }}
             onAutorizacionAction={() => {
               queryClient.invalidateQueries({ queryKey: ['notificaciones'] });
               queryClient.invalidateQueries({ queryKey: ['notificaciones-stats'] });
