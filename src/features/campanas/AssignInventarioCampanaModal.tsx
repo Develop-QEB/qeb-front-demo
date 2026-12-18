@@ -9636,6 +9636,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         />
                         <span className="text-[10px] text-zinc-600">Caras: {(newCara.caras_flujo || 0) + (newCara.caras_contraflujo || 0)}</span>
                       </div>
+                      {/* Demo: igual que al crear la propuesta (Caras + Descuento %). Lo de
+                          "Cómo se cobra" / Tarifa Pública solo queda para circuitos viejos por operación. */}
+                      {newCara.modo_tarifa === 'articulo' ? (<>
                       {!newCara.articulo?.toUpperCase().startsWith('CT') && (
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>{(newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes Bonificados' : 'Caras Bonificadas'}</label>
@@ -9705,6 +9708,27 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         />
                       </div>
                       )}
+                      </>) : (<>
+                      <div className="space-y-1">
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Descuento (%)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
+                          inputMode="decimal"
+                          value={newCara.descuento || ''}
+                          onChange={(e) => {
+                            if (!canEditTarifaCaras) return;
+                            const v = Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 100);
+                            setNewCara({ ...newCara, descuento: v, modo_tarifa: 'inventario', tarifa_publica: 0 });
+                          }}
+                          disabled={!canEditTarifaCaras}
+                          placeholder="0"
+                          className={`w-full px-3 py-2 ${isDark ? 'bg-zinc-800' : 'bg-gray-50'} border ${isDark ? 'border-zinc-700' : 'border-gray-200'} rounded-lg text-sm text-emerald-400 font-medium focus:outline-none focus:ring-1 focus:ring-purple-500/50 ${!canEditTarifaCaras ? 'opacity-40 cursor-not-allowed' : ''}`}
+                        />
+                      </div>
+                      </>)}
                       {/* Demo: sin NSE (el inventario no lo trae). */}
                     </div>
 

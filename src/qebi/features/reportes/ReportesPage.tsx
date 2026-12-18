@@ -12,6 +12,7 @@ import { useCloseOnRotate } from '../../hooks/useCloseOnRotate';
 import { MetricCard, ACCENTS } from '../../components/bi/MetricCard';
 import { TooltipChart } from '../../components/charts/TooltipChart';
 import { cn } from '../../lib/utils';
+import { mostrarOperacion } from '../../../lib/articuloManual';
 import { formatCurrency } from '../../lib/format';
 import { chartInk } from '../../lib/chartTheme';
 import { useThemeStore } from '../../store/themeStore';
@@ -247,7 +248,7 @@ export function EmbudoPage() {
     { titulo: 'Propuestas', valor: nf(nProp), sub: nSolic ? `${((nProp / nSolic) * 100).toFixed(1)}% de cotizaciones` : '' },
     { titulo: 'Campañas', valor: nf(nCamp), sub: nProp ? `${((nCamp / nProp) * 100).toFixed(1)}% de propuestas` : '' },
     { titulo: 'Conversión global', valor: ciclo ? `${ciclo.conversionGlobalPct}%` : '—', sub: 'Cotización → Campaña' },
-    { titulo: 'Monto vendido', valor: formatCurrency(montoTotal), sub: nCamp ? `Ticket prom. ${formatCurrency(Math.round(montoTotal / nCamp))}` : '' },
+    { titulo: 'Monto vendido', valor: formatCurrency(montoTotal), sub: nCamp ? `Ticket promedio ${formatCurrency(Math.round(montoTotal / nCamp))}` : '' },
     { titulo: 'Avance vs objetivo', valor: anual ? `${((montoTotal / anual) * 100).toFixed(1)}%` : '—', sub: anual ? `Meta ${fmtM(anual)}` : 'Sin objetivo capturado' },
   ];
 
@@ -354,7 +355,8 @@ export function EmbudoPage() {
         )}
       </div>
 
-      {/* Propuestas generadas por mes + % que requieren autorización de la Dirección General */}
+      {/* Demo: no hay autorizaciones de Dirección; la tarjeta se oculta. */}
+      {false && (
       <div className={CARD}>
         <div className="mb-2 flex items-start justify-between gap-2">
           <div>
@@ -391,6 +393,7 @@ export function EmbudoPage() {
           <p className="py-10 text-center text-xs text-zinc-400">Sin propuestas para el alcance filtrado.</p>
         )}
       </div>
+      )}
 
       {/* Tarifa promedio (QEB guarda UNA sola tarifa por cara: lista = cobrado, sin descuento) */}
       <div className={CARD}>
@@ -464,7 +467,7 @@ export function EmbudoPage() {
                 <th className="py-1 pr-2">Cliente</th>
                 <th className="py-1 pr-2 text-right">Campañas</th>
                 <th className="py-1 pr-2 text-right">Monto</th>
-                <th className="py-1 text-right">Ticket prom.</th>
+                <th className="py-1 text-right">Ticket promedio</th>
               </tr>
             </thead>
             <tbody>
@@ -1025,7 +1028,7 @@ export function VariacionesPage() {
   const unidad = granularidad === 'semana' ? 'semana' : granularidad === 'catorcena' ? 'catorcena' : 'mes';
   const bucketDe = (e: Impacto['ediciones'][number]) =>
     unidad === 'semana' ? isoWeek(new Date(e.fecha)) : unidad === 'catorcena' ? catDe(e.fecha) : new Date(e.fecha).getMonth() + 1;
-  const etiquetaBucket = (b: number) => (unidad === 'semana' ? `Sem ${b}` : unidad === 'catorcena' ? `Cat ${b}` : MESES[b - 1]);
+  const etiquetaBucket = (b: number) => (unidad === 'semana' ? `Semana ${b}` : unidad === 'catorcena' ? `Cat ${b}` : MESES[b - 1]);
   const porPeriodo = new Map<number, { alzas: number; bajas: number }>();
   for (const e of fil) {
     const b = bucketDe(e);
@@ -1155,7 +1158,7 @@ export function VariacionesPage() {
   // Resumen compacto de filtros activos (para la barra colapsada en móvil).
   const periodoLabels = granularidad === 'mes' ? mesesSel.map((m) => MESES[m - 1])
     : granularidad === 'catorcena' ? catsSel.map((c) => `Cat ${c}`)
-    : granularidad === 'semana' ? semsSel.map((w) => `Sem ${w}`) : [];
+    : granularidad === 'semana' ? semsSel.map((w) => `Semana ${w}`) : [];
   const chipsActivos = [
     ...periodoLabels, ...plazasSel, ...digitalSel, ...muebleSel, ...asesoresSel,
     ...clientesSel, ...campaniasSel, ...marcasSel, ...statusSel, ...basesSel, idq ? `ID ${idq}` : '',
@@ -1178,7 +1181,7 @@ export function VariacionesPage() {
 
       <BarraFiltros resumen={resumenFiltros}>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
-          <SelectBox label="Granularidad" valor={granularidad} opciones={[['mes', 'Mes'], ['catorcena', 'Catorcena'], ['semana', 'Semana'], ['anio', 'Año']]} onSel={(v) => setGranularidad(v as typeof granularidad)} />
+          <SelectBox label="Granularidad" valor={granularidad} opciones={[['mes', 'Mes'], ['semana', 'Semana'], ['anio', 'Año']]} onSel={(v) => setGranularidad(v as typeof granularidad)} />
           <SelectBox label="Año" valor={String(anio)} opciones={aniosDisponibles().map((a) => [String(a), String(a)])} onSel={(v) => setAnio(Number(v))} />
           {granularidad === 'mes' && (
             <MultiSelect label="Mes" opciones={MESES.map((m, i) => [i + 1, m] as [number, string])} sel={mesesSel} onChange={setMesesSel} />
@@ -1187,7 +1190,7 @@ export function VariacionesPage() {
             <MultiSelect label="Catorcena" opciones={catorcenasDisp.map((c) => [c, `Cat ${c}`] as [number, string])} sel={catsSel} onChange={setCatsSel} />
           )}
           {granularidad === 'semana' && (
-            <MultiSelect label="Semana" opciones={semanasDisp.map((w) => [w, `Sem ${w}`] as [number, string])} sel={semsSel} onChange={setSemsSel} />
+            <MultiSelect label="Semana" opciones={semanasDisp.map((w) => [w, `Semana ${w}`] as [number, string])} sel={semsSel} onChange={setSemsSel} />
           )}
           <MultiSelectStr label="Plaza" opciones={opciones.plazas} sel={plazasSel} onChange={setPlazasSel} />
           <MultiSelectStr label="Asesor" opciones={opciones.asesores} sel={asesoresSel} onChange={setAsesoresSel} />
@@ -1197,7 +1200,7 @@ export function VariacionesPage() {
           <MultiSelectStr label="Estatus" opciones={opciones.status} sel={statusSel} onChange={setStatusSel} />
           <label className="flex w-full items-center gap-1.5 text-xs sm:w-auto">
             <span className="w-24 shrink-0 whitespace-nowrap text-zinc-500 dark:text-zinc-400 sm:w-auto">ID campaña</span>
-            <input value={idCampania} onChange={(e) => setIdCampania(e.target.value)} inputMode="numeric" placeholder="Ej. 81220"
+            <input value={idCampania} onChange={(e) => setIdCampania(e.target.value)} inputMode="numeric" placeholder="Ej. 20"
               className="min-w-0 flex-1 rounded-lg border border-purple-200/60 bg-white/80 px-2 py-1.5 text-xs text-zinc-700 shadow-sm outline-none focus:border-purple-400 dark:border-purple-900/40 dark:bg-[#241633] dark:text-zinc-200 sm:max-w-[110px] sm:py-1" />
           </label>
           <button onClick={limpiar} className="rounded-lg border border-purple-200/60 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-500/10 dark:border-purple-900/40 dark:text-purple-200">
@@ -1211,16 +1214,17 @@ export function VariacionesPage() {
             <FiltroGrupo opciones={[['todos', 'Todos'], ['caras', 'Caras'], ['monto', 'Tarifa'], ['periodo', 'Cambio de periodo'], ['eliminacion', 'Eliminación'], ['rechazo', 'Rechazadas']]} valor={campoFiltro} onSel={(v) => setCampoFiltro(v as typeof campoFiltro)} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Dirección</span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">Sentido</span>
             <FiltroGrupo opciones={[['todas', 'Todas'], ['alzas', 'Alzas'], ['bajas', 'Bajas']]} valor={direccion} onSel={(v) => setDireccion(v as typeof direccion)} />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Demo: no se manejan órdenes de compra (ODC). */}
+          <div className="hidden">
             <span className="text-xs text-zinc-500 dark:text-zinc-400">ODC</span>
             <FiltroGrupo opciones={[['todos', 'Todos'], ['con', 'Con ODC'], ['sin', 'Sin ODC']]} valor={apsFiltro} onSel={(v) => setApsFiltro(v as typeof apsFiltro)} />
           </div>
         </div>
         <p className="text-[11px] text-zinc-400">
-          Plaza · Formato · Tradicional/Digital corresponden a las caras exactas que se editaron en cada registro (por circuito/cara del historial). Gran Formato = Mi Macro.
+          Plaza · Formato · Tradicional/Digital corresponden a las caras exactas que se editaron en cada registro (por circuito/cara del historial).
           {!tiposArt.includes('IM') && <span className="ml-1 font-medium text-amber-600 dark:text-amber-400">· No incluye impresiones (activa "Impresión" para verlas).</span>}
         </p>
       </BarraFiltros>
@@ -1229,7 +1233,7 @@ export function VariacionesPage() {
       <div className={CARD}>
         <div className="mb-3">
           <CardTitle>Historial de ediciones</CardTitle>
-          <p className="-mt-1 text-[11px] text-zinc-400">Audit log con campaña, tipo, quién editó y el impacto en inversión · {filas.length} registros</p>
+          <p className="-mt-1 text-[11px] text-zinc-400">Registro de cambios con campaña, tipo, quién editó y el impacto en inversión · {filas.length} registros</p>
         </div>
         <div className="max-h-[460px] overflow-auto">
           <table className="w-full min-w-[1140px] text-sm">
@@ -1261,7 +1265,7 @@ export function VariacionesPage() {
                 if (esPeriodo) campos.push({ label: 'Periodo', tono: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' });
                 if (esElim) campos.push({ label: 'Eliminación', tono: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' });
                 if (esRechazo) campos.push({ label: 'Rechazo', tono: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' });
-                const art = (e.articulos ?? []).join(', ');
+                const art = (e.articulos ?? []).map(mostrarOperacion).join(', ');
                 const plaza = (e.plazas ?? []).join(', ');
                 const fmt = e.formatoDetalle || (e.muebles ?? []).join(', ') || (e.formatos ?? []).join(', ');
                 return (
@@ -1656,7 +1660,7 @@ function DefinirObjetivos() {
         <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">Captura la meta de cada mes; el objetivo anual se suma solo. O escribe un anual y repártelo según la estacionalidad de las ventas reales.</p>
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-0.5">
-            <span className="text-[11px] text-zinc-400">Objetivo anual (MDP)</span>
+            <span className="text-[11px] text-zinc-400">Objetivo anual (millones de pesos)</span>
             <input type="number" min="0" value={anualTarget} onChange={(e) => setAnualTarget(e.target.value)} placeholder="0" className="w-32 rounded-md border border-purple-200/60 bg-white/70 px-2 py-1 text-right tabular-nums outline-none focus:border-purple-400 dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
           </label>
           <button onClick={regenerar} className="rounded-md bg-purple-500/15 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-500/25 dark:text-purple-300">Regenerar según estacionalidad</button>
@@ -1676,7 +1680,7 @@ function DefinirObjetivos() {
         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {filas.map((f) => (
             <label key={f.mes} className="flex flex-col gap-0.5">
-              <span className="text-[11px] text-zinc-400">{f.etiqueta} (MDP)</span>
+              <span className="text-[11px] text-zinc-400">{f.etiqueta} (millones de pesos)</span>
               <input type="number" min="0" step="0.1" value={f.objetivo ? f.objetivo / 1e6 : ''} placeholder="0" onChange={(e) => setObjetivo(anioVentas(), f.mes, Math.max(0, Number(e.target.value) || 0) * 1e6)} className="rounded-md border border-purple-200/60 bg-white/70 px-2 py-0.5 text-right tabular-nums outline-none focus:border-purple-400 dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
             </label>
           ))}
@@ -1714,7 +1718,7 @@ function DefinirObjetivos() {
               <tr className="text-left text-xs text-zinc-400">
                 <th className="py-1 pr-2">Asesor</th>
                 <th className="py-1 pr-2">%</th>
-                <th className="py-1 pr-2">Monto (MDP)</th>
+                <th className="py-1 pr-2">Monto (millones de pesos)</th>
               </tr>
             </thead>
             <tbody>
@@ -1806,7 +1810,7 @@ function AvanceObjetivos() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-full bg-purple-500/10 p-0.5">
-          {(['mes', 'catorcena', 'semana'] as const).map((p) => (
+          {(['mes', 'semana'] as const).map((p) => (
             <button key={p} onClick={() => setPeriodo(p)} className={cn('rounded-full px-3 py-0.5 text-xs font-medium', periodo === p ? 'bg-white text-purple-700 shadow dark:bg-[#241633] dark:text-purple-200' : 'text-zinc-500')}>
               {p === 'mes' ? 'Mensual' : p === 'catorcena' ? 'Catorcenal' : 'Semanal'}
             </button>
