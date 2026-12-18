@@ -26,6 +26,8 @@ import { horarioLabel, dayMonthYear } from '../../lib/periodos';
 import { PERIODOS_LIBRES } from '../../config/featureFlags';
 import { esInventarioBloqueado } from '../../lib/bloqueoInventario';
 import { mostrarOperacion } from '../../lib/articuloManual';
+import { OdcTareaModal, CircuitoSeleccionOdc } from './OdcTareaModal';
+import { ConfigTareaOdc, mensajeDeError } from '../../services/odcTareas.service';
 
 // Mini-preview (cuadrito cyan con el aspect-ratio real de la pantalla) para las
 // listas UDC del aeropuerto. Solo se pinta si el código corresponde a una
@@ -999,6 +1001,14 @@ export function CampanaDetailPage() {
 
   // Toast para mensajes de bloqueo APS
   const [apsBlockToast, setApsBlockToast] = useState<{ show: boolean; message: string }>({ show: false, message: '' });
+
+  // Ventana de ODC: se abre al dar clic en "ODC" con los circuitos elegidos y
+  // ahí se configura la tarea de facturación. La ODC no se crea hasta guardar.
+  const [odcModal, setOdcModal] = useState<{
+    payload: { inventarioIds: number[]; solicitudCarasIds: number[]; rsvIds: number[] };
+    circuitos: CircuitoSeleccionOdc[];
+  } | null>(null);
+  const [odcModalError, setOdcModalError] = useState<string | null>(null);
 
   // Estado para selección de items (con APS)
   const [selectedItemsAPS, setSelectedItemsAPS] = useState<Set<string>>(new Set());
@@ -1978,18 +1988,23 @@ export function CampanaDetailPage() {
   });
 
   const assignAPSMutation = useMutation({
-    mutationFn: (params: { inventarioIds: number[]; solicitudCarasIds: number[]; rsvIds: number[] }) =>
-      campanasService.assignAPS(campanaId, params.inventarioIds, params.solicitudCarasIds, params.rsvIds),
+    mutationFn: (params: { inventarioIds: number[]; solicitudCarasIds: number[]; rsvIds: number[]; tarea: ConfigTareaOdc }) =>
+      campanasService.assignAPS(campanaId, params.inventarioIds, params.solicitudCarasIds, params.rsvIds, params.tarea),
     onSuccess: (data) => {
       // Limpiar selección y refrescar datos
+      setOdcModal(null);
+      setOdcModalError(null);
       setSelectedItems(new Set());
       queryClient.invalidateQueries({ queryKey: ['campana-inventario', campanaId] });
       queryClient.invalidateQueries({ queryKey: ['campana-inventario-aps', campanaId] });
       queryClient.invalidateQueries({ queryKey: ['campanas'] });
+      queryClient.invalidateQueries({ queryKey: ['notificaciones'] });
+      queryClient.invalidateQueries({ queryKey: ['notificaciones-stats'] });
       alert(`${data.message}`);
     },
-    onError: (error: Error) => {
-      alert(`Error al asignar ODC: ${error.message}`);
+    onError: (error: unknown) => {
+      // El error se muestra dentro de la ventana para no perder lo capturado.
+      setOdcModalError(mensajeDeError(error, 'No se pudo crear la ODC'));
     },
   });
 
@@ -2047,7 +2062,38 @@ export function CampanaDetailPage() {
       return;
     }
     const payload = buildAPSPayloadFromSelection();
-    if (payload) assignAPSMutation.mutate(payload);
+    if (!payload) return;
+
+    // Resumen por circuito de lo seleccionado (lo que verá la ventana de ODC).
+    const porCircuito = new Map<number, CircuitoSeleccionOdc>();
+    inventarioReservado.filter(item => selectedItems.has(item.rsv_ids)).forEach(item => {
+      const llave = item.solicitud_caras_id ?? -item.id;
+      const sc = solicitudCaras.find((c: SolicitudCara) => c.id === item.solicitud_caras_id);
+      // Impresión: fila virtual "sc_<id>", sus caras salen del circuito.
+      const esImpresion = String(item.rsv_ids).startsWith('sc_');
+      let c = porCircuito.get(llave);
+      if (!c) {
+        c = {
+          id: llave,
+          articulo: sc?.articulo ?? item.articulo,
+          formato: sc?.formato ?? item.formato ?? null,
+          ciudad: sc?.ciudad ?? item.plaza,
+          inicio_periodo: sc?.inicio_periodo ?? item.inicio_periodo,
+          fin_periodo: sc?.fin_periodo ?? item.fin_periodo,
+          caras: 0,
+          monto: 0,
+        };
+        porCircuito.set(llave, c);
+      }
+      c.caras += esImpresion ? (sc?.caras || 0) : (item.caras_totales || 1);
+      // Importe = costo del circuito, proporcional si el circuito se reparte en varias ODC.
+      const costo = Number(sc?.costo) || 0;
+      const reservadas = groupCompletenessMap.get(llave)?.reservadas || 0;
+      c.monto = esImpresion || reservadas <= 0 ? costo : Math.round((costo * Math.min(c.caras, reservadas) / reservadas) * 100) / 100;
+    });
+
+    setOdcModalError(null);
+    setOdcModal({ payload, circuitos: [...porCircuito.values()] });
   };
 
   // Cortesías (CT): ir directo al gestor de artes sin APS
@@ -2142,12 +2188,27 @@ export function CampanaDetailPage() {
         .filter((id): id is number => id != null);
       const totalSel = selected.length;
 
+      // Quitar la ODC cancela también sus tareas de facturación y seguimiento;
+      // si ya estaba facturada deja de contar como tal. Se pide confirmación.
+      const odcs = [...new Set(selected.map(i => Number(i.aps)).filter(n => n > 0))];
+      const facturadas = odcs.filter(n => (campana?.posted_aps || []).map(Number).includes(n));
+      const etiqueta = odcs.length === 1 ? `la ODC #${odcs[0]}` : `las ODC ${odcs.map(n => `#${n}`).join(', ')}`;
+      const aviso = facturadas.length > 0
+        ? `\n\nATENCIÓN: ${facturadas.length === 1 ? `la ODC #${facturadas[0]} ya está facturada` : `las ODC ${facturadas.map(n => `#${n}`).join(', ')} ya están facturadas`}. Al quitarla dejará de contar como facturada.`
+        : '';
+      if (!window.confirm(`¿Quitar ${totalSel} elemento(s) de ${etiqueta}?\n\nSi la ODC se queda sin circuitos se cancela, y sus tareas de facturación y seguimiento quedarán marcadas como canceladas.${aviso}`)) {
+        return;
+      }
+
       await campanasService.removeAPS(campanaId, reservaIds, solicitudCarasIds);
 
       // Refrescar las tablas
       queryClient.invalidateQueries({ queryKey: ['campana-inventario', campanaId] });
       queryClient.invalidateQueries({ queryKey: ['campana-inventario-aps', campanaId] });
       queryClient.invalidateQueries({ queryKey: ['campanas'] });
+      queryClient.invalidateQueries({ queryKey: ['campana', campanaId] });
+      queryClient.invalidateQueries({ queryKey: ['notificaciones'] });
+      queryClient.invalidateQueries({ queryKey: ['notificaciones-stats'] });
 
       // Limpiar selección
       setSelectedItemsAPS(new Set());
@@ -2156,6 +2217,7 @@ export function CampanaDetailPage() {
     } catch (error) {
       console.error('Error al quitar ODC:', error);
       setErrorPIN('Error al quitar ODC. Intenta de nuevo.');
+      alert(mensajeDeError(error, 'Error al quitar ODC. Intenta de nuevo.'));
     } finally {
       setQuitandoAPS(false);
     }
@@ -2228,6 +2290,15 @@ export function CampanaDetailPage() {
   return (
     <div className="min-h-screen">
       <Header title="Detalle de Campana" />
+      <OdcTareaModal
+        isOpen={!!odcModal}
+        onClose={() => { if (!assignAPSMutation.isPending) { setOdcModal(null); setOdcModalError(null); } }}
+        campanaNombre={campana.nombre || `Campaña #${campanaId}`}
+        circuitos={odcModal?.circuitos || []}
+        isSaving={assignAPSMutation.isPending}
+        error={odcModalError}
+        onSubmit={(tarea) => { if (odcModal) { setOdcModalError(null); assignAPSMutation.mutate({ ...odcModal.payload, tarea }); } }}
+      />
       {apsBlockToast.show && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] animate-in fade-in slide-in-from-top-2 duration-300">
           <div className={`flex items-start gap-3 px-5 py-4 rounded-xl shadow-2xl border max-w-lg ${isDark ? 'bg-zinc-900 border-yellow-500/30 text-white' : 'bg-white border-yellow-300 text-gray-900'}`}>

@@ -1,4 +1,4 @@
-import { Circle, Clock, CheckCircle, AlertCircle, FileText, Send, Bell, Briefcase, Target, ClipboardList, ShieldCheck, ShieldX, XCircle, AtSign, Trash2 } from 'lucide-react';
+import { Circle, Clock, CheckCircle, AlertCircle, FileText, Send, Bell, Briefcase, Target, ClipboardList, ShieldCheck, ShieldX, XCircle, AtSign, Trash2, Receipt, Ban } from 'lucide-react';
 
 // ============ CONFIGURACIÓN DE ESTATUS ============
 export const STATUS_CONFIG = {
@@ -45,6 +45,20 @@ export const STATUS_CONFIG = {
     bg: 'bg-red-500/20',
     border: 'border-red-500/30',
     icon: ShieldX
+  },
+  // Tarea de seguimiento de una ODC: la ODC ya se facturó / se canceló y la
+  // persona que la pidió puede finalizar su seguimiento.
+  'ODC completada': {
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-500/20',
+    border: 'border-emerald-500/30',
+    icon: CheckCircle
+  },
+  'ODC cancelada': {
+    color: 'text-red-400',
+    bg: 'bg-red-500/20',
+    border: 'border-red-500/30',
+    icon: Ban
   },
 } as const;
 
@@ -134,6 +148,20 @@ export const TIPO_CONFIG = {
     bg: 'bg-teal-500/20',
     border: 'border-teal-500/30',
     icon: ClipboardList
+  },
+
+  // ODC - Índigo
+  'Facturación ODC': {
+    color: 'text-indigo-400',
+    bg: 'bg-indigo-500/20',
+    border: 'border-indigo-500/30',
+    icon: Receipt
+  },
+  'Seguimiento ODC': {
+    color: 'text-indigo-400',
+    bg: 'bg-indigo-500/20',
+    border: 'border-indigo-500/30',
+    icon: Receipt
   },
 
   // Autorización - Naranja
