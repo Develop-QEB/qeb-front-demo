@@ -968,7 +968,9 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     const principales = caras.filter(c => !c.esBf);
     const n = principales.findIndex(c => c.localId === cara!.localId) + 1;
     const op = cara.articulo ? mostrarOperacion(cara.articulo) : '';
-    return [`Circuito ${n || '-'}`, cara.formato, op].filter(Boolean).join(' · ');
+    // Sin el texto "Circuito N": el número va como marca invisible (espacios de ancho cero)
+    // para que dos circuitos con el mismo formato y operación sigan separados y en orden.
+    return [cara.formato, op].filter(Boolean).join(' · ') + '\u200B'.repeat(n || 999);
   };
   const [expandedCaras, setExpandedCaras] = useState<Set<string>>(new Set());
   const [expandedCatorcenas, setExpandedCatorcenas] = useState<Set<string>>(new Set());
@@ -2174,7 +2176,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
     };
 
     // Circuitos en orden numérico (Circuito 1, 2, ... 10), también en el 2° nivel.
-    const numCircuito = (r: ReservaItem) => parseInt((etiquetaCircuitoReserva(r).match(/^Circuito (\d+)/) || [])[1] || '9999', 10);
+    const numCircuito = (r: ReservaItem) => ((etiquetaCircuitoReserva(r).match(/\u200B+$/) || [''])[0].length || 9999);
     const ordenadas = fields.includes('circuito')
       ? [...filteredReservasData].sort((a, b) => numCircuito(a) - numCircuito(b))
       : filteredReservasData;

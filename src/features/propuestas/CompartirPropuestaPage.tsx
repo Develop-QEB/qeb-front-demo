@@ -677,7 +677,8 @@ export function CompartirPropuestaPage() {
   const etiquetaCircuito = useCallback((item?: InventarioReservado): string => {
     if (!item) return 'Circuito';
     const n = item.solicitud_caras_id ? numeroCircuito.get(item.solicitud_caras_id) : undefined;
-    return [n ? `Circuito ${n}` : 'Circuito', item.formato || item.mueble, mostrarOperacion(item.articulo)].filter(Boolean).join(' · ');
+    void n;
+    return [item.formato || item.mueble, mostrarOperacion(item.articulo)].filter(Boolean).join(' · ') || 'Circuito';
   }, [numeroCircuito]);
 
   // Resumen de Caras (grouped by catorcena > circuito from filtered data)
