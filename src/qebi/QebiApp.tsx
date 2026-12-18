@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Construction, Filter, Target, TrendingUp } from 'lucide-react';
+import { Filter, Target, TrendingUp } from 'lucide-react';
 import { EmbudoPage, ObjetivosPage, VariacionesPage } from './features/reportes/ReportesPage';
 import { useThemeStore } from './store/themeStore';
 import { cn } from './lib/utils';
+import { cargarAnios } from './lib/demoApi';
 import { Header } from '../components/layout/Header';
 
 type Vista = 'variaciones' | 'embudo' | 'objetivos';
@@ -15,12 +16,20 @@ const TABS = [
 
 /**
  * DEMO QEBI — vistas de reportes de QEBI (Variaciones, Embudo, Objetivos) con
- * datos hardcodeados (sin bi-back). Se omite la pestaña "BI" (réplica del Power
+ * los datos vivos del demo (back del demo, `/api/qebi/*`). Se omite la pestaña "BI" (réplica del Power
  * BI). Usa el mismo <Header> del demo para integrarse con el resto del sistema.
  */
 export function QebiApp() {
   const [vista, setVista] = useState<Vista>('variaciones');
   const setTheme = useThemeStore((s) => s.setTheme);
+  const [listo, setListo] = useState(false);
+
+  // Años con datos del demo (venta y movimientos) antes de pintar las vistas.
+  useEffect(() => {
+    let vivo = true;
+    cargarAnios().finally(() => { if (vivo) setListo(true); });
+    return () => { vivo = false; };
+  }, []);
 
   // Sincroniza el tema interno de QEBI con el tema real del demo (clase .dark en
   // <html>), para que los charts usen el isDark correcto.
@@ -62,15 +71,15 @@ export function QebiApp() {
             ))}
           </nav>
 
-          {/* Banner demo */}
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:text-amber-200">
-            <Construction className="h-4 w-4 shrink-0" />
-            <span><b>Módulo de demostración.</b> Datos de ejemplo (sin conexión a BI).</span>
-          </div>
-
-          {vista === 'variaciones' && <VariacionesPage />}
-          {vista === 'embudo' && <EmbudoPage />}
-          {vista === 'objetivos' && <ObjetivosPage />}
+          {!listo ? (
+            <div className="flex h-64 items-center justify-center text-sm text-zinc-500">Cargando…</div>
+          ) : (
+            <>
+              {vista === 'variaciones' && <VariacionesPage />}
+              {vista === 'embudo' && <EmbudoPage />}
+              {vista === 'objetivos' && <ObjetivosPage />}
+            </>
+          )}
         </div>
       </div>
     </div>

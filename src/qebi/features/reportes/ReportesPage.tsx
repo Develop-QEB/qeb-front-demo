@@ -17,13 +17,14 @@ import { chartInk } from '../../lib/chartTheme';
 import { useThemeStore } from '../../store/themeStore';
 import { getAsesores, getResumenVentas } from '../../services/resumenVentas.service';
 import { getImpacto } from '../../services/historial.service';
+import { anioActividad, aniosDisponibles, anioVentas } from '../../lib/demoApi';
 import { getCampanias, getCatorcenas, getCiclo, getCicloTendencia, getDistribucion, getEmbudo, getOpciones, getPropuestasAutorizacion, getTarifas, getVentasPeriodo, getVentaTotal } from '../../services/reportes.service';
 import type { CatorcenaCal, Tarifas } from '../../services/reportes.service';
 import { asesorObjetivoDe, objetivoAnual, objetivoDe, useObjetivosStore } from '../../store/objetivosStore';
 import type { ResumenVentas } from '../../types/bi';
 import type { CampaniaDetalle, Ciclo, CicloTendenciaMes, ConteoMonto, Embudo, EtapaEmbudo, FiltrosReporte, Impacto, OpcionesReporte, Periodo, PropuestasAutMes } from '../../types/reportes';
 
-const ANIO = 2026;
+// Años del demo: los resuelve QebiApp con los datos vivos (año con venta / con movimientos).
 
 const CARD = cn(
   'rounded-2xl border p-4 backdrop-blur-xl shadow-xl',
@@ -189,7 +190,7 @@ export function EmbudoPage() {
 
   // Barra de filtros compartida (afecta toda la tab).
   const [granularidad, setGranularidad] = useState<'mes' | 'anio'>('mes');
-  const [filtros, setFiltros] = useState<FiltrosReporte>({ anio: ANIO, mes: null, formato: null, mueble: null, plazas: [], clientes: [], asesores: [], bases: ['CIMU', 'TRADE'], tipos: ['RT', 'BF', 'IN'], muebles: ['PARABUS', 'COLUMNA'], digital: ['Tradicional', 'Digital'] });
+  const [filtros, setFiltros] = useState<FiltrosReporte>({ anio: anioVentas(), mes: null, formato: null, mueble: null, plazas: [], clientes: [], asesores: [], bases: [], tipos: ['RT', 'BF', 'IN'], muebles: [], digital: ['Tradicional', 'Digital'] });
   const [opciones, setOpciones] = useState<OpcionesReporte>({ plaza: [], formato: [], mueble: [], cliente: [], asesor: [] });
   const [tendencia, setTendencia] = useState<CicloTendenciaMes[]>([]);
   const [propAut, setPropAut] = useState<PropuestasAutMes[]>([]);
@@ -198,7 +199,7 @@ export function EmbudoPage() {
   const setArr = (k: 'plazas' | 'clientes' | 'asesores', arr: string[]) => setFiltros((f) => ({ ...f, [k]: arr }));
   const toggleF = (k: CatKey, v: string) =>
     setFiltros((f) => { const cur = (f[k] ?? []) as string[]; return { ...f, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }; });
-  const limpiar = () => { setGranularidad('mes'); setFiltros((f) => ({ anio: f.anio, mes: null, formato: null, mueble: null, plazas: [], clientes: [], asesores: [], bases: ['CIMU', 'TRADE'], tipos: ['RT', 'BF', 'IN'], muebles: ['PARABUS', 'COLUMNA'], digital: ['Tradicional', 'Digital'] })); };
+  const limpiar = () => { setGranularidad('mes'); setFiltros((f) => ({ anio: f.anio, mes: null, formato: null, mueble: null, plazas: [], clientes: [], asesores: [], bases: [], tipos: ['RT', 'BF', 'IN'], muebles: [], digital: ['Tradicional', 'Digital'] })); };
 
   const [tick, setTick] = useState(0); // re-carga en vivo con el WS
   const estadoWS = useLiveRefresh(() => setTick((t) => t + 1));
@@ -230,7 +231,7 @@ export function EmbudoPage() {
   }, [filtros, cargarObj, tick]);
 
   const montoTotal = useMemo(() => plaza.reduce((a, d) => a + d.monto, 0), [plaza]);
-  const anual = objetivoAnual(objetivos, ANIO);
+  const anual = objetivoAnual(objetivos, anioVentas());
 
   if (error) return <p className="text-sm text-rose-500">No se pudo cargar el embudo.</p>;
   if (!emb) return <div className="flex h-64 items-center justify-center"><Spinner size="lg" /></div>;
@@ -274,7 +275,7 @@ export function EmbudoPage() {
       <BarraFiltros resumen={resumenEmbudo}>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
           <SelectBox label="Granularidad" valor={granularidad} opciones={[['mes', 'Mes'], ['anio', 'Año']]} onSel={(v) => { setGranularidad(v as typeof granularidad); if (v === 'anio') setF('mes', null); }} />
-          <SelectBox label="Año" valor={String(filtros.anio)} opciones={ANIOS.map((a) => [String(a), String(a)])} onSel={(v) => setF('anio', Number(v))} />
+          <SelectBox label="Año" valor={String(filtros.anio)} opciones={aniosDisponibles().map((a) => [String(a), String(a)])} onSel={(v) => setF('anio', Number(v))} />
           {granularidad === 'mes' && (
             <SelectBox label="Mes" valor={String(filtros.mes ?? 0)} opciones={[['0', 'Todos'], ...MESES.map((m, i) => [String(i + 1), m] as [string, string])]} onSel={(v) => setF('mes', Number(v) || null)} />
           )}
@@ -285,7 +286,7 @@ export function EmbudoPage() {
             Limpiar
           </button>
         </div>
-        <FiltrosCategoria bases={filtros.bases ?? []} tipos={filtros.tipos ?? []} muebles={filtros.muebles ?? []} digital={filtros.digital ?? []} onToggle={toggleF} />
+        <FiltrosCategoria bases={filtros.bases ?? []} tipos={filtros.tipos ?? []} muebles={filtros.muebles ?? []} digital={filtros.digital ?? []} onToggle={toggleF} mueblesOps={opciones.mueble} />
         {!(filtros.tipos ?? []).includes('IM') && (
           <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">No incluye impresiones (activa "Impresión" para verlas).</p>
         )}
@@ -559,9 +560,9 @@ function FiltroGrupo({ opciones, valor, onSel }: { opciones: [string, string][];
 // COLUMNA/MACRO [Gran Formato=Mi Macro], digital=Tradicional/Digital).
 type CatKey = 'bases' | 'tipos' | 'muebles' | 'digital';
 const CAT_OPS: Record<CatKey, [string, string][]> = {
-  bases: [['CIMU', 'CIMU'], ['TRADE', 'Trade'], ['UDC', 'UDC']],
+  bases: [], // el demo tiene una sola base
   tipos: [['RT', 'Renta'], ['BF', 'Bonificación'], ['IN', 'Intercambio'], ['IM', 'Impresión']],
-  muebles: [['PARABUS', 'Parabús'], ['COLUMNA', 'Columna'], ['MACRO', 'Gran Formato']],
+  muebles: [], // los formatos salen de los datos del demo (mueblesOps)
   digital: [['Tradicional', 'Tradicional'], ['Digital', 'Digital']],
 };
 
@@ -577,14 +578,17 @@ function ChipsGrupo({ label, ops, sel, onToggle }: { label: string; ops: [string
   );
 }
 
-function FiltrosCategoria({ bases, tipos, muebles, digital, onToggle }: {
+function FiltrosCategoria({ tipos, muebles, digital, onToggle, mueblesOps }: {
   bases: string[]; tipos: string[]; muebles: string[]; digital: string[]; onToggle: (g: CatKey, v: string) => void;
+  /** Formatos (muebles) que existen en el demo. */
+  mueblesOps: string[];
 }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
-      <ChipsGrupo label="Base" ops={CAT_OPS.bases} sel={bases} onToggle={(v) => onToggle('bases', v)} />
       <ChipsGrupo label="Tipo de operación" ops={CAT_OPS.tipos} sel={tipos} onToggle={(v) => onToggle('tipos', v)} />
-      <ChipsGrupo label="Formato" ops={CAT_OPS.muebles} sel={muebles} onToggle={(v) => onToggle('muebles', v)} />
+      {mueblesOps.length > 0 && (
+        <ChipsGrupo label="Formato" ops={mueblesOps.map((m) => [m, m.charAt(0) + m.slice(1).toLowerCase()] as [string, string])} sel={muebles} onToggle={(v) => onToggle('muebles', v)} />
+      )}
       <ChipsGrupo label="Tradicional / Digital" ops={CAT_OPS.digital} sel={digital} onToggle={(v) => onToggle('digital', v)} />
     </div>
   );
@@ -657,7 +661,6 @@ function LeyendaPosNeg() {
 }
 
 // Años seleccionables.
-const ANIOS = [2026, 2025, 2024];
 
 // Dropdown de multi-selección con checkboxes (varios meses / catorcenas / semanas).
 function MultiSelect({ label, opciones, sel, onChange }: { label: string; opciones: [number, string][]; sel: number[]; onChange: (s: number[]) => void }) {
@@ -819,7 +822,7 @@ function BarraDivergente({ label, valor, max }: { label: string; valor: number; 
 export function VariacionesPage() {
   const [imp, setImp] = useState<Impacto | null>(null);
   const [error, setError] = useState(false);
-  const [anio, setAnio] = useState(ANIO);
+  const [anio, setAnio] = useState(anioActividad);
   const [granularidad, setGranularidad] = useState<'mes' | 'catorcena' | 'semana' | 'anio'>('mes');
   const [mesesSel, setMesesSel] = useState<number[]>([]); // vacío = todos
   const [semsSel, setSemsSel] = useState<number[]>([]);   // semanas ISO
@@ -827,7 +830,7 @@ export function VariacionesPage() {
   const [catCal, setCatCal] = useState<CatorcenaCal[]>([]); // calendario de catorcenas del año
   const [plazasSel, setPlazasSel] = useState<string[]>([]);       // multi + búsqueda
   const [digitalSel, setDigitalSel] = useState<string[]>(['Tradicional', 'Digital']); // default Trad+Digital (igual que BI)
-  const [muebleSel, setMuebleSel] = useState<string[]>(['PARABUS', 'COLUMNA']);       // default Parabús+Columna (igual que BI)
+  const [muebleSel, setMuebleSel] = useState<string[]>([]);       // demo: todos los formatos
   const [asesoresSel, setAsesoresSel] = useState<string[]>([]);   // multi + búsqueda
   const [clientesSel, setClientesSel] = useState<string[]>([]);   // multi + búsqueda
   const [campaniasSel, setCampaniasSel] = useState<string[]>([]); // multi + búsqueda
@@ -838,7 +841,7 @@ export function VariacionesPage() {
   const [direccion, setDireccion] = useState<'todas' | 'alzas' | 'bajas'>('todas');
   const [verAnalisis, setVerAnalisis] = useState(true);         // desplegable "Ver más análisis" (abierto por default)
   const [periodoSel, setPeriodoSel] = useState<number | null>(null); // bucket con click (drill-down)
-  const [basesSel, setBasesSel] = useState<string[]>(['CIMU', 'TRADE']); // default CIMU+Trade (valores reales de sap_database, en mayúsculas)
+  const [basesSel, setBasesSel] = useState<string[]>([]); // demo: una sola base
   const [tiposArt, setTiposArt] = useState<string[]>(['RT', 'BF', 'IN']); // sin IM = sin impresiones por default
   const [apsFiltro, setApsFiltro] = useState<'todos' | 'con' | 'sin'>('todos'); // posteado (con/sin APS)
   const isDark = useThemeStore((s) => s.theme) === 'dark';
@@ -930,9 +933,9 @@ export function VariacionesPage() {
   const catorcenasDisp = [...new Set(imp.ediciones.map((e) => catDe(e.fecha)).filter((c) => c > 0))].sort((a, b) => a - b);
 
   const limpiar = () => {
-    setGranularidad('mes'); setMesesSel([]); setSemsSel([]); setCatsSel([]); setPlazasSel([]); setDigitalSel(['Tradicional', 'Digital']); setMuebleSel(['PARABUS', 'COLUMNA']);
+    setGranularidad('mes'); setMesesSel([]); setSemsSel([]); setCatsSel([]); setPlazasSel([]); setDigitalSel(['Tradicional', 'Digital']); setMuebleSel([]);
     setClientesSel([]); setCampaniasSel([]); setMarcasSel([]); setStatusSel([]); setIdCampania(''); setAsesoresSel([]); setCampoFiltro('todos'); setDireccion('todas');
-    setBasesSel(['CIMU', 'TRADE']); setTiposArt(['RT', 'BF', 'IN']); setApsFiltro('todos');
+    setBasesSel([]); setTiposArt(['RT', 'BF', 'IN']); setApsFiltro('todos');
   };
   // Toggle de los 4 grupos de categoría (mismos que en Embudo).
   const toggleCat = (g: CatKey, v: string) => {
@@ -1176,7 +1179,7 @@ export function VariacionesPage() {
       <BarraFiltros resumen={resumenFiltros}>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
           <SelectBox label="Granularidad" valor={granularidad} opciones={[['mes', 'Mes'], ['catorcena', 'Catorcena'], ['semana', 'Semana'], ['anio', 'Año']]} onSel={(v) => setGranularidad(v as typeof granularidad)} />
-          <SelectBox label="Año" valor={String(anio)} opciones={ANIOS.map((a) => [String(a), String(a)])} onSel={(v) => setAnio(Number(v))} />
+          <SelectBox label="Año" valor={String(anio)} opciones={aniosDisponibles().map((a) => [String(a), String(a)])} onSel={(v) => setAnio(Number(v))} />
           {granularidad === 'mes' && (
             <MultiSelect label="Mes" opciones={MESES.map((m, i) => [i + 1, m] as [number, string])} sel={mesesSel} onChange={setMesesSel} />
           )}
@@ -1201,7 +1204,7 @@ export function VariacionesPage() {
             Limpiar
           </button>
         </div>
-        <FiltrosCategoria bases={basesSel} tipos={tiposArt} muebles={muebleSel} digital={digitalSel} onToggle={toggleCat} />
+        <FiltrosCategoria bases={basesSel} tipos={tiposArt} muebles={muebleSel} digital={digitalSel} onToggle={toggleCat} mueblesOps={opciones.muebles} />
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-zinc-500 dark:text-zinc-400">Movimiento</span>
@@ -1569,7 +1572,7 @@ export function ObjetivosPage() {
   const [modo, setModo] = useState<'definir' | 'avance'>('definir');
   const cargar = useObjetivosStore((s) => s.cargar);
   useEffect(() => {
-    cargar(ANIO);
+    cargar(anioVentas());
   }, [cargar]);
   return (
     <div className="space-y-4">
@@ -1603,7 +1606,7 @@ function DefinirObjetivos() {
   const [captura, setCaptura] = useState<'pct' | 'monto'>('pct');
 
   useEffect(() => {
-    getResumenVentas({ base: null, asesor: null, cliente: null, anio: ANIO, mes: null }).then(setVentas).catch(() => {});
+    getResumenVentas({ base: null, asesor: null, cliente: null, anio: anioVentas(), mes: null }).then(setVentas).catch(() => {});
     getAsesores().then(setAsesores).catch(() => {});
     getDistribucion('asesor').then((d) => {
       const tot = d.reduce((a, x) => a + x.monto, 0) || 1;
@@ -1618,7 +1621,7 @@ function DefinirObjetivos() {
     return MESES.map((_, i) => map.get(i + 1) ?? 0);
   }, [ventas]);
 
-  const anual = objetivoAnual(objetivos, ANIO);
+  const anual = objetivoAnual(objetivos, anioVentas());
   const realAcum = realMes.reduce((a, b) => a + b, 0);
 
   const regenerar = () => {
@@ -1626,15 +1629,15 @@ function DefinirObjetivos() {
     if (total <= 0) return;
     const sum = realMes.reduce((a, b) => a + b, 0);
     const shape = sum > 0 ? realMes.map((v) => v / sum) : realMes.map(() => 1 / 12);
-    setObjetivosBulk(ANIO, shape.map((s) => Math.round(total * s)));
+    setObjetivosBulk(anioVentas(), shape.map((s) => Math.round(total * s)));
   };
 
   const repartirPorVentas = () => {
-    for (const a of asesores) setAsesor(ANIO, a, Math.round(anual * (sharesReal[a] ?? 0)));
+    for (const a of asesores) setAsesor(anioVentas(), a, Math.round(anual * (sharesReal[a] ?? 0)));
   };
 
-  const filas = MESES.map((etiqueta, i) => ({ mes: i + 1, etiqueta, objetivo: objetivoDe(objetivos, ANIO, i + 1), real: realMes[i] }));
-  const sumAsesores = asesores.reduce((a, x) => a + asesorObjetivoDe(asesoresObj, ANIO, x), 0);
+  const filas = MESES.map((etiqueta, i) => ({ mes: i + 1, etiqueta, objetivo: objetivoDe(objetivos, anioVentas(), i + 1), real: realMes[i] }));
+  const sumAsesores = asesores.reduce((a, x) => a + asesorObjetivoDe(asesoresObj, anioVentas(), x), 0);
   const cuadra = anual > 0 && Math.abs(sumAsesores - anual) < 1;
 
   return (
@@ -1658,7 +1661,7 @@ function DefinirObjetivos() {
           </label>
           <button onClick={regenerar} className="rounded-md bg-purple-500/15 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-500/25 dark:text-purple-300">Regenerar según estacionalidad</button>
           <span className="text-xs text-zinc-500 dark:text-zinc-400">Anual actual: <b className="tabular-nums text-purple-700 dark:text-purple-200">{formatCurrency(anual)}</b></span>
-          <button onClick={() => limpiarAnio(ANIO)} className="ml-auto rounded-md bg-purple-500/10 px-2 py-1 text-xs text-purple-700 hover:bg-purple-500/20 dark:text-purple-300">Limpiar</button>
+          <button onClick={() => limpiarAnio(anioVentas())} className="ml-auto rounded-md bg-purple-500/10 px-2 py-1 text-xs text-purple-700 hover:bg-purple-500/20 dark:text-purple-300">Limpiar</button>
         </div>
         <ResponsiveContainer width="100%" height={190}>
           <BarChart data={filas} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -1674,7 +1677,7 @@ function DefinirObjetivos() {
           {filas.map((f) => (
             <label key={f.mes} className="flex flex-col gap-0.5">
               <span className="text-[11px] text-zinc-400">{f.etiqueta} (MDP)</span>
-              <input type="number" min="0" step="0.1" value={f.objetivo ? f.objetivo / 1e6 : ''} placeholder="0" onChange={(e) => setObjetivo(ANIO, f.mes, Math.max(0, Number(e.target.value) || 0) * 1e6)} className="rounded-md border border-purple-200/60 bg-white/70 px-2 py-0.5 text-right tabular-nums outline-none focus:border-purple-400 dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
+              <input type="number" min="0" step="0.1" value={f.objetivo ? f.objetivo / 1e6 : ''} placeholder="0" onChange={(e) => setObjetivo(anioVentas(), f.mes, Math.max(0, Number(e.target.value) || 0) * 1e6)} className="rounded-md border border-purple-200/60 bg-white/70 px-2 py-0.5 text-right tabular-nums outline-none focus:border-purple-400 dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
             </label>
           ))}
         </div>
@@ -1700,7 +1703,7 @@ function DefinirObjetivos() {
         <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">Distribuye el objetivo anual ({formatCurrency(anual)}) entre el equipo. La otra columna se calcula sola.</p>
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <button onClick={repartirPorVentas} disabled={!anual} className="rounded-md bg-purple-500/15 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-500/25 disabled:opacity-40 dark:text-purple-300">Repartir según ventas</button>
-          <button onClick={() => limpiarAsesores(ANIO)} className="rounded-md bg-purple-500/10 px-2 py-1 text-xs text-purple-700 hover:bg-purple-500/20 dark:text-purple-300">Limpiar reparto</button>
+          <button onClick={() => limpiarAsesores(anioVentas())} className="rounded-md bg-purple-500/10 px-2 py-1 text-xs text-purple-700 hover:bg-purple-500/20 dark:text-purple-300">Limpiar reparto</button>
           <span className={cn('ml-auto text-xs', cuadra ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400')}>
             Repartido: {formatCurrency(sumAsesores)} / {formatCurrency(anual)}{anual ? ` · restante ${formatCurrency(anual - sumAsesores)}` : ''}
           </span>
@@ -1716,21 +1719,21 @@ function DefinirObjetivos() {
             </thead>
             <tbody>
               {asesores.map((a) => {
-                const monto = asesorObjetivoDe(asesoresObj, ANIO, a);
+                const monto = asesorObjetivoDe(asesoresObj, anioVentas(), a);
                 const pct = anual ? (monto / anual) * 100 : 0;
                 return (
                   <tr key={a} className="border-t border-purple-100/40 dark:border-purple-900/20">
                     <td className="py-1 pr-2 text-zinc-600 dark:text-zinc-300">{a}</td>
                     <td className="py-1 pr-2">
                       {captura === 'pct' ? (
-                        <input type="number" min="0" step="0.1" value={pct ? Number(pct.toFixed(1)) : ''} placeholder="0" onChange={(e) => setAsesor(ANIO, a, Math.round(anual * (Math.max(0, Number(e.target.value) || 0) / 100)))} className="w-16 rounded-md border border-purple-200/60 bg-white/70 px-1.5 py-0.5 text-right tabular-nums outline-none dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
+                        <input type="number" min="0" step="0.1" value={pct ? Number(pct.toFixed(1)) : ''} placeholder="0" onChange={(e) => setAsesor(anioVentas(), a, Math.round(anual * (Math.max(0, Number(e.target.value) || 0) / 100)))} className="w-16 rounded-md border border-purple-200/60 bg-white/70 px-1.5 py-0.5 text-right tabular-nums outline-none dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
                       ) : (
                         <span className="tabular-nums text-zinc-500">{pct.toFixed(1)}%</span>
                       )}
                     </td>
                     <td className="py-1 pr-2">
                       {captura === 'monto' ? (
-                        <input type="number" min="0" step="0.1" value={monto ? monto / 1e6 : ''} placeholder="0" onChange={(e) => setAsesor(ANIO, a, Math.max(0, Number(e.target.value) || 0) * 1e6)} className="w-24 rounded-md border border-purple-200/60 bg-white/70 px-1.5 py-0.5 text-right tabular-nums outline-none dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
+                        <input type="number" min="0" step="0.1" value={monto ? monto / 1e6 : ''} placeholder="0" onChange={(e) => setAsesor(anioVentas(), a, Math.max(0, Number(e.target.value) || 0) * 1e6)} className="w-24 rounded-md border border-purple-200/60 bg-white/70 px-1.5 py-0.5 text-right tabular-nums outline-none dark:border-purple-900/40 dark:bg-[#1a1025]/70 dark:text-zinc-200" />
                       ) : (
                         <span className="tabular-nums text-zinc-700 dark:text-zinc-200">{formatCurrency(monto)}</span>
                       )}
@@ -1763,15 +1766,15 @@ function AvanceObjetivos() {
   useEffect(() => { getAsesores().then(setAsesores).catch(() => {}); }, []);
   useEffect(() => {
     setReal(null);
-    getVentasPeriodo(periodo, { anio: ANIO, asesor: asesorSel || null })
+    getVentasPeriodo(periodo, { anio: anioVentas(), asesor: asesorSel || null })
       .then((rows) => setReal(Object.fromEntries(rows.map((r) => [r.periodo, r.monto]))))
       .catch(() => setReal({}));
   }, [periodo, asesorSel, tick]);
 
-  const anual = objetivoAnual(objetivos, ANIO);
-  const factor = asesorSel && anual ? asesorObjetivoDe(asesoresObj, ANIO, asesorSel) / anual : 1;
+  const anual = objetivoAnual(objetivos, anioVentas());
+  const factor = asesorSel && anual ? asesorObjetivoDe(asesoresObj, anioVentas(), asesorSel) / anual : 1;
   const nPer = periodo === 'mes' ? 12 : periodo === 'catorcena' ? 26 : 52;
-  const objetivoPeriodo = (p: number) => (periodo === 'mes' ? objetivoDe(objetivos, ANIO, p) * factor : (anual * factor) / nPer);
+  const objetivoPeriodo = (p: number) => (periodo === 'mes' ? objetivoDe(objetivos, anioVentas(), p) * factor : (anual * factor) / nPer);
 
   const now = new Date();
   const mesActual = now.getMonth() + 1;

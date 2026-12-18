@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { SeleccionInventarioCircuito, type ModoSeleccion } from '../../components/SeleccionInventarioCircuito';
 import { ZonaCircuitoEditor } from '../circuitos/ZonaCircuitoEditor';
 import { esZonaMapa, filtrarPorZona, parseZona, zonaIncompleta, zonaParaGuardar } from '../circuitos/zonaMapa';
 import { audienciaService } from '../../services/audiencia.service';
@@ -1011,6 +1012,10 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
   }, [newCara.articulo, articuloBf]);
 
   const [showAddCaraForm, setShowAddCaraForm] = useState(false);
+  // Demo: disponibilidad del circuito NUEVO (Autoseleccionar / Elegir en el mapa),
+  // igual que al crear la propuesta. Las caras elegidas se reservan al agregarlo.
+  const [dispNueva, setDispNueva] = useState<{ modo: ModoSeleccion; ids: number[] }>({ modo: 'auto', ids: [] });
+  useEffect(() => { if (!showAddCaraForm) setDispNueva({ modo: 'auto', ids: [] }); }, [showAddCaraForm]);
   const [modoMasivoC, setModoMasivoC] = useState(false);
   const caraFormRef = useRef<HTMLDivElement>(null);
   const caraTableRef = useRef<HTMLDivElement>(null);
@@ -3592,9 +3597,13 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
         }
 
         // Create RT cara after BF (so backend auth lookup finds BF pair)
-        const createdCara = await campanasService.createCara(campana!.id, { ...rtCaraData, deferAuth: true } as any);
+        // Disponibilidad elegida (Autoseleccionar / mapa): el back reserva esas caras (vendidas).
+        const idsDisp = !editingCaraId && dispNueva.ids.length > 0 ? dispNueva.ids : null;
+        const createdCara = await campanasService.createCara(campana!.id, { ...rtCaraData, deferAuth: true, ...(idsDisp ? { inventario_ids: idsDisp } : {}) } as any);
+        if (idsDisp) queryClient.invalidateQueries({ queryKey: ['campana-reservas-modal', campana!.id] });
         const newRtItem: CaraItem = {
           ...newCara,
+          ...(idsDisp ? { caras: Number(createdCara.caras) || 0, caras_flujo: Number(createdCara.caras) || 0, caras_contraflujo: 0 } : {}),
           id: createdCara.id,
           localId: `cara-${createdCara.id}`,
           bonificacion: rtBonificacion,
@@ -9691,6 +9700,49 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                       )}
                       {/* Demo: sin NSE (el inventario no lo trae). */}
                     </div>
+
+                    {/* Disponibilidad (circuito nuevo): igual que al crear la propuesta */}
+                    {!editingCaraId && (
+                      <div className="mt-3 mb-2">
+                        <SeleccionInventarioCircuito
+                          circuito={(() => {
+                            const ini = String(newCara.inicio_periodo || '').slice(0, 10);
+                            const fin = String(newCara.fin_periodo || '').slice(0, 10);
+                            if (!newCara.formato || !ini || !fin) return null;
+                            const zona = zonaParaGuardar(newCara.zona_mapa);
+                            return {
+                              formato: newCara.formato,
+                              tipo: newCara.tipo || undefined,
+                              estados: newCara.estados || undefined,
+                              ciudad: zona ? '' : (newCara.ciudad || ''),
+                              zona_mapa: zona,
+                              inicio_periodo: ini,
+                              fin_periodo: fin,
+                            };
+                          })()}
+                          excluir={(() => {
+                            // Caras ya reservadas por otros circuitos de esta propuesta que se enciman en fechas.
+                            const ini = String(newCara.inicio_periodo || '').slice(0, 10);
+                            const fin = String(newCara.fin_periodo || '').slice(0, 10);
+                            if (!ini || !fin) return [];
+                            const carasEncimadas = new Set(caras
+                              .filter(c => c.id && String(c.inicio_periodo).slice(0, 10) <= fin && String(c.fin_periodo).slice(0, 10) >= ini)
+                              .map(c => c.id));
+                            return reservas.filter(r => r.solicitudCaraId && carasEncimadas.has(r.solicitudCaraId)).map(r => r.inventario_id);
+                          })()}
+                          modo={dispNueva.modo}
+                          onModo={(modo) => setDispNueva({ modo, ids: [] })}
+                          caras={Number(newCara.caras) || 0}
+                          descuento={Number(newCara.descuento) || 0}
+                          seleccion={dispNueva.ids}
+                          onSeleccion={(ids: number[]) => {
+                            setDispNueva(prev => ({ ...prev, ids }));
+                            if (dispNueva.modo === 'mapa') setNewCara(prev => ({ ...prev, caras: ids.length, caras_flujo: ids.length, caras_contraflujo: 0 }));
+                          }}
+                          isDark={isDark}
+                        />
+                      </div>
+                    )}
 
                     {/* Bonificación: se registra sola como la pareja BF del artículo de renta
                         (demo: ya no hay selector de operación BF; es BF-<clave> o la pareja

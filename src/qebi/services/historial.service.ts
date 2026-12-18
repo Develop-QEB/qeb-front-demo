@@ -1,111 +1,81 @@
 /**
- * DEMO: datos hardcodeados (sin bi-back ni WebSocket). Mantiene firmas.
+ * Historial de acciones e impacto (Variaciones) con los datos vivos del demo
+ * (`/api/qebi/historial/*`, `/api/qebi/impacto`). Mismas firmas que el servicio
+ * de bi-back. El tiempo real usa el socket del demo y, como respaldo, revisa
+ * cada 15 s si hubo cambios (no todos los movimientos emiten evento).
  */
+import { io, type Socket } from 'socket.io-client';
 import type { ContextoHistorial, EventoHistorial, FiltrosHistorial, ResumenHistorial } from '../types/historial';
 import type { Impacto } from '../types/reportes';
+import { anioActividad, qebiGet } from '../lib/demoApi';
 
-const d = <T,>(v: T): Promise<T> => Promise.resolve(v);
-
-const MARCAS = ['Lumé', 'Véora', 'Nimbus', 'Solaria', 'Kairós', 'Marenna'];
-const ASESORES = ['Ana Rivas', 'Beto Lomas', 'Carla Fenn', 'Diego Serna'];
-
-function ev(id: number): EventoHistorial {
-  const caras = (id % 5) - 2; // -2..2
-  const monto = caras * 18_500;
-  return {
-    id,
-    fecha: new Date(2026, (id % 11), 1 + (id % 26), 9 + (id % 8)).toISOString(),
-    tipo: 'propuesta',
-    accion: caras >= 0 ? 'Agregó caras' : 'Quitó caras',
-    categoria: 'cambio_estado',
-    usuario: ASESORES[id % ASESORES.length],
-    refId: 1000 + id,
-    campania: `Campaña ${MARCAS[id % MARCAS.length]} 2026`,
-    caras,
-    monto,
-    estadoAntes: 'Abierto',
-    estadoDespues: 'Atendido',
-    carasAntes: 40,
-    carasDespues: 40 + caras,
-    invAntes: 740_000,
-    invDespues: 740_000 + monto,
-    descripcion: `Ajuste de inventario en Campaña ${MARCAS[id % MARCAS.length]}`,
-    cliente: MARCAS[id % MARCAS.length],
-    asesor: ASESORES[id % ASESORES.length],
-    marca: MARCAS[id % MARCAS.length],
-    status: 'Atendido',
-    unidad: 'caras',
-  };
-}
-
-const EVENTOS: EventoHistorial[] = Array.from({ length: 24 }, (_, i) => ev(i + 1));
-
-export function getEventos(_f: Partial<FiltrosHistorial>): Promise<EventoHistorial[]> {
-  return d(EVENTOS);
-}
-
-export function getResumenHistorial(_f: Partial<FiltrosHistorial> = {}): Promise<ResumenHistorial> {
-  return d<ResumenHistorial>({
-    actualizadoEn: new Date().toISOString(),
-    desde: '2026-01-01',
-    hasta: '2026-12-31',
-    totalEventos: EVENTOS.length,
-    carasAgregadas: 180,
-    carasQuitadas: 64,
-    netoCaras: 116,
-    autorizaciones: { total: 32, dg: 12, dcm: 9, rechazos: 4, carasAprobadas: 420 },
-    porDia: Array.from({ length: 14 }, (_, i) => ({
-      fecha: `2026-11-${String(i + 1).padStart(2, '0')}`,
-      eventos: 2 + (i % 5), carasAgregadas: 8 + (i % 6), carasQuitadas: i % 4, neto: 8 + (i % 6) - (i % 4),
-    })),
-    porCategoria: [
-      { nombre: 'Cambio de estado', valor: 14, eventos: 14 },
-      { nombre: 'Creación', valor: 9, eventos: 9 },
-      { nombre: 'Autorización', valor: 7, eventos: 7 },
-      { nombre: 'Eliminación', valor: 3, eventos: 3 },
-    ],
-    topUsuarios: ASESORES.map((n, i) => ({ nombre: n, valor: 40 - i * 7, eventos: 40 - i * 7 })),
-    topQuitadores: ASESORES.map((n, i) => ({ nombre: n, valor: 12 - i * 2, eventos: 12 - i * 2 })),
-    topCampanias: MARCAS.map((n, i) => ({ id: i + 1, nombre: `Campaña ${n}`, valor: 20 - i * 2, eventos: 20 - i * 2 })),
-    variacionPorUsuario: ASESORES.map((n, i) => ({ nombre: n, alzas: 30 - i * 4, bajas: 8 + i * 2, neto: 22 - i * 6 })),
+export function getEventos(f: Partial<FiltrosHistorial>): Promise<EventoHistorial[]> {
+  return qebiGet<EventoHistorial[]>('/historial/eventos', {
+    categoria: f.categoria, campaniaId: f.campaniaId, usuario: f.usuario,
+    soloImpacto: f.soloImpacto || null, desde: f.desde, hasta: f.hasta, limit: f.limit,
   });
+}
+
+export function getResumenHistorial(f: Partial<FiltrosHistorial> = {}): Promise<ResumenHistorial> {
+  return qebiGet<ResumenHistorial>('/historial/resumen', { desde: f.desde, hasta: f.hasta });
 }
 
 export function getContexto(refId: number): Promise<ContextoHistorial> {
-  return d<ContextoHistorial>({
-    refId,
-    campania: `Campaña ${MARCAS[refId % MARCAS.length]} 2026`,
-    cliente: MARCAS[refId % MARCAS.length],
-    asesor: ASESORES[refId % ASESORES.length],
-    marca: MARCAS[refId % MARCAS.length],
-    status: 'Atendido',
-    descripcion: 'Contexto de demostración.',
-    inversion: 740_000,
-    eventos: EVENTOS.slice(0, 6),
-  });
+  return qebiGet<ContextoHistorial>(`/historial/contexto/${refId}`);
 }
 
-export function getImpacto(_anio?: number): Promise<Impacto> {
-  const ediciones = EVENTOS.filter((e) => e.monto && e.monto !== 0);
-  const total = ediciones.reduce((s, e) => s + (e.monto || 0), 0);
-  const mayor = ediciones.reduce((a, b) => ((a?.monto || 0) > (b.monto || 0) ? a : b), ediciones[0] ?? null);
-  return d<Impacto>({
-    total,
-    promedio: ediciones.length ? Math.round(total / ediciones.length) : 0,
-    count: ediciones.length,
-    mayor,
-    puntos: ediciones.map((e) => ({ monto: e.monto || 0, caras: e.caras, campania: e.campania, usuario: e.usuario, fecha: e.fecha })),
-    ediciones,
-  });
+export function getImpacto(anio?: number): Promise<Impacto> {
+  return qebiGet<Impacto>('/impacto', { anio: anio ?? anioActividad() });
 }
 
 export type EstadoWS = 'conectado' | 'desconectado';
 
-/** DEMO: sin WebSocket. Reporta desconectado y no dispara recargas. */
+const SOCKET_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:3000';
+// Salas del demo que emiten cambios de cotizaciones, propuestas, campañas, reservas e historial.
+const SALAS = ['join-historial', 'join-solicitudes', 'join-propuestas', 'join-campanas', 'join-dashboard', 'join-inventario'];
+
+/**
+ * Avisa cuando algo cambia en el demo (reservas, propuestas, campañas, historial…).
+ * `onEventos` recibe los eventos nuevos del historial (puede venir vacío si el
+ * cambio no dejó historial, p. ej. una reserva).
+ */
 export function suscribirEventos(
-  _onEventos: (eventos: EventoHistorial[]) => void,
+  onEventos: (eventos: EventoHistorial[]) => void,
   onEstado: (estado: EstadoWS) => void
 ): () => void {
-  onEstado('desconectado');
-  return () => {};
+  let activo = true;
+  let ultimoId = 0;
+  let version: string | null = null;
+
+  const avisar = async () => {
+    if (!activo) return;
+    const nuevos = await getEventos({ limit: 50 }).catch(() => [] as EventoHistorial[]);
+    const frescos = nuevos.filter((e) => e.id > ultimoId);
+    if (nuevos.length) ultimoId = Math.max(ultimoId, ...nuevos.map((e) => e.id));
+    if (activo) onEventos(frescos);
+  };
+
+  // Línea base (sin disparar recarga).
+  getEventos({ limit: 1 }).then((e) => { ultimoId = e[0]?.id ?? 0; }).catch(() => {});
+
+  const socket: Socket = io(SOCKET_URL, { transports: ['websocket', 'polling'], reconnection: true });
+  socket.on('connect', () => { SALAS.forEach((s) => socket.emit(s)); onEstado('conectado'); });
+  socket.on('disconnect', () => onEstado('desconectado'));
+  socket.onAny(() => { void avisar(); });
+
+  const revisar = async () => {
+    const v = await qebiGet<string>('/version').catch(() => null);
+    if (v == null || !activo) return;
+    if (version != null && v !== version) void avisar();
+    version = v;
+  };
+  void revisar();
+  const timer = setInterval(() => { void revisar(); }, 15_000);
+
+  return () => {
+    activo = false;
+    clearInterval(timer);
+    socket.offAny();
+    socket.disconnect();
+  };
 }
