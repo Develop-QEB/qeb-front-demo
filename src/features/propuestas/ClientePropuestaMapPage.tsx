@@ -38,6 +38,8 @@ import { CapasMapaOverlay } from './CapasMapaOverlay';
 import { PoiBuscadorMapa, PoiMapaOverlay } from './PoiBuscadorMapa';
 import type { POIEncontrado } from './poiBusqueda';
 import { mostrarOperacion } from '../../lib/articuloManual';
+// Ficha técnica del proveedor en grande (mismo lightbox que la Vista Compartir).
+import { useFichaLightbox } from './useFichaLightbox';
 
 const COLOR_PRIMARIO = MARCA.colores.primario;
 const COLOR_ACENTO = MARCA.colores.acento;
@@ -94,6 +96,8 @@ interface InventarioReservado extends ConVersion, ConOrigen {
   numero_catorcena?: number | null;
   anio_catorcena?: number | null;
   inicio_periodo?: string | null;
+  imagen_url?: string | null;
+  ficha_url?: string | null;
 }
 
 // Fila normalizada: una reserva por (ubicacion x catorcena), con metadatos de agrupacion.
@@ -247,6 +251,7 @@ export function ClientePropuestaMapPage() {
   const [collapsedCats, setCollapsedCats] = useState<Set<string>>(new Set());
 
   const { isLoaded } = useLoadScript(GOOGLE_MAPS_LOADER_OPTIONS);
+  const { abrir: abrirFicha, nodo: lightboxFicha } = useFichaLightbox();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['public-propuesta', propuestaId],
@@ -607,6 +612,7 @@ export function ClientePropuestaMapPage() {
 
   return (
     <div className="h-screen overflow-hidden bg-gradient-to-br from-white via-marca-claro/30 to-marca-acento-claro/30 text-gray-800 flex flex-col">
+      {lightboxFicha}
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur shadow-md border-b bg-white/95 border-gray-200">
         <div className="max-w-full mx-auto px-3 sm:px-4 py-2.5 sm:py-4 flex items-center justify-between gap-2 flex-wrap">
@@ -937,7 +943,13 @@ export function ClientePropuestaMapPage() {
                 position={{ lat: selectedMarker.latitud, lng: selectedMarker.longitud }}
                 onCloseClick={() => setSelectedMarker(null)}
               >
-                <div className="p-2 min-w-[210px]" style={{ color: '#000' }}>
+                <div className="p-2 min-w-[210px] max-w-[260px]" style={{ color: '#000' }}>
+                  {selectedMarker.imagen_url && (
+                    <img src={selectedMarker.imagen_url} alt={selectedMarker.codigo_unico}
+                      onClick={() => abrirFicha(selectedMarker.ficha_url || selectedMarker.imagen_url, selectedMarker.codigo_unico)}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      className="w-full h-28 object-cover rounded mb-2 cursor-zoom-in" title="Ver ficha técnica" />
+                  )}
                   <div className="flex items-center gap-1.5 mb-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorFor(selectedMarker._catKey) }} />
                     <h4 className="font-bold text-sm" style={{ color: COLOR_OSCURO }}>{selectedMarker.codigo_unico}</h4>
