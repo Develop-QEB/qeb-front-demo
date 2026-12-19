@@ -1,21 +1,40 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, Info, Loader2, Trophy } from 'lucide-react';
-import { audienciaService, type GrupoAudiencia } from '../../services/audiencia.service';
+import { ChevronDown, ChevronUp, Eye, Info, Loader2, Trophy } from 'lucide-react';
+import { audienciaService, type FiltrosAudienciaDashboard, type GrupoAudiencia } from '../../services/audiencia.service';
 import { fmtEntero, fmtFrecuencia, LEYENDA_ALCANCE, PERIODO_LABEL } from './formato';
 
-type Filtros = { estado?: string[]; ciudad?: string[]; formato?: string[]; nse?: string[]; tipo?: string[] };
+// Nombre en pantalla del estatus activo (el valor 'Bloqueado' se muestra como No Disponible).
+const ESTATUS_LABEL: Record<string, string> = { Bloqueado: 'No Disponible' };
 
 /**
  * Dashboard de inventarios · Audiencia: impactos totales del inventario (cifra
  * del operador en su periodo base), cobertura de datos, desglose por plaza,
  * formato y tipo, y ranking de ubicaciones. Todo sale del servicio único.
+ *
+ * Responde a los mismos filtros que Inventario Detallado: plaza, formato, tipo,
+ * periodo y la tarjeta de estatus activa (Disponible / Reservado / Vendido / No
+ * Disponible). Se contrae y expande desde su encabezado, igual que esa tabla.
  */
-export function AudienciaDashboard({ filtros, isDark }: { filtros: Filtros; isDark: boolean }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ['dashboard', 'audiencia', filtros.estado, filtros.ciudad, filtros.formato, filtros.nse, filtros.tipo],
-    queryFn: () => audienciaService.dashboard(filtros),
+export function AudienciaDashboard({ filtros, estatus, enabled = true, isDark }: {
+  filtros: Omit<FiltrosAudienciaDashboard, 'estatus'>;
+  /** Estatus activo del dashboard; 'total' o vacío = todo el inventario. */
+  estatus?: string;
+  /** false mientras el dashboard todavía no resuelve su periodo inicial. */
+  enabled?: boolean;
+  isDark: boolean;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const estatusFiltro = estatus && estatus !== 'total' ? estatus : undefined;
+  const { data, isLoading, isFetching } = useQuery({
+    queryKey: ['dashboard', 'audiencia', filtros, estatusFiltro],
+    queryFn: () => audienciaService.dashboard({ ...filtros, estatus: estatusFiltro }),
     staleTime: 60_000,
+    enabled,
+    // Al cambiar un filtro se conservan las cifras anteriores hasta que llegan las nuevas.
+    placeholderData: (prev) => prev,
   });
+  const cargando = isLoading || isFetching || !enabled;
 
   const tx = isDark ? 'text-white' : 'text-gray-900';
   const sub = isDark ? 'text-zinc-400' : 'text-gray-500';
@@ -29,19 +48,42 @@ export function AudienciaDashboard({ filtros, isDark }: { filtros: Filtros; isDa
   const maxTop = Math.max(1, ...top.map((r) => r.impactos || 0));
 
   return (
-    <section className={`${card} p-4 md:p-5`} aria-busy={isLoading || undefined}>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className={`flex items-center gap-2 text-base font-semibold ${tx}`}>
-          <Eye className="h-4 w-4 text-violet-500" />Audiencia del inventario
-          {isLoading && <Loader2 className="h-4 w-4 animate-spin text-violet-400" />}
-        </h3>
-        {data && <span className={`text-xs ${sub}`}>Cifras del operador, base {PERIODO_LABEL[data.periodo_base]} · cada ubicación cuenta una vez</span>}
-      </div>
+    <section className={`${card} overflow-hidden`} aria-busy={cargando || undefined}>
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className={`flex w-full flex-wrap items-center justify-between gap-3 p-3 text-left transition-colors md:p-4 ${isDark ? 'hover:bg-purple-500/10' : 'hover:bg-purple-50/50'} ${expanded ? `border-b ${isDark ? 'border-purple-900/30' : 'border-purple-200/50'}` : ''}`}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span className={`flex-shrink-0 rounded-lg p-2 ${isDark ? 'bg-violet-500/10' : 'bg-violet-50'}`}>
+            <Eye className={`h-4 w-4 ${isDark ? 'text-violet-300' : 'text-violet-600'}`} />
+          </span>
+          <span className="min-w-0">
+            <span className={`flex items-center gap-2 text-sm font-medium ${isDark ? 'text-white' : 'text-gray-800'}`}>
+              Audiencia del inventario
+              {estatusFiltro && (
+                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${isDark ? 'border-pink-500/30 bg-pink-500/20 text-pink-300' : 'border-pink-200 bg-pink-50 text-pink-600'}`}>
+                  {ESTATUS_LABEL[estatusFiltro] || estatusFiltro}
+                </span>
+              )}
+              {cargando && <Loader2 className="h-4 w-4 animate-spin text-violet-400" />}
+            </span>
+            <span className={`block text-xs ${tenue}`}>
+              {t ? `${fmtEntero(t.impactos)} impactos · ${t.caras_totales.toLocaleString()} caras` : 'Calculando...'}
+            </span>
+          </span>
+        </span>
+        <span className="flex items-center gap-3">
+          {data && <span className={`hidden text-xs md:inline ${sub}`}>Cifras del operador, base {PERIODO_LABEL[data.periodo_base]} · cada ubicación cuenta una vez</span>}
+          {expanded ? <ChevronUp className={`h-5 w-5 ${isDark ? 'text-purple-400' : 'text-purple-500'}`} /> : <ChevronDown className={`h-5 w-5 ${isDark ? 'text-purple-400' : 'text-purple-500'}`} />}
+        </span>
+      </button>
 
-      {!isLoading && (!t || t.caras_totales === 0) ? (
-        <p className={`text-sm ${sub}`}>No hay inventario con estos filtros.</p>
+      {expanded && (!cargando && (!t || t.caras_totales === 0) ? (
+        <p className={`p-4 text-sm md:p-5 ${sub}`}>No hay inventario con estos filtros.</p>
       ) : (
-        <>
+        <div className={`p-4 transition-opacity md:p-5 ${isFetching && data ? 'opacity-60' : ''}`}>
           {/* Cifras principales */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
             <div className="col-span-2 rounded-xl bg-marca-primario px-4 py-3 text-white lg:col-span-1">
@@ -121,10 +163,10 @@ export function AudienciaDashboard({ filtros, isDark }: { filtros: Filtros; isDa
 
           <p className={`mt-4 flex gap-1.5 text-[11px] leading-snug ${tenue}`}>
             <Info className="mt-px h-3 w-3 shrink-0" />
-            <span>Fuente: {data?.fuentes.length ? data.fuentes.join(', ') : 'datos del operador'}. Cifra de un periodo base completo, sin prorratear. {LEYENDA_ALCANCE}</span>
+            <span>Fuente: {data?.fuentes.length ? data.fuentes.join(', ') : 'datos del operador'}. Cifra de un periodo base completo, sin prorratear: el periodo y el estatus del dashboard definen qué inventario entra, no cuántos días se suman. {LEYENDA_ALCANCE}</span>
           </p>
-        </>
-      )}
+        </div>
+      ))}
     </section>
   );
 }

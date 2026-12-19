@@ -2503,7 +2503,7 @@ export function DashboardPage() {
         </div>
 
         {/* Audiencia del inventario (servicio único) */}
-        <AudienciaDashboard isDark={isDark} filtros={{ estado: filters.estado, ciudad: filters.ciudad, formato: filters.formato, nse: filters.nse, tipo: filters.tipo }} />
+        <AudienciaDashboard isDark={isDark} filtros={filters} estatus={activeEstatus} enabled={periodoListo} />
 
         {/* Inventory Table */}
         <InventoryTable

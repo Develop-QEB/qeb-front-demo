@@ -83,6 +83,17 @@ export interface RankingUbicacion {
 
 export type AudienciaDashboard = ResultadoAudiencia & { ranking: RankingUbicacion[] };
 
+/** Filtros del dashboard de inventarios que aplican a la audiencia. */
+export interface FiltrosAudienciaDashboard {
+  estado?: string[]; ciudad?: string[]; formato?: string[]; nse?: string[]; tipo?: string[];
+  micromacro?: string;
+  catorcena_id?: number;
+  fecha_inicio?: string;
+  fecha_fin?: string;
+  /** Disponible | Reservado | Vendido | Bloqueado. Sin valor = todo el inventario. */
+  estatus?: string;
+}
+
 export interface FilaCargaAudiencia {
   codigo: string;
   impactos?: number | string | null;
@@ -113,10 +124,18 @@ export const audienciaService = {
     const r = await api.post<Resp<ResultadoAudiencia>>('/audiencia/calcular', { tipo, id });
     return r.data.data;
   },
-  /** Dashboard de inventarios: audiencia del inventario con los filtros del dashboard. */
-  async dashboard(f: { estado?: string[]; ciudad?: string[]; formato?: string[]; nse?: string[]; tipo?: string[] }): Promise<AudienciaDashboard> {
+  /**
+   * Dashboard de inventarios: audiencia del inventario con los filtros del dashboard
+   * (plaza, formato, tipo, periodo y estatus), los mismos que Inventario Detallado.
+   */
+  async dashboard(f: FiltrosAudienciaDashboard): Promise<AudienciaDashboard> {
     const params = new URLSearchParams();
     (['estado', 'ciudad', 'formato', 'nse', 'tipo'] as const).forEach((k) => { if (f[k]?.length) params.append(k, f[k]!.join(',')); });
+    if (f.micromacro) params.append('micromacro', f.micromacro);
+    if (f.catorcena_id) params.append('catorcena_id', String(f.catorcena_id));
+    if (f.fecha_inicio) params.append('fecha_inicio', f.fecha_inicio);
+    if (f.fecha_fin) params.append('fecha_fin', f.fecha_fin);
+    if (f.estatus) params.append('estatus', f.estatus);
     return (await api.get<Resp<AudienciaDashboard>>(`/audiencia/dashboard?${params}`)).data.data;
   },
   /** Carga masiva por Excel: aplicar=false regresa la vista previa del cruce. */
