@@ -14,7 +14,7 @@ import type { UserOption } from '../services/solicitudes.service';
 export const CLAVE_BORRADOR_SOLICITUD = 'qeb_solicitud_draft';
 /** Borrador de "Crear disponibilidad" (mismo formulario, abierto desde Propuestas). */
 export const CLAVE_BORRADOR_DISPONIBILIDAD = 'qeb_disponibilidad_draft';
-export type ModoPrefill = 'cotizacion' | 'disponibilidad';
+export type ModoPrefill = 'propuesta' | 'disponibilidad';
 const claveBorrador = (modo?: ModoPrefill) => (modo === 'disponibilidad' ? CLAVE_BORRADOR_DISPONIBILIDAD : CLAVE_BORRADOR_SOLICITUD);
 
 /** Forma en que el formulario guarda el cliente elegido (selectedCuic). */
@@ -78,7 +78,7 @@ export interface PrefillSolicitud {
   /** Demo (fechas libres): el periodo de la campaña es un rango de meses (1-12). */
   mesInicio?: number;
   mesFin?: number;
-  /** Demo: circuitos completos con los que se abre la cotización (el formulario los agrega al abrir). */
+  /** Demo: circuitos completos con los que se abre la propuesta (el formulario los agrega al abrir). */
   circuitos?: OrdenCircuito[];
   /** 'disponibilidad' = abrir "Crear disponibilidad" en Propuestas (switch encendido). */
   modo?: ModoPrefill;
@@ -100,7 +100,12 @@ export interface OrdenCircuito {
   nse?: string[];
   /** "Todos" los NSE: se seleccionan todos los que existan en la plaza del artículo. */
   nseTodos?: boolean;
+  /** Ya no se usa: el importe sale de la tarifa de las caras apartadas. Se conserva por los botones de conversaciones anteriores. */
   tarifaPublica?: number;
+  /** Descuento % del circuito (0 a 100). */
+  descuento?: number;
+  /** Switch por circuito: true = "Disponibilidad para el cliente" (sin caras, el cliente elige); false = caras elegidas por el asistente. */
+  disponibilidad?: boolean;
   /** Demo (artículo manual): plaza, formato y tipo no salen del artículo. */
   plaza?: string;
   formato?: string;

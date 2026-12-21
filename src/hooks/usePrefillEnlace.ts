@@ -5,10 +5,10 @@ import { useQeboohStore } from '../store/qeboohStore';
 import { escribirBorradorDesdeQEBooh, hayBorradorSolicitud } from '../lib/solicitudPrefill';
 
 /**
- * Abre una cotización (o disponibilidad) prellenada que llegó por enlace: ?prefill=<id>.
+ * Abre una propuesta (o disponibilidad) prellenada que llegó por enlace: ?prefill=<id>.
  *
  * El enlace lo genera el conector MCP (Claude, ChatGPT) con la herramienta
- * preparar_solicitud. Hace lo MISMO que el botón "Abrir cotización prellenada" de
+ * preparar_solicitud. Hace lo MISMO que el botón "Abrir propuesta prellenada" de
  * QEBooh (Qebsillo.tsx, handleAccion): escribe el borrador del formulario, deja en cola
  * los circuitos del plan y abre el formulario en su página. El usuario revisa y crea.
  */
@@ -28,12 +28,12 @@ export function usePrefillEnlace(): void {
     chatbotService.prefill(id).then((datos) => {
       const esDisp = datos.modo === 'disponibilidad';
       const destino = '/propuestas';
-      if (hayBorradorSolicitud(datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'cotización'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparaste desde tu asistente?`)) {
+      if (hayBorradorSolicitud(datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'propuesta'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparaste desde tu asistente?`)) {
         limpiar(location.pathname);
         return;
       }
       if (!escribirBorradorDesdeQEBooh(datos)) {
-        window.alert('No se pudo preparar el formulario en este navegador. Captura la cotización manualmente.');
+        window.alert('No se pudo preparar el formulario en este navegador. Captura la propuesta manualmente.');
         limpiar(location.pathname);
         return;
       }
@@ -44,7 +44,7 @@ export function usePrefillEnlace(): void {
       else puente.pedirNuevaSolicitud();
       limpiar(destino);
     }).catch((err) => {
-      window.alert(err?.response?.data?.error || 'No se pudo abrir la cotización prellenada. El enlace caducó o no es de tu usuario; pide uno nuevo.');
+      window.alert(err?.response?.data?.error || 'No se pudo abrir la propuesta prellenada. El enlace caducó o no es de tu usuario; pide uno nuevo.');
       limpiar(location.pathname);
     });
   }, [location.search, location.pathname, navigate]);

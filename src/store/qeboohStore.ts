@@ -10,7 +10,7 @@ import type { OrdenCircuito } from '../lib/solicitudPrefill';
  * - circuitoPendiente: el chat pidió llenar el circuito en captura del formulario
  *   de solicitud abierto. El formulario la aplica y la consume.
  * - circuitosPendientes: el chat pidió AGREGAR varios circuitos completos a la lista
- *   (botón "Agregar N circuitos", o una cotización prellenada que ya trae su plan).
+ *   (botón "Agregar N circuitos", o una propuesta prellenada que ya trae su plan).
  *   El formulario los agrega cuando ya tiene periodo y filtros, y los consume.
  * - contextoFormulario: resumen en texto de lo que el usuario lleva capturado en
  *   el formulario abierto. El chat lo manda con cada pregunta para que QEBooh

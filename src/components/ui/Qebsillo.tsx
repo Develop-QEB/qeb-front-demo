@@ -328,7 +328,7 @@ export function QEBooh() {
     // "Llenar circuito": lo aplica el formulario abierto (CreateSolicitudModal).
     if (accion.tipo === 'llenar_circuito') {
       if (!formularioSolicitudAbierto) {
-        window.alert('Abre el formulario de la cotización y vuelve a dar clic.');
+        window.alert('Abre el formulario de la propuesta y vuelve a dar clic.');
         return;
       }
       pedirCircuito(accion.datos);
@@ -337,7 +337,7 @@ export function QEBooh() {
     // "Agregar N circuitos": el formulario abierto los agrega todos a la lista.
     if (accion.tipo === 'agregar_circuitos') {
       if (!formularioSolicitudAbierto) {
-        window.alert('Abre el formulario de la cotización y vuelve a dar clic.');
+        window.alert('Abre el formulario de la propuesta y vuelve a dar clic.');
         return;
       }
       pedirCircuitos(accion.datos.circuitos);
@@ -346,18 +346,18 @@ export function QEBooh() {
     // "Abrir solicitud prellenada": escribe el borrador del formulario y lo abre.
     if (accion.tipo !== 'prefill_solicitud') return;
     if (formularioSolicitudAbierto) {
-      window.alert('Cierra el formulario de cotización que tienes abierto y vuelve a dar clic.');
+      window.alert('Cierra el formulario de propuesta que tienes abierto y vuelve a dar clic.');
       return;
     }
     const esDisp = accion.datos.modo === 'disponibilidad';
-    if (hayBorradorSolicitud(accion.datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'cotización'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?`)) {
+    if (hayBorradorSolicitud(accion.datos.modo) && !window.confirm(`Tienes una ${esDisp ? 'disponibilidad' : 'propuesta'} sin terminar guardada como borrador. ¿Reemplazarla con la que preparó QEBooh?`)) {
       return;
     }
     if (!escribirBorradorDesdeQEBooh(accion.datos)) {
-      window.alert('No se pudo preparar el formulario en este navegador. Captura la cotización manualmente.');
+      window.alert('No se pudo preparar el formulario en este navegador. Captura la propuesta manualmente.');
       return;
     }
-    // Si la cotización ya trae su plan, el formulario agrega los circuitos al abrir.
+    // Si la propuesta ya trae su plan, el formulario agrega los circuitos al abrir.
     pedirCircuitos(accion.datos.circuitos ?? null);
     // Disponibilidad: mismo formulario, pero lo abre Propuestas ("Crear disponibilidad").
     if (esDisp) {
@@ -427,7 +427,7 @@ export function QEBooh() {
             <span className="min-w-0">
               <span className="block text-sm font-medium">
                 {a.tipo === 'prefill_solicitud'
-                  ? (a.datos.modo === 'disponibilidad' ? 'Abrir disponibilidad prellenada' : 'Abrir cotización prellenada')
+                  ? (a.datos.modo === 'disponibilidad' ? 'Abrir disponibilidad prellenada' : 'Abrir propuesta prellenada')
                   : a.tipo === 'agregar_circuitos'
                   ? `Agregar ${a.datos.circuitos.length} circuitos al formulario`
                   : (a.datos.renta !== undefined || a.datos.catorcenaInicio !== undefined || a.datos.fechaInicio !== undefined || a.datos.plaza !== undefined ? 'Llenar circuito en el formulario' : 'Usar esta operación')}

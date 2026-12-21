@@ -10,7 +10,7 @@ import { clientesService } from '../../services/clientes.service';
 import { formatCurrency } from '../../lib/utils';
 import { esArticuloUDC, UDC_FORMATO, articuloUDCPantallas, udcFichaDe, udcFichaImg } from '../../lib/udc';
 import { ArticuloManualInput } from '../../components/ArticuloManualInput';
-import { modoTarifaDe, importeConDescuento, type ModoTarifa, type PiezaLibre } from '../../services/tarifaInventario.service';
+import { modoTarifaDe, importeConDescuento, disponiblesDeCircuito, type ModoTarifa, type PiezaLibre } from '../../services/tarifaInventario.service';
 import { SeleccionInventarioCircuito, type ModoSeleccion } from '../../components/SeleccionInventarioCircuito';
 import { componerBf, componerArticulo, parsearArticulo, articuloDesdeCodigo, mostrarOperacion } from '../../lib/articuloManual';
 import type { OrdenCircuito } from '../../lib/solicitudPrefill';
@@ -2208,7 +2208,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         const total = (response.autorizacion.pendientesDg || 0) + (response.autorizacion.pendientesDcm || 0);
         showToast(esDisponibilidad
           ? `Disponibilidad creada. ${total} cara(s) requieren autorización de DG/DCM antes de pasar a Propuestas.`
-          : `Cotización creada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
+          : `Propuesta creada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
       } else {
         showToast(esDisponibilidad ? 'Disponibilidad creada: el switch quedó encendido' : (response?.message || 'Propuesta creada'), 'success');
       }
@@ -2235,9 +2235,9 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       // Check for pending authorizations and show appropriate toast
       if (response?.autorizacion?.tienePendientes) {
         const total = (response.autorizacion.pendientesDg || 0) + (response.autorizacion.pendientesDcm || 0);
-        showToast(`Cotización actualizada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
+        showToast(`Propuesta actualizada. ${total} cara(s) requieren autorización de DG/DCM.`, 'warning');
       } else {
-        showToast('Cotización actualizada exitosamente', 'success');
+        showToast('Propuesta actualizada exitosamente', 'success');
       }
 
       onClose();
@@ -2247,7 +2247,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // Como la Nota de Direccion se crea antes del update (handleNotaDireccionConfirm),
     // el usuario percibia "guardo pero no avanzo" — ahora al menos ve el motivo.
     onError: (err: any) => {
-      const msg = err?.response?.data?.error || err?.message || 'No se pudo actualizar la cotización';
+      const msg = err?.response?.data?.error || err?.message || 'No se pudo actualizar la propuesta';
       showToast(msg, 'error');
     },
     onSettled: () => { isSubmittingRef.current = false; },
@@ -2485,7 +2485,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // Blindaje: la Nota de Dirección es obligatoria al mandar a autorización.
     // Si falta el id, avisar en vez de quedarse sin hacer nada en silencio.
     if (!editSolicitudId || !pendingUpdateData) {
-      showToast('No se pudo registrar la Nota de Dirección (falta información de la cotización). Recarga e intenta de nuevo.', 'error');
+      showToast('No se pudo registrar la Nota de Dirección (falta información de la propuesta). Recarga e intenta de nuevo.', 'error');
       return;
     }
     await notasDireccionService.create(editSolicitudId, texto);
@@ -2832,10 +2832,11 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
   const enforceStepLock = !isEditMode;
 
   // --- QEBooh: "Llenar circuito" ---------------------------------------------
-  // El chat deja una orden (artículo, plaza, formato, tipo, NSE, fechas, caras,
-  // bonificación, tarifa). En el demo el artículo es manual, así que plaza, formato
-  // y tipo vienen en la orden. NO se agrega: el usuario revisa y da "Agregar", que
-  // hace las validaciones de siempre.
+  // El chat deja una orden (operación, plaza, formato, tipo, fechas, caras y descuento).
+  // La operación es manual, así que plaza, formato y tipo vienen en la orden. El switch
+  // del circuito queda en "Disponibilidad para el cliente" (sin caras) o en "Elegir en el
+  // mapa" con las primeras caras libres ya marcadas, según la orden. NO se agrega: el
+  // usuario revisa y da "Agregar", con las validaciones de siempre.
   const circuitoPendiente = useQeboohStore((s) => s.circuitoPendiente);
   const consumirCircuito = useQeboohStore((s) => s.consumirCircuito);
   const aplicarOrdenCircuito = useEffectEvent((orden: OrdenCircuito) => {
@@ -2847,16 +2848,21 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     if (!art) return;
     const { operacion, clave } = parsearArticulo(art.ItemCode);
     const esCT = operacion === 'CT';
-    const sinBonif = operacion !== 'RT';
     const avisos: string[] = [];
+    // Sin indicación, sigue al formulario: "Crear disponibilidad" = el cliente elige.
+    const paraCliente = orden.disponibilidad ?? esDisponibilidad;
 
     const nuevo: typeof newCara = {
       ...newCara,
       articulo: art as SAPArticulo,
       articuloBf: operacion === 'RT' ? (componerBf(clave) as SAPArticulo) : null,
       renta: esCT ? 0 : (orden.renta ?? newCara.renta),
-      bonificacion: sinBonif ? 0 : (orden.bonificacion ?? newCara.bonificacion),
-      tarifaPublica: esCT ? 0 : (orden.tarifaPublica ?? newCara.tarifaPublica),
+      // Sin tarifa ni bonificación: el importe es la tarifa de las caras apartadas menos el descuento.
+      bonificacion: 0,
+      descuento: orden.descuento !== undefined ? Math.min(Math.max(Number(orden.descuento) || 0, 0), 100) : newCara.descuento,
+      modoSeleccion: paraCliente ? 'disponibilidad' : 'mapa',
+      inventarioIds: [],
+      tarifasSel: [],
     };
 
     // Plaza: misma lógica que el selector (la plaza fija su estado principal).
@@ -2901,9 +2907,32 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     showToast(
       avisos.length
         ? `QEBooh llenó el circuito. Revisa: ${avisos.join('; ')}.`
-        : 'QEBooh llenó el circuito. Revisa los datos y da "Agregar".',
+        : paraCliente
+          ? 'QEBooh llenó el circuito como "Disponibilidad para el cliente". Revisa los datos y da "Agregar".'
+          : 'QEBooh llenó el circuito. Revisa las caras marcadas en el mapa y da "Agregar".',
       avisos.length ? 'warning' : 'success',
     );
+
+    // Selección interna: deja marcadas las primeras caras libres (el usuario puede cambiarlas en el mapa).
+    const pedidas = Number(nuevo.renta) || 0;
+    if (!paraCliente && pedidas > 0 && nuevo.formato && nuevo.tipo && nuevo.plaza && nuevo.periodoInicioCustom && nuevo.periodoFinCustom) {
+      const ini = nuevo.periodoInicioCustom, fin = nuevo.periodoFinCustom;
+      const fuera = new Set(caras
+        .filter(x => String(x.periodoInicio).slice(0, 10) <= fin && String(x.periodoFin).slice(0, 10) >= ini)
+        .flatMap(x => x.inventarioIds || []));
+      disponiblesDeCircuito({ formato: nuevo.formato, tipo: nuevo.tipo, estados: nuevo.plaza, ciudad: '', zona_mapa: null, inicio_periodo: ini, fin_periodo: fin })
+        .then((libres) => {
+          const tomadas = libres.filter(x => !fuera.has(x.id)).slice(0, pedidas);
+          if (!tomadas.length) { showToast('No hay caras libres para ese circuito en esas fechas.', 'warning'); return; }
+          // Solo si el circuito en captura sigue siendo el que llenó QEBooh.
+          setNewCara(prev => (prev.modoSeleccion === 'mapa' && prev.formato === nuevo.formato && prev.plaza === nuevo.plaza
+            && prev.periodoInicioCustom === ini && prev.periodoFinCustom === fin && prev.inventarioIds.length === 0)
+            ? { ...prev, inventarioIds: tomadas.map(x => x.id), tarifasSel: tomadas.map(x => Number(x.tarifa_publica) || 0), renta: tomadas.length }
+            : prev);
+          if (tomadas.length < pedidas) showToast(`Solo hay ${tomadas.length} de ${pedidas} caras libres; quedaron marcadas esas.`, 'warning');
+        })
+        .catch(() => { /* sin preselección: el usuario elige en el mapa */ });
+    }
   });
   useEffect(() => {
     // Espera a que estén los filtros del formulario; la orden se consume una vez.
@@ -2915,8 +2944,13 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
   // --- QEBooh: "Agregar N circuitos" -------------------------------------------
   // Varios circuitos completos (ya validados por el back contra el inventario) que
-  // se agregan directo a la lista, con el mismo armado que "Agregar". Llegan por el
-  // botón del chat o junto con una cotización prellenada. No toca el circuito en captura.
+  // se agregan directo a la lista. Cada uno llega de una de dos formas (switch por circuito):
+  //  - Disponibilidad para el cliente: sin caras ni importe, solo la cantidad; el cliente elige.
+  //  - Selección interna: con las primeras caras libres ya elegidas (como en "Elegir en el
+  //    mapa") y su importe = suma de la tarifa de esas caras menos el descuento.
+  // Llegan por el botón del
+  // chat o junto con una propuesta prellenada (QEBooh o enlace del conector MCP).
+  // No toca el circuito en captura.
   const circuitosPendientes = useQeboohStore((s) => s.circuitosPendientes);
   const consumirCircuitos = useQeboohStore((s) => s.consumirCircuitos);
   const agregarLoteQEBooh = useEffectEvent(async (ordenes: OrdenCircuito[]) => {
@@ -2927,20 +2961,22 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const limiteFin = availablePeriods[availablePeriods.length - 1].fecha_fin;
     const omitidos: string[] = [];
     const preparados: { o: OrdenCircuito; art: SAPArticulo; bf: SAPArticulo | null; plaza: string; estado: string; ciudades: string[];
-      mes: (typeof availablePeriods)[number]; renta: number; bonif: number; tarifa: number }[] = [];
+      mes: (typeof availablePeriods)[number]; pedidas: number; descuento: number; ids: number[]; tarifas: number[]; bruto: number; neto: number; cliente: boolean }[] = [];
+    const incompletos: string[] = [];
+    // Caras ya apartadas (por la lista y por los circuitos anteriores de este lote): no se repiten si las fechas se enciman.
+    const apartadas: { ini: string; fin: string; ids: number[] }[] = caras
+      .filter(c => (c.inventarioIds || []).length > 0)
+      .map(c => ({ ini: String(c.periodoInicio).slice(0, 10), fin: String(c.periodoFin).slice(0, 10), ids: c.inventarioIds || [] }));
 
     for (const o of ordenes) {
       const etiqueta = o.descripcion || o.articulo;
       const art = articuloDesdeCodigo(o.articulo);
       const renta = Number(o.renta) || 0;
-      const tarifa = Number(o.tarifaPublica) || 0;
-      if (!art || !o.plaza || !o.formato || !o.tipo || !o.fechaInicio || !o.fechaFin || renta <= 0 || tarifa <= 0) {
+      const descuento = Math.min(Math.max(Number(o.descuento) || 0, 0), 100);
+      if (!art || !o.plaza || !o.formato || !o.tipo || !o.fechaInicio || !o.fechaFin || renta <= 0) {
         omitidos.push(`${etiqueta} (datos incompletos)`);
         continue;
       }
-      const { operacion, clave } = parsearArticulo(art.ItemCode);
-      const bonif = operacion === 'RT' ? Math.min(Number(o.bonificacion) || 0, renta) : 0;
-
       let plaza = '';
       let estado = '';
       if (o.plaza === CDMX_AM_LABEL) {
@@ -2958,8 +2994,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       }
       // Dar clic dos veces al botón no duplica: se salta lo que ya está en la lista.
       const yaEsta = caras.some(c => !c.esBf && c.articulo?.ItemCode === art.ItemCode && (c.plaza || c.estado) === plaza &&
-        String(c.periodoInicio).slice(0, 10) === o.fechaInicio && String(c.periodoFin).slice(0, 10) === o.fechaFin &&
-        c.renta === renta && c.tarifaPublica === tarifa);
+        c.formato === o.formato && c.tipo === o.tipo &&
+        String(c.periodoInicio).slice(0, 10) === o.fechaInicio && String(c.periodoFin).slice(0, 10) === o.fechaFin);
       if (yaEsta) { omitidos.push(`${etiqueta} (ya estaba en la lista)`); continue; }
 
       // Ciudades del estado, igual que el selector cuando no se elige ninguna.
@@ -2971,9 +3007,36 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         .map(c => c.ciudad)
         .filter((c): c is string => !!c);
 
+      // Sin indicación, sigue al formulario: "Crear disponibilidad" = el cliente elige.
+      const cliente = o.disponibilidad ?? esDisponibilidad;
+      let ids: number[] = [];
+      let tarifas: number[] = [];
+      let bruto = 0, neto = 0;
+      if (!cliente) {
+      // Selección interna: las primeras caras libres del circuito, con el mismo criterio que el formulario.
+      let libres: PiezaLibre[];
+      try {
+        libres = await disponiblesDeCircuito({
+          formato: o.formato, tipo: o.tipo, estados: plaza, ciudad: '', zona_mapa: null,
+          inicio_periodo: o.fechaInicio, fin_periodo: o.fechaFin,
+        });
+      } catch {
+        omitidos.push(`${etiqueta} (no se pudo consultar la disponibilidad)`);
+        continue;
+      }
+      const fuera = new Set(apartadas.filter(a => a.ini <= o.fechaFin! && a.fin >= o.fechaInicio!).flatMap(a => a.ids));
+      const tomadas = libres.filter(x => !fuera.has(x.id)).slice(0, renta);
+      if (tomadas.length === 0) { omitidos.push(`${etiqueta} (no hay caras libres en esas fechas)`); continue; }
+      if (tomadas.length < renta) incompletos.push(`${etiqueta}: se apartaron ${tomadas.length} de ${renta}`);
+      ids = tomadas.map(x => x.id);
+      tarifas = tomadas.map(x => Number(x.tarifa_publica) || 0);
+      ({ bruto, neto } = importeConDescuento(tarifas, descuento));
+      apartadas.push({ ini: o.fechaInicio, fin: o.fechaFin, ids });
+      }
+
       preparados.push({
-        o, art: art as SAPArticulo, bf: bonif > 0 ? (componerBf(clave) as SAPArticulo) : null,
-        plaza, estado, ciudades, mes, renta, bonif, tarifa,
+        o, art: art as SAPArticulo, bf: null,
+        plaza, estado, ciudades, mes, pedidas: renta, descuento, ids, tarifas, bruto, neto, cliente,
       });
     }
 
@@ -2985,10 +3048,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
           estado: p.estado,
           formato: p.o.formato!,
           tipo: p.o.tipo!,
-          caras: p.renta,
-          bonificacion: p.bonif,
-          costo: p.tarifa * p.renta,
-          tarifa_publica: p.tarifa,
+          caras: p.cliente ? p.pedidas : p.ids.length,
+          bonificacion: 0,
+          costo: p.neto,
+          tarifa_publica: 0,
           articulo: p.art.ItemCode,
           sap_database: esUDC ? 'UDC' : ((selectedCuic as any)?.sap_database ?? undefined),
         });
@@ -3000,9 +3063,6 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const nuevas: CaraEntry[] = [];
     const sello = Date.now();
     preparados.forEach((p, idx) => {
-      const precioTotal = p.tarifa * p.renta;
-      const totalCaras = p.renta + p.bonif;
-      const grupoRtBf = p.bf ? (sello + idx) % 2000000000 : undefined;
       const autorizacion_dg = evaluaciones[idx]?.autorizacion_dg as CaraEntry['autorizacion_dg'];
       const autorizacion_dcm = evaluaciones[idx]?.autorizacion_dcm as CaraEntry['autorizacion_dcm'];
       const comun = {
@@ -3011,40 +3071,31 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         plaza: p.plaza,
         formato: p.o.formato!,
         tipo: p.o.tipo!,
-        nse: p.o.nse!,
+        nse: [] as string[],
         catorcenaNum: p.mes.numero_catorcena,
         catorcenaYear: p.mes.a_o,
         periodoInicio: p.o.fechaInicio!,
         periodoFin: p.o.fechaFin!,
         autorizacion_dg,
         autorizacion_dcm,
-        grupo_rt_bf: grupoRtBf,
       };
+      // Mismo registro que deja "Agregar": para el cliente va sin caras (solo la cantidad);
+      // en selección interna las caras son las elegidas y se cobran por su tarifa de inventario.
       nuevas.push({
         ...comun,
         id: `${sello}-${Math.random()}-qb-rt-${idx}`,
         articulo: p.art,
-        renta: p.renta,
+        renta: p.cliente ? p.pedidas : p.ids.length,
         bonificacion: 0,
-        tarifaPublica: p.tarifa,
-        tarifaEfectiva: p.bf && totalCaras > 0 ? precioTotal / totalCaras : p.tarifa,
-        descuento: totalCaras > 0 ? (p.bonif / totalCaras) * 100 : 0,
-        precioTotal,
+        disponibilidad: p.cliente,
+        inventarioIds: p.ids,
+        importeBruto: p.bruto,
+        tarifaPublica: 0,
+        modoTarifa: 'inventario',
+        tarifaEfectiva: 0,
+        descuento: p.descuento,
+        precioTotal: p.neto,
       });
-      if (p.bf) {
-        nuevas.push({
-          ...comun,
-          id: `${sello}-${Math.random()}-qb-bf-${idx}`,
-          articulo: p.bf,
-          renta: p.bonif,
-          bonificacion: 0,
-          tarifaPublica: 0,
-          tarifaEfectiva: 0,
-          descuento: 0,
-          precioTotal: 0,
-          esBf: true,
-        });
-      }
     });
 
     if (nuevas.length) {
@@ -3058,15 +3109,20 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       setTimeout(() => circuitTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
     }
     const agregados = preparados.length;
-    const inversion = preparados.reduce((s, p) => s + p.tarifa * p.renta, 0);
+    const inversion = preparados.reduce((s, p) => s + p.neto, 0);
+    const carasApartadas = preparados.reduce((s, p) => s + p.ids.length, 0);
+    const paraCliente = preparados.filter(p => p.cliente).length;
     const digitales = preparados.some(p => p.o.tipo === 'Digital');
     showToast(
       (agregados
-        ? `QEBooh agregó ${agregados} circuito(s) por ${formatCurrency(inversion)}. Revisa la lista.`
+        ? (paraCliente === agregados
+          ? `QEBooh agregó ${agregados} circuito(s) con disponibilidad para el cliente (sin caras: el cliente las elige). Revisa la lista.`
+          : `QEBooh agregó ${agregados} circuito(s): ${carasApartadas} cara(s) elegidas por ${formatCurrency(inversion)}${paraCliente ? ` y ${paraCliente} con disponibilidad para el cliente` : ''}. Revisa la lista.`)
         : 'QEBooh no agregó ningún circuito.') +
       (digitales ? ' A los digitales les falta el horario: edítalos para capturarlo.' : '') +
+      (incompletos.length ? ` No alcanzó el inventario: ${incompletos.join('; ')}.` : '') +
       (omitidos.length ? ` No se agregaron: ${omitidos.join('; ')}.` : ''),
-      omitidos.length || !agregados ? 'warning' : 'success',
+      omitidos.length || incompletos.length || !agregados ? 'warning' : 'success',
     );
   });
   useEffect(() => {
@@ -3088,7 +3144,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     if (!isOpen || !chatAbierto) return null;
     const pasos = ['Cliente', 'Campaña', 'Circuitos', 'Resumen'];
     const lineas: string[] = [];
-    lineas.push(`Formulario: ${isEditMode ? 'Editar cotización' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva cotización'}. Paso actual: ${step} de 4 (${pasos[step - 1] || ''}).`);
+    lineas.push(`Formulario: ${isEditMode ? 'Editar propuesta' : esDisponibilidad ? 'Crear disponibilidad' : 'Nueva propuesta'}. Paso actual: ${step} de 4 (${pasos[step - 1] || ''}).`);
 
     const faltan1: string[] = [];
     if (!selectedCuic) faltan1.push('cliente');
@@ -3118,15 +3174,16 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     );
 
     const totalRenta = caras.reduce((s, c) => s + (Number(c.renta) || 0), 0);
-    const totalBonif = caras.reduce((s, c) => s + (Number(c.bonificacion) || 0), 0);
     const totalInv = caras.reduce((s, c) => s + (Number(c.precioTotal) || 0), 0);
-    lineas.push(`Paso 3 Circuitos: ${caras.length} agregado(s). Caras de renta ${totalRenta}, bonificadas ${totalBonif}, inversión ${formatCurrency(totalInv)}.` +
+    lineas.push(`Paso 3 Circuitos: ${caras.length} agregado(s). Caras ${totalRenta}, inversión ${formatCurrency(totalInv)}. Cada circuito es "Disponibilidad para el cliente" (sin caras ni importe todavía: el cliente las elige) o de selección interna (caras elegidas; importe = suma de sus tarifas menos su descuento %).` +
       (caras.length === 0 ? ' FALTA: al menos un circuito.' : ''));
     for (const c of caras.slice(0, 30)) {
       lineas.push(
         `- ${c.esBf ? '[bonificación] ' : ''}${c.articulo?.ItemCode} · ${c.formato} · ${c.tipo} · ${c.plaza || c.estado} · ` +
         `${String(c.periodoInicio || '').slice(0, 10)} a ${String(c.periodoFin || '').slice(0, 10)} · ` +
-        `renta ${c.renta}${c.bonificacion ? ` · bonif ${c.bonificacion}` : ''} · tarifa ${formatCurrency(c.tarifaPublica)} · importe ${formatCurrency(c.precioTotal)}`,
+        (c.disponibilidad
+          ? `caras ${c.renta} · disponibilidad para el cliente (él elige las caras; sin importe todavía) · descuento ${Number(c.descuento) || 0}%`
+          : `caras ${c.renta} · selección interna (${(c.inventarioIds || []).length} elegidas) · descuento ${Number(c.descuento) || 0}% · importe ${formatCurrency(c.precioTotal)}`),
       );
     }
     if (caras.length > 30) lineas.push(`(y ${caras.length - 30} circuito(s) más)`);
@@ -3142,9 +3199,10 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       lineas.push(
         `Circuito en captura (aún sin agregar): operación ${newCara.articulo ? newCara.articulo.ItemCode : 'sin capturar'} · ` +
         `plaza ${newCara.plaza || newCara.estado || 'sin elegir'} · formato ${newCara.formato || 'sin elegir'} · tipo ${newCara.tipo || 'sin elegir'} · ` +
-        `fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · renta ${newCara.renta} · bonif ${newCara.bonificacion} · ` +
-        `tarifa ${formatCurrency(newCara.tarifaPublica)} · importe ${formatCurrency(newCara.tarifaPublica * newCara.renta)}` +
-        (faltanC.length ? `. Falta para agregarlo: ${faltanC.join(', ')}.` : '. Listo para dar "Agregar".'),
+        `fechas ${newCara.periodoInicioCustom || '?'} a ${newCara.periodoFinCustom || '?'} · caras pedidas ${newCara.renta} · ` +
+        `disponibilidad ${newCara.modoSeleccion === 'mapa' ? 'Elegir en el mapa' : 'Disponibilidad para el cliente'} · caras elegidas ${newCara.inventarioIds.length} · ` +
+        `descuento ${Number(newCara.descuento) || 0}% · importe ${formatCurrency(importeConDescuento(newCara.tarifasSel, newCara.descuento).neto)}` +
+        (faltanC.length ? `. Falta para agregarlo: ${faltanC.join(', ')}.` : newCara.modoSeleccion === 'mapa' && newCara.inventarioIds.length === 0 ? '. Falta elegir las caras en el mapa.' : '. Listo para dar "Agregar".'),
       );
     }
     return lineas.join('\n');
@@ -3169,7 +3227,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             </h2>
             {esDisponibilidad && (
               <span className={`hidden md:inline text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
-                Se crea la propuesta con el switch de disponibilidad encendido y, en automático, su cotización con el mismo ID.
+                Se crea la propuesta con el switch de disponibilidad encendido: el cliente elige el inventario desde un enlace.
               </span>
             )}
           </div>
@@ -3216,7 +3274,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
           <div className="mx-4 mt-2 mb-1 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs text-amber-300">
             <span>
               {prefillQEBooh
-                ? 'Prellenado por QEBooh. Revisa los datos, agrega los circuitos y crea la cotización.'
+                ? 'Prellenado por QEBooh. Revisa los datos y los circuitos, y crea la propuesta.'
                 : 'Borrador restaurado. Puedes continuar donde lo dejaste.'}
             </span>
             <button
@@ -4791,8 +4849,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 </h3>
                 <p className={`mt-1 text-sm ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
                   {isEditMode
-                    ? 'Tienes cambios sin guardar en esta cotización. Si sales ahora, se perderán.'
-                    : 'Tienes una cotización en progreso sin guardar. Si sales ahora, se perderán los cambios.'}
+                    ? 'Tienes cambios sin guardar en esta propuesta. Si sales ahora, se perderán.'
+                    : 'Tienes una propuesta en progreso sin guardar. Si sales ahora, se perderán los cambios.'}
                 </p>
               </div>
             </div>

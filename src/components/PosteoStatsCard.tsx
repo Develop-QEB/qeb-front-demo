@@ -6,6 +6,8 @@ import type { PosteoStats } from '../types';
 import { formatMoneyMXN } from '../lib/utils';
 
 const fmtExacto = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+// Inversión total: cifra completa con centavos, sin abreviar a K/M.
+const fmtCompleto = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // Estado contraído/expandido por vista, recordado en el navegador. Por
 // default el bloque arranca CONTRAÍDO; solo se expande si el usuario lo abrió
@@ -93,7 +95,7 @@ export function PosteoStatsCard({
           {/* Contraído: resumen compacto en el encabezado para no perder los números clave. */}
           {collapsed && !isLoading && conInversion && (
             <span className={`text-xs font-semibold ${isDark ? 'text-purple-300' : 'text-purple-600'}`} title={fmtExacto(inversionTotal as number)}>
-              Inversión {formatMoneyMXN(inversionTotal as number)}
+              Inversión {fmtCompleto(inversionTotal as number)}
             </span>
           )}
           {collapsed && !isLoading && data && (
@@ -139,10 +141,10 @@ export function PosteoStatsCard({
               ) : (
                 <>
                   <div
-                    className={`text-3xl font-light ${isDark ? 'text-white' : 'text-gray-800'}`}
+                    className={`${fmtCompleto(inversionTotal as number).length > 15 ? 'text-2xl' : 'text-3xl'} font-light tabular-nums break-words ${isDark ? 'text-white' : 'text-gray-800'}`}
                     title={fmtExacto(inversionTotal as number)}
                   >
-                    {formatMoneyMXN(inversionTotal as number)}
+                    {fmtCompleto(inversionTotal as number)}
                   </div>
                   {inversionSubLabel && (
                     <div className={`mt-1 text-xs ${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>{inversionSubLabel}</div>
