@@ -358,6 +358,8 @@ interface CaraEntry {
   precioTotal: number;
   /** Demo: caras apartadas para el circuito (se reservan al crear la propuesta). */
   inventarioIds?: number[];
+  /** Switch por circuito: true = sin caras, el cliente elige desde la disponibilidad. */
+  disponibilidad?: boolean;
   /** Suma de tarifas de las caras apartadas, antes del descuento. */
   importeBruto?: number;
   autorizacion_dg?: 'aprobado' | 'pendiente' | 'rechazado' | 'correccion';
@@ -908,7 +910,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     modoTarifa: 'inventario' as ModoTarifa,
     articuloBf: null as SAPArticulo | null,
     descuento: 0,
-    modoSeleccion: 'auto' as ModoSeleccion,
+    modoSeleccion: 'disponibilidad' as ModoSeleccion,
     inventarioIds: [] as number[],
     tarifasSel: [] as number[],
   });
@@ -1238,7 +1240,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         tarifaPublica: 0,
         modoTarifa: 'inventario',
         descuento: 0,
-        modoSeleccion: 'auto' as ModoSeleccion,
+        modoSeleccion: 'disponibilidad' as ModoSeleccion,
         inventarioIds: [],
         tarifasSel: [],
         articuloBf: null,
@@ -1513,10 +1515,12 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     const esEspecial = isEspecialArticle(artCode);
     const esServicio = isServicioCFArticle(artCode);
     if (!isEditMode || !editingCaraId) {
-      if (newCara.inventarioIds.length === 0) {
-        alert(newCara.modoSeleccion === 'mapa'
-          ? 'Elige en el mapa al menos una cara para el circuito.'
-          : 'No hay caras libres que cumplan el circuito en esas fechas.');
+      if (newCara.modoSeleccion === 'mapa' && newCara.inventarioIds.length === 0) {
+        alert('Elige en el mapa al menos una cara para el circuito.');
+        return;
+      }
+      if (newCara.modoSeleccion === 'disponibilidad' && (newCara.renta || 0) + (newCara.bonificacion || 0) <= 0) {
+        alert('Escribe cuántas caras lleva el circuito.');
         return;
       }
     }
@@ -1719,6 +1723,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         tipo: newCara.tipo,
         nse: newCara.nse,
         catorcenaNum: period.catorcenaNum,
+        disponibilidad: newCara.modoSeleccion === 'disponibilidad',
         catorcenaYear: period.catorcenaYear,
         periodoInicio: period.periodoInicio,
         periodoFin: period.periodoFin,
@@ -1763,6 +1768,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
           tipo: newCara.tipo,
           nse: newCara.nse,
           catorcenaNum: period.catorcenaNum,
+          disponibilidad: newCara.modoSeleccion === 'disponibilidad',
           catorcenaYear: period.catorcenaYear,
           periodoInicio: period.periodoInicio,
           periodoFin: period.periodoFin,
@@ -1883,7 +1889,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       tarifaPublica: 0,
       modoTarifa: 'inventario',
       descuento: 0,
-      modoSeleccion: 'auto' as ModoSeleccion,
+      modoSeleccion: 'disponibilidad' as ModoSeleccion,
       inventarioIds: [],
       tarifasSel: [],
       articuloBf: null,
@@ -2067,7 +2073,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       tarifaPublica: cara.tarifaPublica,
       modoTarifa: cara.modoTarifa ?? 'inventario',
       descuento: Number(cara.descuento) || 0,
-      modoSeleccion: 'auto' as ModoSeleccion,
+      modoSeleccion: (cara.disponibilidad ? 'disponibilidad' : 'mapa') as ModoSeleccion,
       inventarioIds: cara.inventarioIds || [],
       tarifasSel: [],
       articuloBf: bfPair ? bfPair.articulo : null,
@@ -2099,7 +2105,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
       tarifaPublica: 0,
       modoTarifa: 'inventario',
       descuento: 0,
-      modoSeleccion: 'auto' as ModoSeleccion,
+      modoSeleccion: 'disponibilidad' as ModoSeleccion,
       inventarioIds: [],
       tarifasSel: [],
       articuloBf: null,
@@ -2392,7 +2398,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
         formato: c.formato,
         costo: c.precioTotal,
         tarifa_publica: c.modoTarifa === 'inventario' ? 0 : c.tarifaPublica,
-        inventario_ids: c._dbId ? undefined : c.inventarioIds,
+        inventario_ids: c._dbId || c.disponibilidad ? undefined : c.inventarioIds,
+        disponibilidad: !!c.disponibilidad,
         modo_tarifa: c.modoTarifa ?? null,
         inicio_periodo: c.periodoInicio,
         fin_periodo: c.periodoFin,
@@ -2683,6 +2690,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
             tarifaPublica: (cara.caras || 0) > 0 ? (Number(cara.costo) || 0) / (cara.caras || 1) : Number(cara.tarifa_publica) || 0,
             tarifaEfectiva: Number(cara.tarifa_publica) || 0, // recalculated below with grupo_rt_bf
             modoTarifa: modoTarifaDe((cara as { modo_tarifa?: unknown }).modo_tarifa),
+            disponibilidad: !!(cara as { disponibilidad?: boolean }).disponibilidad,
             descuento: Number(cara.descuento) || 0,
             precioTotal: Number(cara.costo) || 0,
             grupo_rt_bf: cara.grupo_rt_bf || undefined,
@@ -4044,8 +4052,8 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
 
                 {/* Demo: sin NSE (el inventario no lo trae). */}
 
-                {/* Disponibilidad: autoselección o elegir en el mapa */}
-                {!editingCaraId && (
+                {/* Switch por circuito: disponibilidad para el cliente o elegir en el mapa */}
+                {(
                   <div className="mb-4">
                     <SeleccionInventarioCircuito
                       circuito={(() => {
@@ -4086,6 +4094,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                         ...(prev.modoSeleccion === 'mapa' ? { renta: ids.length } : {}),
                       }))}
                       isDark={isDark}
+                      soloModo={!!editingCaraId}
                     />
                   </div>
                 )}

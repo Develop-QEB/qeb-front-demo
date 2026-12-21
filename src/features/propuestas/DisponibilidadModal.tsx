@@ -10,6 +10,7 @@ import {
   type PanelDisponibilidad, type CircuitoPanel, type ReservaDisponibilidad, type PiezaEnlace, type DatoVisible,
 } from '../../services/disponibilidad.service';
 import { formatCurrency } from '../../lib/utils';
+import { mostrarOperacion } from '../../lib/articuloManual';
 
 interface Props {
   isOpen: boolean;
@@ -75,6 +76,21 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
     onError: (e) => setAviso({ tipo: 'error', texto: errorMsg(e) }),
   });
 
+  const circuitoMut = useMutation({
+    mutationFn: (v: { ids: number[]; activo: boolean }) => disponibilidadService.updateCircuitos(propuestaId, v.ids, v.activo),
+    // El switch cambia al instante; el panel completo se recarga después.
+    onMutate: (v) => {
+      qc.setQueryData<PanelDisponibilidad>(key, (prev) => prev && {
+        ...prev,
+        circuitos_todos: prev.circuitos_todos.map((c) => (v.ids.includes(c.id) ? { ...c, disponibilidad: v.activo } : c)),
+      });
+    },
+    onSuccess: (_d, v) => despues(v.activo
+      ? (v.ids.length > 1 ? 'Todos los circuitos quedaron para que el cliente elija.' : 'Circuito encendido: el cliente elegirá sus caras.')
+      : (v.ids.length > 1 ? 'Todos los circuitos quedaron de selección interna.' : 'Circuito apagado: queda de selección interna.')),
+    onError: (e) => { setAviso({ tipo: 'error', texto: errorMsg(e) }); refrescar(); },
+  });
+
   const enviarMut = useMutation({
     mutationFn: () => disponibilidadService.enviar(propuestaId),
     onSuccess: async (r) => {
@@ -97,7 +113,7 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
   const activo = !!cfg?.activo;
   const recibida = cfg?.estado === 'seleccion_recibida';
   const ajuste = !!data?.ajuste;
-  const bloqueadoSwitch = !!data?.cerrada || configMut.isPending;
+  const bloqueadoSwitch = !!data?.cerrada || configMut.isPending || circuitoMut.isPending;
 
   const surface = isDark ? 'bg-zinc-900 border-zinc-700 text-zinc-100' : 'bg-white border-gray-200 text-gray-900';
   const card = isDark ? 'bg-zinc-800/60 border-zinc-700' : 'bg-gray-50 border-gray-200';
@@ -140,45 +156,56 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                   </div>
                 )}
 
-                {/* Método */}
+                {/* Switch por circuito: encendido = el cliente elige; apagado = selección interna. */}
                 <section className={`rounded-xl border p-4 ${card}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <Radio className="h-4 w-4 text-purple-500" />
-                        <h3 className="font-semibold">Switch de disponibilidad</h3>
-                        {data.recomendado && !activo && (
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-500">Recomendado para estos formatos</span>
-                        )}
+                        <h3 className="font-semibold">Disponibilidad por circuito</h3>
                       </div>
                       <p className={`text-sm mt-1 ${muted}`}>
-                        {data.campania
-                          ? (activo
-                            ? 'Campaña en curso: el cliente ve marcado lo ya vendido y elige solo lo que falta (circuitos incompletos o nuevos). Lo que elija entra a la campaña como vendido.'
-                            : 'Enciéndelo para que el cliente complete circuitos de la campaña o elija el inventario de circuitos nuevos. Lo ya vendido se queda y aparece marcado.')
-                          : activo
-                            ? 'El cliente elige el inventario sobre la vista de compartir. Lo que elija llega a esta propuesta como reservado.'
-                            : 'Método manual: reservas el inventario por circuito con "Asignar inventario", como hoy.'}
+                        Los circuitos encendidos se comparten con el cliente para que elija sus caras{data.campania ? ' (lo que elija entra a la campaña como vendido)' : ''}. Los apagados son de selección interna: los reservas tú con "Asignar inventario".
                       </p>
-                      {!data.campania && data.reservas_activas > 0 && (
-                        <p className={`text-xs mt-1 ${muted}`}>
-                          {activo
-                            ? `Las ${data.reservas_activas} reserva(s) que ya tiene la propuesta se conservan y el cliente las ve marcadas: puede completarlas o cambiarlas.`
-                            : `Las ${data.reservas_activas} reserva(s) que ya tiene la propuesta se conservan. Si enciendes el switch, el cliente las verá marcadas.`}
-                        </p>
-                      )}
                     </div>
-                    <button
-                      role="switch"
-                      aria-checked={activo}
-                      disabled={bloqueadoSwitch}
-                      onClick={() => configMut.mutate({ activo: !activo })}
-                      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${activo ? 'bg-purple-600' : (isDark ? 'bg-zinc-600' : 'bg-gray-300')}`}
-                      title={data.cerrada ? `Propuesta en "${data.propuesta.status}"` : undefined}
-                    >
-                      <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${activo ? 'left-6' : 'left-1'}`} />
-                    </button>
+                    {data.circuitos_todos.length > 1 && (
+                      <button
+                        disabled={bloqueadoSwitch}
+                        onClick={() => circuitoMut.mutate({ ids: data.circuitos_todos.map((c) => c.id), activo: !data.circuitos_todos.every((c) => c.disponibilidad) })}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-sm border disabled:opacity-50 ${isDark ? 'border-zinc-600 hover:bg-zinc-700' : 'border-gray-300 hover:bg-white'}`}
+                      >{data.circuitos_todos.every((c) => c.disponibilidad) ? 'Apagar todos' : 'Encender todos'}</button>
+                    )}
                   </div>
+                  {data.circuitos_todos.length === 0 ? (
+                    <p className={`text-sm mt-3 ${muted}`}>{data.campania ? 'La campaña' : 'La propuesta'} no tiene circuitos con inventario.</p>
+                  ) : (
+                    <ul className={`mt-3 divide-y rounded-lg border ${isDark ? 'divide-zinc-700 border-zinc-700' : 'divide-gray-200 border-gray-200 bg-white'}`}>
+                      {data.circuitos_todos.map((c) => (
+                        <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{c.etiqueta}</p>
+                            <p className={`text-xs ${muted}`}>
+                              {[c.articulo && mostrarOperacion(c.articulo), c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, `${c.cantidad} ${c.cantidad === 1 ? 'cara' : 'caras'}`, `${c.reservados} ${data.campania ? (c.reservados === 1 ? 'vendida' : 'vendidas') : (c.reservados === 1 ? 'reservada' : 'reservadas')}`].filter(Boolean).join(' · ')}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`text-xs font-medium ${c.disponibilidad ? 'text-purple-500' : muted}`}>{c.disponibilidad ? 'El cliente elige' : 'Selección interna'}</span>
+                            <button
+                              role="switch"
+                              aria-checked={c.disponibilidad}
+                              aria-label={`Disponibilidad de ${c.etiqueta}`}
+                              disabled={bloqueadoSwitch}
+                              onClick={() => circuitoMut.mutate({ ids: [c.id], activo: !c.disponibilidad })}
+                              className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${c.disponibilidad ? 'bg-purple-600' : (isDark ? 'bg-zinc-600' : 'bg-gray-300')}`}
+                              title={data.cerrada ? `Propuesta en "${data.propuesta.status}"` : undefined}
+                            >
+                              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${c.disponibilidad ? 'left-[22px]' : 'left-0.5'}`} />
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
 
                 {activo && cfg && (
@@ -258,14 +285,13 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                           Lo ya {data.campania ? 'vendido' : 'reservado'} sigue marcado; cuando el cliente complete y envíe, lo nuevo llega aquí como {data.campania ? 'vendido' : 'reservado'}.
                         </p>
                       )}
-                      {data.circuitos.length === 0 && <p className={`text-sm ${muted}`}>La propuesta no tiene circuitos con inventario.</p>}
+                      
                       {!recibida && data.circuitos.length > 0 && (
                         <div className={`rounded-xl border overflow-x-auto ${isDark ? 'border-zinc-700' : 'border-gray-200'}`}>
                           <table className="w-full text-sm">
                             <thead>
                               <tr className={`text-left text-xs ${isDark ? 'bg-zinc-800/60 text-zinc-400' : 'bg-gray-50 text-gray-500'}`}>
                                 <th className="px-3 py-2 font-medium">Circuito</th>
-                                <th className="px-3 py-2 font-medium">Criterio</th>
                                 <th className="px-3 py-2 font-medium text-center">Disponibles</th>
                                 <th className="px-3 py-2 font-medium text-center">Cliente elige</th>
                                 {(ajuste || data.campania) && <th className="px-3 py-2 font-medium text-center">{data.campania ? 'Vendidos' : 'Reservados'}</th>}
@@ -273,15 +299,14 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
                               </tr>
                             </thead>
                             <tbody>
-                              {data.circuitos.map((c, i) => {
+                              {data.circuitos.map((c) => {
                                 const falta = c.disponibles < c.cantidad;
                                 const cambio = c.cantidad !== c.cantidad_propuesta;
                                 return (
                                   <tr key={c.id} className={`border-t ${isDark ? 'border-zinc-800' : 'border-gray-100'}`}>
-                                    <td className="px-3 py-2 font-semibold whitespace-nowrap">C{i + 1}</td>
                                     <td className="px-3 py-2">
                                       <div>{c.etiqueta}</div>
-                                      <div className={`text-xs ${muted}`}>{[c.articulo, c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, c.zona && `zona por mapa (${c.zona.pines.length} ${c.zona.pines.length === 1 ? 'pin' : 'pines'})`].filter(Boolean).join(' · ')}</div>
+                                      <div className={`text-xs ${muted}`}>{[c.articulo && mostrarOperacion(c.articulo), c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`, c.zona && `zona por mapa (${c.zona.pines.length} ${c.zona.pines.length === 1 ? 'pin' : 'pines'})`].filter(Boolean).join(' · ')}</div>
                                       {c.fuera_zona > 0 && <div className="text-[11px] text-orange-600">{c.fuera_zona} elegida(s) fuera de zona · se conservan</div>}
                                     </td>
                                     <td className="px-3 py-2 text-center whitespace-nowrap">
@@ -381,7 +406,7 @@ function CircuitoCard({ c, propuestaId, recibida, cerrada, isDark, onHecho, onEr
         <div className="min-w-0">
           <p className="font-medium">{c.etiqueta}</p>
           <p className={`text-xs ${muted}`}>
-            {[c.articulo, c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}
+            {[c.articulo && mostrarOperacion(c.articulo), c.tipo, `${fechaCorta(c.inicio_periodo)} – ${fechaCorta(c.fin_periodo)}`].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">

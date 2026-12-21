@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GoogleMap, Marker, useLoadScript } from '@react-google-maps/api';
-import { Check, MapPin, Search, Sparkles } from 'lucide-react';
+import { Check, MapPin, Radio, Search } from 'lucide-react';
 import { GOOGLE_MAPS_LOADER_OPTIONS } from '../config/googleMaps';
 import {
   disponiblesDeCircuito,
@@ -10,14 +10,15 @@ import {
   type PiezaLibre,
 } from '../services/tarifaInventario.service';
 
-export type ModoSeleccion = 'auto' | 'mapa';
+/** disponibilidad = el circuito se crea sin caras y el cliente elige; mapa = selección interna. */
+export type ModoSeleccion = 'disponibilidad' | 'mapa';
 
 interface Props {
   /** Circuito capturado; null si aún faltan formato o fechas. */
   circuito: CircuitoParaDisponibilidad | null;
   modo: ModoSeleccion;
   onModo: (modo: ModoSeleccion) => void;
-  /** Caras pedidas (solo modo auto). */
+  /** Caras pedidas. */
   caras: number;
   descuento: number;
   seleccion: number[];
@@ -26,6 +27,8 @@ interface Props {
   isDark: boolean;
   /** Caras ya apartadas por otros circuitos de la misma propuesta (mismas fechas). */
   excluir?: number[];
+  /** Editando un circuito ya guardado: solo se elige el modo (sin mapa). */
+  soloModo?: boolean;
 }
 
 /** Un sitio = un punto en el mapa (las caras A/B de un muro comparten coordenadas). */
@@ -102,17 +105,17 @@ const etiquetaCara = (p: PiezaLibre, sitio: Sitio) => {
 };
 
 /**
- * Switch de disponibilidad al crear un circuito:
- *  - Autoseleccionar: se apartan las primeras caras libres que cumplen el circuito
- *    (si pides 10 y solo hay 1, se aparta 1).
- *  - Elegir en el mapa: lista de sitios + mapa; tú eliges cuáles.
+ * Switch de disponibilidad del circuito:
+ *  - Disponibilidad para el cliente: el circuito se crea sin caras ni tarifa
+ *    (solo la cantidad) y queda encendido en la herramienta de disponibilidad.
+ *  - Elegir en el mapa: selección interna; tú eliges las caras.
  */
-export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, descuento, seleccion, onSeleccion, isDark, excluir = [] }: Props) {
+export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, descuento, seleccion, onSeleccion, isDark, excluir = [], soloModo = false }: Props) {
   const clave = circuito ? JSON.stringify(circuito) : '';
   const { data: libresTodas = [], isFetching } = useQuery({
     queryKey: ['disponibles-circuito', clave],
     queryFn: () => disponiblesDeCircuito(circuito!),
-    enabled: !!circuito,
+    enabled: !!circuito && !soloModo,
     staleTime: 30_000,
   });
   const claveExcluir = excluir.join(',');
@@ -121,18 +124,6 @@ export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, des
     return libresTodas.filter((p) => !fuera.has(p.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libresTodas, claveExcluir]);
-
-  // Autoselección: las primeras N libres. Se avisa hacia arriba solo si cambia.
-  const onSeleccionRef = useRef(onSeleccion);
-  useEffect(() => { onSeleccionRef.current = onSeleccion; });
-  const autoIds = useMemo(() => libres.slice(0, Math.max(0, caras)).map((p) => p.id), [libres, caras]);
-  const autoKey = autoIds.join(',');
-  useEffect(() => {
-    if (modo !== 'auto' || !circuito) return;
-    if (autoKey === seleccion.join(',')) return;
-    onSeleccionRef.current(autoIds, libres.filter((p) => autoIds.includes(p.id)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modo, autoKey, clave]);
 
   const seleccionadas = useMemo(() => libres.filter((p) => seleccion.includes(p.id)), [libres, seleccion]);
   const { bruto, neto } = importeConDescuento(seleccionadas.map((p) => Number(p.tarifa_publica) || 0), descuento);
@@ -149,27 +140,23 @@ export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, des
     <div>
       <label className={`text-xs ${tenue}`}>Disponibilidad</label>
       <div className={`mt-1 flex gap-1 p-1 rounded-lg border ${isDark ? 'bg-zinc-900 border-zinc-700' : 'bg-gray-50 border-gray-200'}`} role="radiogroup" aria-label="Cómo se eligen las caras">
-        <button type="button" role="radio" aria-checked={modo === 'auto'} className={boton(modo === 'auto')} onClick={() => onModo('auto')}>
-          <Sparkles className="h-3.5 w-3.5" /> Autoseleccionar
+        <button type="button" role="radio" aria-checked={modo === 'disponibilidad'} className={boton(modo === 'disponibilidad')} onClick={() => onModo('disponibilidad')}>
+          <Radio className="h-3.5 w-3.5" /> Disponibilidad para el cliente
         </button>
         <button type="button" role="radio" aria-checked={modo === 'mapa'} className={boton(modo === 'mapa')} onClick={() => onModo('mapa')}>
           <MapPin className="h-3.5 w-3.5" /> Elegir en el mapa
         </button>
       </div>
 
-      {!circuito ? (
-        <p className={`text-[11px] mt-1.5 ${tenue}`}>Elige formato y fechas para ver qué caras están libres.</p>
-      ) : modo === 'auto' ? (
+      {modo === 'disponibilidad' ? (
         <p className={`text-[11px] mt-1.5 ${tenue}`}>
-          {isFetching && libres.length === 0
-            ? 'Buscando caras libres…'
-            : <>
-                {libres.length} {libres.length === 1 ? 'cara libre' : 'caras libres'} en el periodo.{' '}
-                {caras > libres.length && caras > 0
-                  ? <span className="text-amber-400">Pediste {caras}; se apartan las {libres.length} que hay.</span>
-                  : caras > 0 ? <>Se apartan {Math.min(caras, libres.length)}.</> : 'Escribe cuántas caras quieres.'}
-              </>}
+          El circuito {soloModo ? 'queda' : 'se crea'} sin caras ni tarifa, solo con la cantidad{caras > 0 ? ` (${caras})` : ''}, y con la disponibilidad encendida: el cliente elige sus caras desde el enlace de disponibilidad.
+          {!soloModo && circuito && !(isFetching && libres.length === 0) && <> Hoy hay {libres.length} {libres.length === 1 ? 'cara libre' : 'caras libres'} en el periodo.</>}
         </p>
+      ) : soloModo ? (
+        <p className={`text-[11px] mt-1.5 ${tenue}`}>Selección interna: las caras las reservas tú con "Asignar inventario". Lo ya reservado se queda.</p>
+      ) : !circuito ? (
+        <p className={`text-[11px] mt-1.5 ${tenue}`}>Elige formato y fechas para ver qué caras están libres.</p>
       ) : (
         <SelectorMapa
           libres={libres}
@@ -180,7 +167,7 @@ export function SeleccionInventarioCircuito({ circuito, modo, onModo, caras, des
         />
       )}
 
-      {circuito && seleccionadas.length > 0 && (
+      {circuito && modo === 'mapa' && !soloModo && seleccionadas.length > 0 && (
         <div className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${isDark ? 'border-purple-500/25 bg-purple-500/[0.06]' : 'border-purple-200 bg-purple-50/60'}`}>
           <div className="flex flex-wrap gap-1">
             {seleccionadas.map((p) => (

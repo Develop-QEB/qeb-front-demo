@@ -490,6 +490,8 @@ export const propuestasService = {
 export interface CaraUpdateData {
   /** Demo: caras elegidas en Disponibilidad al agregar el circuito (se reservan). */
   inventario_ids?: number[];
+  /** Switch por circuito: true = sin caras, el cliente elige. */
+  disponibilidad?: boolean;
   /** Demo: cómo se cobra el circuito ('inventario' | 'articulo'). */
   modo_tarifa?: string | null;
   /** Zona por mapa (pines y radios), JSON. null = por campos. */

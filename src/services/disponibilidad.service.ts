@@ -90,7 +90,22 @@ export interface PanelDisponibilidad {
   /** Campaña viva (ya pasó a ventas): la disponibilidad sigue abierta y lo que elija el cliente entra como vendido. */
   campania: { id: number; nombre: string; status: string } | null;
   circuitos: CircuitoPanel[];
+  /** Todos los circuitos con su switch de disponibilidad (encendido = el cliente elige). */
+  circuitos_todos: CircuitoSwitch[];
   chat: ChatMensaje[];
+}
+
+export interface CircuitoSwitch {
+  id: number;
+  etiqueta: string;
+  articulo: string | null;
+  formato: string | null;
+  tipo: string | null;
+  inicio_periodo: string;
+  fin_periodo: string;
+  cantidad: number;
+  reservados: number;
+  disponibilidad: boolean;
 }
 
 export interface AlternativaSustitucion {
@@ -129,6 +144,11 @@ export const disponibilidadService = {
   async updateConfig(propuestaId: number, body: Partial<{ activo: boolean; piezas: PiezaEnlace[]; datos: DatoVisible[]; origen: 'cotizacion' | 'directo' }>) {
     const r = await api.put(`/propuestas/${propuestaId}/disponibilidad`, body);
     return r.data.data as DisponibilidadConfig;
+  },
+  /** Switch por circuito. */
+  async updateCircuitos(propuestaId: number, ids: number[], activo: boolean) {
+    const r = await api.put(`/propuestas/${propuestaId}/disponibilidad/circuitos`, { ids, activo });
+    return r.data.data as DisponibilidadConfig | null;
   },
   async enviar(propuestaId: number): Promise<{ token: string; estado: EstadoDisponibilidad }> {
     const r = await api.post(`/propuestas/${propuestaId}/disponibilidad/enviar`);

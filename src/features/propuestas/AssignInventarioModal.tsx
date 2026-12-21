@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { SeleccionInventarioCircuito, type ModoSeleccion } from '../../components/SeleccionInventarioCircuito';
+import { disponibilidadService } from '../../services/disponibilidad.service';
 import { ZonaCircuitoEditor } from '../circuitos/ZonaCircuitoEditor';
 import { esZonaMapa, filtrarPorZona, parseZona, zonaIncompleta, zonaParaGuardar } from '../circuitos/zonaMapa';
 import { audienciaService } from '../../services/audiencia.service';
@@ -115,6 +116,8 @@ interface CaraItem {
   tarifa_publica: number;
   /** Demo: 'inventario' | 'articulo' | null (tarifa manual). */
   modo_tarifa?: string | null;
+  /** Switch por circuito: el cliente elige sus caras desde la disponibilidad. */
+  disponibilidad?: boolean;
   inicio_periodo: string;
   fin_periodo: string;
   // Horario diario (solo circuitos DIGITALES en periodo mensual): franja "HH:MM"
@@ -1008,10 +1011,10 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
   }, [newCara.articulo, newCara.articuloBf]);
 
   const [showAddCaraForm, setShowAddCaraForm] = useState(false);
-  // Demo: disponibilidad del circuito NUEVO (Autoseleccionar / Elegir en el mapa),
-  // igual que al crear la propuesta. Las caras elegidas se reservan al agregarlo.
-  const [dispNueva, setDispNueva] = useState<{ modo: ModoSeleccion; ids: number[] }>({ modo: 'auto', ids: [] });
-  useEffect(() => { if (!showAddCaraForm) setDispNueva({ modo: 'auto', ids: [] }); }, [showAddCaraForm]);
+  // Switch por circuito (igual que al crear la propuesta): Disponibilidad para el
+  // cliente (sin caras) o Elegir en el mapa (se reservan las caras elegidas).
+  const [dispNueva, setDispNueva] = useState<{ modo: ModoSeleccion; ids: number[] }>({ modo: 'disponibilidad', ids: [] });
+  useEffect(() => { if (!showAddCaraForm) setDispNueva({ modo: 'disponibilidad', ids: [] }); }, [showAddCaraForm]);
   // Modo masivo: ON = aplica al rango catorcena_inicio..catorcena_fin (crear N o editar la serie)
   const [modoMasivoP, setModoMasivoP] = useState(false);
   const caraFormRef = useRef<HTMLDivElement>(null);
@@ -1739,6 +1742,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
             costo: Number(cara.costo) || 0,
             tarifa_publica: tarifaBd,
             modo_tarifa: (cara as { modo_tarifa?: string | null }).modo_tarifa ?? null,
+            disponibilidad: !!(cara as { disponibilidad?: boolean }).disponibilidad,
             // Truncar a YYYY-MM-DD para que <input type="date"> autocomplete al editar
             inicio_periodo: String(cara.inicio_periodo || '').slice(0, 10),
             fin_periodo: String(cara.fin_periodo || '').slice(0, 10),
@@ -2756,6 +2760,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
       : null;
 
     setEditingCaraId(cara.localId);
+    setDispNueva({ modo: cara.disponibilidad ? 'disponibilidad' : 'mapa', ids: [] });
     // (El artículo se muestra directo de newCara.articulo con articuloDesdeCodigo.)
 
     // Calculate caras en renta.
@@ -3404,6 +3409,15 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
             }
           }
         }
+        // Switch por circuito: se guarda en el momento (no espera al Guardar general).
+        {
+          const dispEdit = dispNueva.modo === 'disponibilidad';
+          if (caraToEdit?.id && dispEdit !== !!caraToEdit.disponibilidad) {
+            await disponibilidadService.updateCircuitos(propuesta.id, [caraToEdit.id], dispEdit);
+            setCaras(prev => prev.map(c => c.id === caraToEdit.id ? { ...c, disponibilidad: dispEdit } : c));
+            queryClient.invalidateQueries({ queryKey: ['propuestas-disponibilidad-activas'] });
+          }
+        }
         setEditingCaraId(null);
         setTimeout(() => caraTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
       } else {
@@ -3447,14 +3461,16 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
 
         // Create RT cara after BF (so backend auth lookup finds BF pair)
         // Disponibilidad elegida (Autoseleccionar / mapa): el back reserva esas caras.
-        const idsDisp = !editingCaraId && !forcedPeriod && dispNueva.ids.length > 0 ? dispNueva.ids : null;
-        const createdCara = await propuestasService.createCara(propuesta.id, idsDisp ? { ...caraData, inventario_ids: idsDisp } : caraData);
+        const idsDisp = !editingCaraId && !forcedPeriod && dispNueva.modo === 'mapa' && dispNueva.ids.length > 0 ? dispNueva.ids : null;
+        const conDisp = !editingCaraId && dispNueva.modo === 'disponibilidad';
+        const createdCara = await propuestasService.createCara(propuesta.id, { ...caraData, ...(idsDisp ? { inventario_ids: idsDisp } : {}), ...(conDisp ? { disponibilidad: true } : {}) });
         if (idsDisp) queryClient.invalidateQueries({ queryKey: ['propuesta-reservas-modal', propuesta.id] });
         const newCaraItem: CaraItem = {
           ...newCara,
           ...(idsDisp ? { caras: Number(createdCara.caras) || 0, caras_flujo: Number(createdCara.caras) || 0, caras_contraflujo: 0 } : {}),
           id: createdCara.id,
           localId: `cara-${createdCara.id}`,
+          disponibilidad: !!(createdCara as { disponibilidad?: boolean }).disponibilidad,
           bonificacion: usePairMode ? 0 : newCara.bonificacion,
           costo: costoCalculado,
           // Sobrescribir periodos con los del forcedPeriod (si aplica) para que el UI agrupe correcto
@@ -9765,7 +9781,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     </div>
 
                     {/* Disponibilidad (circuito nuevo): igual que al crear la propuesta */}
-                    {!editingCaraId && (
+                    {(
                       <div className="mt-3 mb-2">
                         <SeleccionInventarioCircuito
                           circuito={(() => {
@@ -9803,6 +9819,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                             if (dispNueva.modo === 'mapa') setNewCara(prev => ({ ...prev, caras: ids.length, caras_flujo: ids.length, caras_contraflujo: 0 }));
                           }}
                           isDark={isDark}
+                          soloModo={!!editingCaraId}
                         />
                       </div>
                     )}
