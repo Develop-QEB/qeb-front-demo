@@ -1498,6 +1498,19 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     // (esUDC) O por el propio artículo (CT-BLOQA-AICM-CDMX, etc.), así tampoco se exige.
     const esCircuitoNew = newCara.articulo ? !!parseCircuitoDigital(newCara.articulo.ItemCode) : false;
     const esArtUDCNew = newCara.articulo ? esArticuloUDC(newCara.articulo.ItemCode, newCara.articulo.ItemName) : false;
+    // Campos obligatorios: se avisa cuál falta en vez de no hacer nada.
+    {
+      const faltan: string[] = [];
+      if (!newCara.articulo) faltan.push('Operación');
+      if (!newCara.estado) faltan.push('Plaza');
+      if (!newCara.formato) faltan.push('Formato');
+      if (!newCara.tipo) faltan.push('Tipo');
+      if (tipoPeriodo === 'mensual' && (!newCara.periodo || !newCara.periodoInicioCustom || !newCara.periodoFinCustom)) faltan.push('Mes, fecha de inicio y fecha de fin');
+      if (faltan.length) {
+        alert(`Falta llenar: ${faltan.join(', ')}. Los campos con * son obligatorios.`);
+        return;
+      }
+    }
     if (!newCara.articulo || !newCara.estado || !newCara.formato || !newCara.tipo) return;
     // Demo: NSE opcional (el inventario SANKOFA casi no trae NSE).
     if (zonaIncompleta(newCara.zonaMapa)) {
@@ -3750,7 +3763,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 <div className="mb-4">
                   <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'} flex items-center gap-1 mb-1`}>
                     <Package className="h-3 w-3" />
-                    Operación
+                    Operación<span className="text-red-400 ml-0.5" title="Obligatorio">*</span>
                   </label>
                   <ArticuloManualInput
                     value={newCara.articulo}
@@ -3828,7 +3841,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                   {/* Plaza (UI); internally seleciona estado+ciudades */}
                   <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Plaza</label>
+                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Plaza<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                     <select
                       value={newCara.plaza || newCara.estado}
                       onChange={(e) => {
@@ -3891,7 +3904,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   {/* Formato */}
                   <div>
                     <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                      Formato {newCara.formato && <span className="text-purple-400">({newCara.formato.split(',').filter(Boolean).length})</span>}
+                      Formato<span className="text-red-400 ml-0.5" title="Obligatorio">*</span> {newCara.formato && <span className="text-purple-400">({newCara.formato.split(',').filter(Boolean).length})</span>}
                     </label>
                     {(() => {
                       // Multi-select de formatos (igual que en propuestas/campañas) para que
@@ -3925,7 +3938,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   {/* Tipo (Tradicional / Digital). Demo: el artículo es manual, así
                       que el tipo se elige siempre a mano (alta y edición). */}
                   <div>
-                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tipo</label>
+                    <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Tipo<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                     <select
                       value={esUDC && !newCaraEsGranFormato ? 'Digital' : newCara.tipo}
                       onChange={(e) => !(esUDC && !newCaraEsGranFormato) && setNewCara({ ...newCara, tipo: e.target.value as 'Tradicional' | 'Digital' | '' })}
@@ -3963,7 +3976,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   {tipoPeriodo === 'mensual' ? (
                     <>
                       <div>
-                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Mes</label>
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Mes<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                         <select
                           value={newCara.periodo}
                           onChange={(e) => {
@@ -3983,7 +3996,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                         </select>
                       </div>
                       <div>
-                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Fecha Inicio</label>
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Fecha Inicio<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                         <input
                           type="date"
                           value={newCara.periodoInicioCustom}
@@ -4002,7 +4015,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                         )}
                       </div>
                       <div>
-                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Fecha Fin</label>
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>Fecha Fin<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                         <input
                           type="date"
                           value={newCara.periodoFinCustom}
@@ -4071,7 +4084,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
                   {/* Renta */}
                   <div>
                     <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                      {newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo?.ItemCode) ? 'Servicios' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo?.ItemCode || '') ? 'Producción activación' : 'Caras'}
+                      {newCara.articulo?.ItemCode?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo?.ItemCode) ? 'Servicios' : newCara.articulo?.ItemCode?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo?.ItemCode || '') ? 'Producción activación' : 'Caras'}<span className="text-red-400 ml-0.5" title="Obligatorio">*</span>
                     </label>
                     <input
                       type="number"

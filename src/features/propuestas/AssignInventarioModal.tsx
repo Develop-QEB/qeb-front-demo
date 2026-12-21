@@ -2856,6 +2856,20 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
   // CREATE: still persists to DB immediately (needs ID for reservas)
   // forcedPeriod permite sobrescribir catorcena/anio/fechas para iteración masiva
   const handleSaveCara = async (forcedPeriod?: { catorcena: number; anio: number; inicio_periodo: string; fin_periodo: string }) => {
+    // Campos obligatorios: se avisa cuál falta en vez de un error genérico.
+    {
+      const faltan: string[] = [];
+      if (!String(newCara.articulo || '').trim()) faltan.push('Operación');
+      if (!forcedPeriod && (!newCara.inicio_periodo || !newCara.fin_periodo)) faltan.push('Fecha de inicio y fecha de fin');
+      if (!newCara.estados) faltan.push('Plaza');
+      if (!newCara.formato) faltan.push('Formato');
+      if (!newCara.tipo) faltan.push('Tipo');
+      if (!editingCaraId && dispNueva.modo === 'disponibilidad' && (Number(newCara.caras) || 0) + (Number(newCara.bonificacion) || 0) <= 0) faltan.push('Caras en Renta');
+      if (faltan.length) {
+        alert(`Falta llenar: ${faltan.join(', ')}. Los campos con * son obligatorios.`);
+        return;
+      }
+    }
     if (!newCara.formato || !newCara.estados) {
       alert('Por favor completa al menos el formato y estado');
       return;
@@ -9175,7 +9189,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     {/* Artículo (captura manual: operación + clave). Mismo permiso que
                         antes: en edición solo se cambia si canEditArticuloOnEdit. */}
                     <div className="mb-4">
-                      <label className={`text-xs mb-1 block ${(editingCaraId && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Operación</label>
+                      <label className={`text-xs mb-1 block ${(editingCaraId && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Operación<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                       <ArticuloManualInput
                         value={articuloDesdeCodigo(newCara.articulo)}
                         isDark={isDark}
@@ -9276,7 +9290,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                               </select>
                             </div>
                             <div>
-                              <label className={`text-[10px] ${isDark ? 'text-zinc-600' : 'text-gray-400'} block mb-1`}>Fecha Inicio</label>
+                              <label className={`text-[10px] ${isDark ? 'text-zinc-600' : 'text-gray-400'} block mb-1`}>Fecha Inicio<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                               <input
                                 type="date"
                                 value={newCara.inicio_periodo || ''}
@@ -9325,7 +9339,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                               )}
                             </div>
                             <div>
-                              <label className={`text-[10px] ${isDark ? 'text-zinc-600' : 'text-gray-400'} block mb-1`}>Fecha Fin</label>
+                              <label className={`text-[10px] ${isDark ? 'text-zinc-600' : 'text-gray-400'} block mb-1`}>Fecha Fin<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                               <input
                                 type="date"
                                 value={newCara.fin_periodo || ''}
@@ -9534,7 +9548,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
-                        <label title={editingCaraHasReservas ? 'Bloqueado: el circuito tiene inventario reservado' : undefined} className={`text-xs ${(!editingCaraHasReservas && caraFiltersLocked) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Plazas {editingCaraHasReservas ? <span className="text-amber-400 text-[10px]">(bloqueado)</span> : newCara.estados && !caraFiltersLocked && <span className="text-purple-400">({newCara.estados.split(',').filter(Boolean).length})</span>}</label>
+                        <label title={editingCaraHasReservas ? 'Bloqueado: el circuito tiene inventario reservado' : undefined} className={`text-xs ${(!editingCaraHasReservas && caraFiltersLocked) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}>Plazas<span className="text-red-400 ml-0.5" title="Obligatorio">*</span> {editingCaraHasReservas ? <span className="text-amber-400 text-[10px]">(bloqueado)</span> : newCara.estados && !caraFiltersLocked && <span className="text-purple-400">({newCara.estados.split(',').filter(Boolean).length})</span>}</label>
                         {canEditResumen && !caraFiltersLocked ? (
                           <MultiSelectDropdown
                             options={(() => {
@@ -9628,7 +9642,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                             : undefined}
                           className={`text-xs ${(!editingCaraHasReservas && formatoLocked) ? 'text-zinc-800' : `${isDark ? 'text-zinc-500' : 'text-gray-400'}`}`}
                         >
-                          Formatos {editingCaraHasReservas
+                          Formatos<span className="text-red-400 ml-0.5" title="Obligatorio">*</span> {editingCaraHasReservas
                             ? <span className="text-amber-400 text-[10px]">{formatoLocked ? '(bloqueado)' : '(con inventario reservado)'}</span>
                             : newCara.formato && !formatoLocked && <span className="text-purple-400">({newCara.formato.split(',').filter(Boolean).length})</span>}
                         </label>
@@ -9648,7 +9662,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                       <div className="space-y-1">
                         {/* Tipo (Tradicional / Digital). Demo: el artículo es manual y ya no
                             determina el tipo, así que se elige a mano (alta y edición). */}
-                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Tipo</label>
+                        <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>Tipo<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                         <select
                           value={newCara.tipo}
                           onChange={(e) => canEditResumen && setNewCara({ ...newCara, tipo: e.target.value })}
@@ -9664,7 +9678,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-400'}`}>
-                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : isEspecialArticle((newCara.articulo || '').toUpperCase()) ? 'Producción activación' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
+                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : isEspecialArticle((newCara.articulo || '').toUpperCase()) ? 'Producción activación' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}<span className="text-red-400 ml-0.5" title="Obligatorio">*</span>
                         </label>
                         <input
                           type="number"

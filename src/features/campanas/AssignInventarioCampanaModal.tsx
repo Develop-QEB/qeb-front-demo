@@ -3025,6 +3025,20 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
   // EDIT: only updates local state + tracks in modifiedCaras (bulk save later)
   // CREATE: still persists to DB immediately (needs ID for reservas)
   const handleSaveCara = async (forcedPeriod?: { catorcena: number; anio: number; inicio_periodo: string; fin_periodo: string }) => {
+    // Campos obligatorios: se avisa cuál falta en vez de un error genérico.
+    {
+      const faltan: string[] = [];
+      if (!String(newCara.articulo || '').trim()) faltan.push('Operación');
+      if (!forcedPeriod && (!newCara.inicio_periodo || !newCara.fin_periodo)) faltan.push('Fecha de inicio y fecha de fin');
+      if (!newCara.estados) faltan.push('Plaza');
+      if (!newCara.formato) faltan.push('Formato');
+      if (!newCara.tipo) faltan.push('Tipo');
+      if (!editingCaraId && dispNueva.modo === 'disponibilidad' && (Number(newCara.caras) || 0) + (Number(newCara.bonificacion) || 0) <= 0) faltan.push('Caras en Renta');
+      if (faltan.length) {
+        alert(`Falta llenar: ${faltan.join(', ')}. Los campos con * son obligatorios.`);
+        return;
+      }
+    }
     // Bloqueo: con autorización de dirección pendiente no se pueden AGREGAR
     // circuitos nuevos (editar uno existente sí, por eso el !editingCaraId).
     if (hasSavedPendingAuth && !editingCaraId) {
@@ -9221,7 +9235,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         "PREFIJO-CLAVE" en newCara.articulo. Plaza/formato/tipo ya no se
                         autollenan desde la operación: se capturan a mano abajo. */}
                     <div className="mb-4">
-                      <label className={`text-xs mb-1 block ${((editingCaraHasReservas || editingCaraId) && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : 'text-zinc-500'}`}>Operación</label>
+                      <label className={`text-xs mb-1 block ${((editingCaraHasReservas || editingCaraId) && !permissions.canEditArticuloOnEdit) ? 'text-zinc-800' : 'text-zinc-500'}`}>Operación<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                       <ArticuloManualInput
                         value={articuloDesdeCodigo(newCara.articulo)}
                         isDark={isDark}
@@ -9321,7 +9335,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                               </select>
                             </div>
                             <div>
-                              <label className="text-[10px] text-zinc-600 block mb-1">Fecha Inicio</label>
+                              <label className="text-[10px] text-zinc-600 block mb-1">Fecha Inicio<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                               <input
                                 type="date"
                                 value={newCara.inicio_periodo || ''}
@@ -9370,7 +9384,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                               )}
                             </div>
                             <div>
-                              <label className="text-[10px] text-zinc-600 block mb-1">Fecha Fin</label>
+                              <label className="text-[10px] text-zinc-600 block mb-1">Fecha Fin<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                               <input
                                 type="date"
                                 value={newCara.fin_periodo || ''}
@@ -9498,7 +9512,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
-                        <label title={editingCaraGrupoConReservas ? 'Bloqueado: el circuito tiene inventario reservado' : undefined} className={`text-xs ${(!editingCaraGrupoConReservas && caraFiltersLocked) ? 'text-zinc-800' : 'text-zinc-500'}`}>Plazas {editingCaraGrupoConReservas ? <span className="text-amber-400 text-[10px]">(bloqueado)</span> : newCara.estados && !caraFiltersLocked && <span className="text-purple-400">({newCara.estados.split(',').filter(Boolean).length})</span>}</label>
+                        <label title={editingCaraGrupoConReservas ? 'Bloqueado: el circuito tiene inventario reservado' : undefined} className={`text-xs ${(!editingCaraGrupoConReservas && caraFiltersLocked) ? 'text-zinc-800' : 'text-zinc-500'}`}>Plazas<span className="text-red-400 ml-0.5" title="Obligatorio">*</span> {editingCaraGrupoConReservas ? <span className="text-amber-400 text-[10px]">(bloqueado)</span> : newCara.estados && !caraFiltersLocked && <span className="text-purple-400">({newCara.estados.split(',').filter(Boolean).length})</span>}</label>
                         {canEditResumen && !caraFiltersLocked ? (
                           <MultiSelectDropdown
                             options={(() => {
@@ -9596,7 +9610,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             : undefined}
                           className={`text-xs ${(!editingCaraGrupoConReservas && formatoLocked) ? 'text-zinc-800' : 'text-zinc-500'}`}
                         >
-                          Formatos {editingCaraGrupoConReservas
+                          Formatos<span className="text-red-400 ml-0.5" title="Obligatorio">*</span> {editingCaraGrupoConReservas
                             ? <span className="text-amber-400 text-[10px]">{formatoLocked ? '(bloqueado)' : '(con inventario reservado)'}</span>
                             : newCara.formato && !formatoLocked && <span className="text-purple-400">({newCara.formato.split(',').filter(Boolean).length})</span>}
                         </label>
@@ -9618,7 +9632,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                             catálogo del que derivarlo), así que el tipo se elige a mano en alta
                             y edición. Solo lo bloquea no poder editar el resumen, igual que
                             plazas/ciudades/formatos. */}
-                        <label className="text-xs text-zinc-500">Tipo</label>
+                        <label className="text-xs text-zinc-500">Tipo<span className="text-red-400 ml-0.5" title="Obligatorio">*</span></label>
                         <select
                           value={newCara.tipo}
                           onChange={(e) => canEditResumen && setNewCara({ ...newCara, tipo: e.target.value })}
@@ -9634,7 +9648,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                       <div className="space-y-1">
                         <label className={`text-xs ${isDark ? 'text-zinc-500' : 'text-gray-500'}`}>
-                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo || '') ? 'Producción activación' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}
+                          {newCara.articulo?.toUpperCase().startsWith('CT') ? 'Caras en Cortesía' : newCara.articulo?.toUpperCase().startsWith('IM') ? 'Impresiones' : isServicioCFArticle(newCara.articulo) ? 'Servicios' : newCara.articulo?.toUpperCase().startsWith('IN') ? 'Intercambio' : isEspecialArticle(newCara.articulo || '') ? 'Producción activación' : (newCara.formato || '').toUpperCase().includes('PUENTE PEATONAL') ? 'Puentes en Renta' : 'Caras en Renta'}<span className="text-red-400 ml-0.5" title="Obligatorio">*</span>
                         </label>
                         <input
                           type="number"
