@@ -763,7 +763,7 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
   const isDark = useThemeStore((s) => s.theme) === 'dark';
   const isEditMode = !!editSolicitudId; // <-- MODO EDITAR si tiene ID
   const esDisponibilidad = modo === 'disponibilidad' && !isEditMode;
-  useModalTracker(isEditMode ? 'Editar Solicitud' : 'Nueva Solicitud', isOpen);
+  useModalTracker(isEditMode ? 'Editar Propuesta' : 'Nueva Propuesta', isOpen);
 
   // Mini-modal Nueva Nota Dirección: se abre al Guardar cambios en edición
   // cuando la edición genera autorización pendiente. La nota es obligatoria.

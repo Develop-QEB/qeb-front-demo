@@ -6,9 +6,9 @@
  * Valor: descripción en texto plano de lo que el usuario está viendo,
  *        sus campos, botones y cómo funciona cada uno.
  *
- * Versión demo: clientes de alta manual con ID Cliente, artículos de captura
- * manual (Operación + Clave), periodos por fechas libres y sin autorizaciones
- * de Dirección.
+ * Versión demo: clientes de alta manual con ID Cliente, operación de captura
+ * manual (tipo + clave), periodos por fechas libres, sin autorizaciones de
+ * Dirección y sin módulo de Solicitudes (el flujo es Propuesta > Campaña).
  */
 
 export const SCREEN_CONTEXTS: Record<string, string> = {
@@ -27,35 +27,47 @@ Elementos visibles:
 - Actualización en tiempo real por WebSocket.
 Nota: el dashboard es de solo lectura, no tiene acciones de edición ni creación.`,
 
-  // ─────────────────────────── SOLICITUDES ───────────────────────────
-  'Solicitudes': `El usuario está en el módulo de Solicitudes, primera etapa del flujo comercial.
-Columnas de tabla: ID (morado), Fecha, Cliente (razón social + ID Cliente), Campaña, Marca, Presupuesto (verde MXN), Inicio, Fin (fechas del periodo), Asignado, Status y acciones. Arriba hay una tarjeta resumen 'Pendientes / Ajustar'.
-VISTAS DISPONIBLES: selector compacto 'Vista Tabla' / 'Tablero' junto al botón Filtros (en pantallas chicas solo se ven los iconos). La estrella a su derecha FIJA la vista actual: el módulo abrirá siempre en ella para ese usuario (se guarda en localStorage del navegador; clic de nuevo para quitarla).
-TABLERO: una columna por estatus (Pendiente, Ajustar, Aprobada, Atendida; Rechazada no tiene columna porque el listado la oculta por default). Cada tarjeta trae ID, cliente, campaña/marca, fecha de creación, periodo (rango de fechas), presupuesto, asesor, creador, formatos, el badge de estatus y la FECHA DE ÚLTIMA EDICIÓN. NO hay drag & drop. Clic en la tarjeta abre el mismo modal de detalle que el ojo de la tabla; el badge abre el modal de estatus. Al pie de cada tarjeta hay una fila de iconos de acción (Ver, Editar, Atender, Estatus, Rechazar): es EXACTAMENTE el mismo componente que la columna de acciones de la tabla, con los mismos permisos y candados. Una solicitud 'Atendida' ya se mandó a Propuestas y aquí no se edita, no cambia de estatus ni se rechaza (botones deshabilitados, modal en solo lectura).
-FILTROS: búsqueda, filtros avanzados combinables (AND), chip Status, filtro de Historial (cambios de estatus o creación por fecha) y Agrupar (estatus, marca, asignado, cliente, asesor, creador). No hay filtro por tipo de periodo: todo se maneja por fechas.
-MENÚ 'ORDENAR' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja), 'Presupuesto' (Alto / Bajo) y 'Último cambio' (Nueva / Vieja; default del tablero; dentro se elige qué cambios cuentan). Creación y presupuesto viajan al backend, así que la tabla sigue paginando; 'Último cambio' ordena en cliente con todo el universo. Además el chip 'Solo incompletos' = solicitudes SIN circuitos cargados.
-VISTAS GUARDADAS (botón 'Vistas' junto a 'Filtros', disponible en Tabla y Tablero): una vista guarda con nombre TODO lo configurado: filtros de la barra (estatus, historial, agrupación, filtros avanzados, búsqueda), orden, 'Solo incompletos' y columnas del tablero. Se aplican con un clic (dejan la barra exactamente así), se renombran, actualizan y borran. Una puede marcarse como FIJA (estrella): se aplica sola al entrar al módulo; solo una fija por módulo. Por usuario en localStorage del navegador.
-OJO: la fecha de última edición depende de la columna solicitud.updated_at. Si el ambiente todavía no la tiene, las tarjetas muestran '—' y 'Último cambio' no reordena.
-Estatus de la solicitud:
-- Pendiente: recién creada, esperando revisión.
-- Ajustar: se regresó para corregir datos.
-- Aprobada: lista para atenderse (convertirse en propuesta).
-- Atendida: ya se convirtió en propuesta.
-- Rechazada: no procede (se oculta del listado por default).
-Botones de acción por fila:
-- Ver (ojo, morado): siempre disponible.
-- Editar (lápiz): deshabilitado si la solicitud está Aprobada o Atendida.
-- Atender (play, fucsia): convierte la solicitud en propuesta. Solo habilitado cuando está Aprobada.
-- Estatus (burbuja): abre el modal 'Estado y Comentarios'.
-- Rechazar (bote rojo): NO borra la solicitud; la cambia a Rechazada y libera sus reservas. No disponible si está Aprobada o Atendida.
-Herramientas: búsqueda, filtros avanzados, exportar CSV, botón 'Nueva Solicitud' (degradado morado-rosa).
-Flujo: el asesor crea la solicitud (Pendiente) > se revisa (Ajustar / Aprobada / Rechazada) > una solicitud Aprobada se Atiende y genera la Propuesta (la solicitud queda Atendida). La aprobación final del trato se da en la propuesta.`,
+  // ─────────────────────────── PROPUESTAS ───────────────────────────
+  // (Ya no hay módulo de Solicitudes ni de Cotizaciones: /solicitudes redirige a Propuestas.)
+  'Propuestas': `El usuario está en el módulo de Propuestas (lista de propuestas comerciales). Es la PRIMERA etapa del flujo comercial: Propuesta > Campaña. Ya no existen los módulos de Solicitudes ni de Cotizaciones; lo que antes era una solicitud o cotización hoy es una propuesta y se crea aquí con el botón 'Crear propuesta'.
+VISTAS DISPONIBLES: selector compacto 'Vista Tabla' / 'Desglose' / 'Tablero' en la barra superior (en pantallas chicas solo iconos). La estrella a su derecha FIJA la vista actual: el módulo abrirá siempre en ella para ese usuario (localStorage; clic de nuevo para quitarla). Desglose agrupa dinámicamente hasta 4 niveles (Asesor, Propuesta, Circuito, Anunciante, ID Cliente, Estatus; default Asesor › Propuesta › Circuito) y recuerda la configuración en localStorage. Si el usuario no ve las columnas típicas probablemente está en Desglose o en Tablero.
+TABLERO: una columna por estatus (Abierto, Atendido, Ajuste Comercial, Ajuste CTO Cliente, Ajuste Inventario, Confirmar venta, Aprobada). Cada tarjeta trae ID, marca, campaña, periodo (fechas), inversión, asesor/asignado, el badge de estatus y la FECHA DE ÚLTIMA EDICIÓN. NO hay drag & drop: para cambiar estatus se da clic en el badge de la tarjeta, que abre el mismo modal de la tabla. Al pie de cada tarjeta está la misma fila de iconos de acción que en la tabla, con los mismos permisos y candados. Una propuesta 'Aprobada' ya se fue a Campañas y su tarjeta NO se abre para quien tiene permiso de asignar inventario. Las propuestas con un estatus sin columna (p.ej. Rechazada) no se pintan y el tablero avisa cuántas quedaron fuera.
+MENÚ 'ORDENAR' (aplica a Tabla y Tablero): tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja), 'Presupuesto' (Alto / Bajo, por inversión) y 'Último cambio' (Nueva / Vieja; default del tablero). Además el chip 'Solo incompletos' (menos reservas que caras esperadas). Al elegir un orden distinto de 'Fecha de creación · Nueva' la tabla deja de paginar y muestra todo el universo ordenado.
+VISTAS GUARDADAS (botón 'Vistas' junto a 'Filtros'): una vista guarda con nombre TODO lo configurado (filtros, orden, 'Solo incompletos', columnas del tablero). Se aplican con un clic, se renombran, actualizan y borran, y UNA puede marcarse como FIJA (estrella). Se guardan por usuario en localStorage del navegador.
+Columnas de la tabla: ID (morado), Fecha Creación, Marca, Creador (avatar), Campaña, Asignados (primeros 2 + '+N'), Inversión (ámbar, moneda), Inicio, Fin (fechas del periodo), Estatus (badge clickeable; puede llevar el aviso 'Incompleta' si faltan reservas), Acciones.
+Herramientas: búsqueda, Filtros, Vistas, Ordenar, 'Exportar Layout', 'Exportar Ocupación', 'Exportar CSV' y el botón 'Crear propuesta' (abre el formulario 'Nueva propuesta' de 4 pasos).
 
-  'Solicitudes:Nueva Solicitud': `El usuario tiene abierto el asistente 'Nueva Solicitud'. Son 4 PASOS (Cliente, Campaña, Asignar Circuitos, Resumen) con guardado automático de borrador si cierra sin terminar. No se puede saltar a un paso sin completar los anteriores.
+Estatus de la propuesta:
+- Abierto / Atendido: en trabajo de inventario.
+- Ajuste Comercial / Ajuste Cto-Cliente: ajustes con el área comercial o con el cliente.
+- Ajuste Inventario y Liberada: los pone el sistema (no se eligen a mano). Ajuste Inventario = le desplazaron reservas y hay que reservar otras ubicaciones. Liberada = conserva circuitos y monto pero ya no tiene inventario apartado.
+- Confirmar venta: lista para compartir y aprobar. Solo en este estatus se puede aprobar.
+- Aprobada: ya activó su campaña.
+- Rechazada: no procede; se liberan reservas.
+'Incompleta' / 'Completa' no son estatus: indican si las caras reservadas ya igualan a las que piden los circuitos. Cada rol solo ve en el modal de estatus los estatus que tiene permitidos. El estatus se cambia dando clic en el badge ('Estado y Comentarios').
+
+Botones de acción por fila:
+1. Aprobar (check verde): con permiso de aprobar; solo habilitado en 'Confirmar venta'. Al aprobar, las reservas pasan a vendidas, se activa la campaña, se crean tareas de seguimiento y se notifica al creador. Si otra campaña ya vendió alguna cara, esa cara se quita de la propuesta.
+2. Asignar a Inventario (pin de mapa): abre 'Asignar Inventario'. En 'Confirmar venta', Aprobada o sin permiso se abre en solo lectura.
+3. Disponibilidad (ícono de antena; morado relleno si algún circuito tiene la disponibilidad encendida): abre el panel de disponibilidad, con la sección 'Disponibilidad por circuito' (un switch por circuito: 'El cliente elige' o 'Selección interna', y 'Encender todos' / 'Apagar todos'), el enlace del cliente, 'Enviar al cliente', vista previa y chat con el cliente.
+4. Estadísticas de audiencia (ícono de gráfica; activo solo si hay inventario reservado): impactos, alcance acumulado y frecuencia de la propuesta.
+5. Prueba de color (pincel): para solicitar una prueba de color (roles con permiso).
+6. Compartir (Share2 cyan): abre la Vista Compartir (/propuestas/compartir/:id), desde donde se copia el link PÚBLICO sin login para el cliente: /cliente/propuesta/:id y /cliente/propuesta/:id/mapa.
+
+DISPONIBILIDAD POR CIRCUITO: cada circuito es 'Disponibilidad para el cliente' (se crea sin caras ni tarifa, solo con la cantidad, y el cliente elige sus caras desde un enlace) o de selección interna ('Elegir en el mapa': las caras las reserva el asesor o Tráfico). El switch general de la propuesta se deriva de sus circuitos. Una propuesta puede mezclar los dos tipos.
+
+BLOQUEOS:
+- En Ajuste Comercial solo Asesores Comerciales pueden reservar o eliminar inventario.
+- Tráfico NO puede editar el costo ni la cantidad de caras (candado en el servidor).
+- Reservas incompletas solo muestran un aviso informativo; no impiden pasar a 'Confirmar venta' ni a 'Aprobada'.
+
+Flujo: 'Crear propuesta' (4 pasos) > la propuesta nace con sus circuitos (y sus caras reservadas, o en espera de que el cliente elija) > se ajusta el inventario si hace falta > Confirmar venta > se comparte con el cliente > se Aprueba > se activa la Campaña.`,
+
+  'Propuestas:Nueva Propuesta': `El usuario tiene abierto el formulario 'Nueva propuesta' (se abre con el botón 'Crear propuesta'; si llegó desde un prellenado de disponibilidad el título dice 'Crear disponibilidad' y todos los circuitos nacen para que el cliente elija). Son 4 PASOS (Cliente, Campaña, Asignar Circuitos, Resumen) con guardado automático de borrador si cierra sin terminar. No se puede saltar a un paso sin completar los anteriores.
 
 PASO 1 - Cliente:
-- Selector 'Cliente' con búsqueda por Marca, Producto, Razón Social, Cliente o ID Cliente. Cada opción muestra Marca + ID Cliente + Producto. Al elegirlo aparece una ficha con ID Cliente, Categoría, Marca, Producto, Cliente, Razón Social, Asesor y Agencia.
-- Asignados: multi-select de usuarios con tags. El creador se agrega automáticamente. Botón 'Limpiar todos'.
+- Selector 'Cliente' con búsqueda por Marca, Producto, Razón Social, Cliente o ID Cliente. Al elegirlo aparece una ficha con ID Cliente, Categoría, Marca, Producto, Cliente, Razón Social, Asesor y Agencia.
+- Asignados: multi-select de usuarios con tags. Ya trae al usuario actual y, si aplica, al asesor del cliente. Botón 'Limpiar todos'.
 - Para avanzar se requiere cliente y al menos un asignado.
 BORRADOR: si cierras sin guardar aparece el aviso 'Borrador restaurado' al reabrir, con opción 'Descartar'.
 
@@ -64,86 +76,58 @@ PASO 2 - Campaña:
 - Rango de Fechas: Año Inicio / Mes Inicio y Año Fin / Mes Fin, es decir, los meses de la campaña. Después cada circuito lleva sus propias fechas libres dentro de esos meses.
 - Descripción Tráfico (requerido) y Notas Dirección (requerido, texto libre).
 
-PASO 3 - Asignar Circuitos (formulario 'Agregar Circuito'):
-- Operación de captura manual: se elige el tipo (Renta, Cortesía, Intercambio, Impresión o Producción activación) y se escribe una Clave libre (ej. 'Parabús Zona Norte'). Se guarda como PREFIJO-CLAVE con RT, CT, IN, IM o ES (ej. RT-PARABUS-ZONA-NORTE). En Renta la bonificación se registra sola como su pareja BF-<clave>.
-- Plaza, Ciudad (opcional), Formato (multi-select) y Tipo (Tradicional o Digital), todos a mano.
-- Mes (dentro de los meses de la campaña) y Fecha Inicio / Fecha Fin del circuito (fechas libres). Si el tipo es Digital también se piden Hora inicio y Hora fin.
-- Caras: la etiqueta cambia según la operación ('Caras', 'Caras en Cortesía', 'Impresiones', 'Intercambio', 'Producción activación').
-- Bonificación: se oculta en Cortesía y se deshabilita en Impresión, Intercambio y Ejecución especial; máximo = caras de renta.
-- Tarifa Pública: se captura a mano (deshabilitada en Cortesía).
-- Vista previa del cálculo: Inversión (caras × tarifa), caras totales (renta + bonificación) y Tarifa Efectiva. Botones 'Agregar Circuito' / 'Actualizar Circuito' y 'Limpiar Campos'.
+PASO 3 - Asignar Circuitos:
+- Operación de captura manual: se elige el tipo (Renta, Cortesía, Intercambio, Impresión o Producción activación) y se escribe una Clave libre. Se muestra como 'Renta · CLAVE'.
+- Plaza (obligatoria), Ciudad (opcional), Formato (multi-select) y Tipo (Tradicional o Digital).
+- Zona: 'Por campos' (plaza y ciudades) o 'Por mapa (pines y radios)': pines con radio de 100 m a 5 km; el circuito solo toma caras dentro de esos radios.
+- Mes (dentro de los meses de la campaña) y Fecha Inicio / Fecha Fin del circuito (fechas libres). Si el tipo es Digital también Hora inicio y Hora fin.
+- Caras: cuántas caras lleva el circuito. Con 'Elegir en el mapa' no se escribe: son las que se eligen.
+- Descuento (%): de 0 a 100.
+- Disponibilidad (switch del circuito), dos modos:
+  · 'Disponibilidad para el cliente' (con el que arranca): el circuito se crea SIN caras ni tarifa, solo con la cantidad, y el cliente elige sus caras desde el enlace de disponibilidad. El formulario dice cuántas caras libres hay hoy. Su importe es 0 hasta que el cliente elige.
+  · 'Elegir en el mapa' (selección interna): lista de sitios con foto, ubicación y un botón por cara con su tarifa, junto a un mapa de pines (Libre / Elegida); buscador y botones 'Elegir todas' / 'Quitar todas'. Una cara ya elegida en otro circuito de la propuesta con fechas encimadas no se ofrece.
+  Ya NO existe 'Autoseleccionar'.
+- NO se captura Tarifa Pública ni Bonificación. El importe del circuito = suma de la tarifa de sus caras elegidas menos el descuento %.
+- Botones 'Agregar Circuito' / 'Actualizar Circuito' y 'Limpiar Campos'. La lista agrupa los circuitos por mes con columnas Operación, Plaza, Tipo, Formato, Caras, Disponibles (en rojo 'insuficiente' si no alcanza), Tarifas, Descuento, Precio Total, Estado y acciones Editar / Eliminar.
 
 PASO 4 - Resumen:
-- Cliente (ID Cliente, Marca, Producto), Campaña (nombre, número de circuitos y fechas 'Mes año a Mes año'), totales (Renta, Bonificación, Total Caras, Inversión), 'Desglose por Periodo' con las operaciones de cada periodo, y Asignados.
-- Archivo (opcional; las imágenes muestran vista previa) y casilla 'Impresión incluida' (indica que la solicitud incluye la impresión del material).
-- 'Crear Solicitud' (verde) deshabilitado si falta cliente, circuitos o asignados, o si hay circuitos fuera del rango de la campaña.
-No hay autorizaciones por precio ni por descuento: los circuitos quedan aprobados al guardar.
+- Tarjetas de Cliente y Campaña, totales (Caras, Tarifas, Descuento, Inversión), 'Desglose por Periodo' por mes y operación, y Asignados.
+- Archivo (opcional) y casilla 'Impresión incluida'.
+- Botón final 'Crear propuesta', deshabilitado si falta cliente, circuitos o asignados, si hay circuitos fuera del rango de la campaña o si algún circuito pide más caras de las disponibles.
+Al guardar: la propuesta queda creada con su campaña ligada; los circuitos de selección interna quedan con sus caras reservadas (tentativas) y los de disponibilidad quedan esperando al cliente. El usuario se queda en Propuestas.
+No hay autorizaciones por precio ni por descuento.
 
-REGLA (recordar al asesor): Caras de renta y Bonificación son CANTIDAD de espacios, NO dinero. Tarifa Pública es precio de lista por cara. Bonificación es espacios sin costo dentro del mismo trato; Cortesía es una operación aparte.`,
+QEBooh puede llenar este formulario: agrega varios circuitos de una vez o llena el que está en captura con un botón debajo de su respuesta.`,
 
-  'Solicitudes:Editar Solicitud': `El usuario tiene abierto el modal 'Editar Solicitud'. Tiene los mismos 4 pasos que 'Nueva Solicitud' (Cliente, Campaña, Asignar Circuitos, Resumen) precargados con la información existente; en edición se puede navegar libremente entre pasos.
+  'Propuestas:Editar Propuesta': `El usuario tiene abierto el formulario 'Editar propuesta'. Tiene los mismos 4 pasos que 'Nueva propuesta' (Cliente, Campaña, Asignar Circuitos, Resumen) precargados; en edición se puede navegar libremente entre pasos.
 - El cliente solo se cambia con el permiso correspondiente; si no, el selector aparece bloqueado.
-- En 'Asignar Circuitos' cada circuito guardado se puede editar (lápiz: se recarga en el formulario con su operación y clave) o eliminar (bote).
+- En 'Asignar Circuitos' cada circuito guardado se puede editar (lápiz) o eliminar (bote). Al editar un circuito ya guardado, en 'Disponibilidad' solo se cambia el modo (para el cliente / selección interna); no se abre el mapa: las caras de un circuito interno se reservan con 'Asignar inventario' y lo ya reservado se conserva.
+- No se captura tarifa pública ni bonificación: caras, descuento % y disponibilidad.
 - Las notas anteriores se muestran como bitácora 'Notas' (solo lectura).
-- Botón 'Guardar Cambios'. Si intenta cerrar con cambios sin guardar, se pide confirmación porque se perderían.`,
+- Botón 'Guardar Cambios'. Si intenta cerrar con cambios sin guardar, se pide confirmación.`,
 
-  'Solicitudes:Ver Solicitud': `El usuario tiene abierto el modal de detalle de una solicitud (solo lectura).
-Encabezado con botones Editar, Atender y 'Ver estatus y comentarios' (con los mismos candados que la tabla).
-Secciones: Campaña (nombre, periodo, descripción), Cliente (ID Cliente, razón social, marca, categoría, agencia), Asesor, Producto, Asignados, Detalle de Circuitos, Archivo Adjunto, bitácora de Notas e Historial.
-No permite editar directamente desde aquí.`,
+  'Propuestas:Asignar Inventario Propuesta': `El usuario tiene abierta la pantalla 'Asignar Inventario' de una propuesta: aquí se reservan las caras concretas de cada circuito. Las reservas se guardan al instante; los cambios a los datos de la propuesta y a sus circuitos se guardan con 'Guardar Cambios'.
+'Resumen de Propuesta': Cliente, Nombre de Campaña, Asignados, periodo, Notas Dirección, Descripción Tráfico, Archivo e 'Impresión incluida'.
+'Formatos / Caras': totales por tipo de operación e Inversión, botón 'Agregar Circuito', el bloque 'Audiencia reservada · total de la propuesta' y la lista de circuitos por mes. De cada circuito: Formato, Tipo, Plaza, Operación, F. Inicio, F. Fin, Caras (reservadas/requeridas, con '(faltan N)' o '(quitar N)'), Impactos con alcance y frecuencia, y las acciones lupa 'Buscar inventario', 'Editar' y 'Eliminar'.
+Punto de estado de cada circuito: verde = completo; ámbar = incompleto; rojo = sobre-reservado (hay que quitar caras); azul = impresión; morado = producción activación.
+AUDIENCIA RESERVADA: Impactos, Alcance acumulado (suma el alcance de cada inventario; NO son personas únicas) y Frecuencia (impactos ÷ alcance) de todo lo reservado, ya prorrateados a los días y horas reservados. 'X de Y caras con dato' dice qué tan completo está el total: las caras sin dato no valen cero, faltan. El pie dice la fuente y el periodo base. Se recalcula sola.
+'Resumen de Reservas': todas las reservas de la propuesta, con filtros, agrupar, ordenar y un mapa.
+'Agregar Circuito' abre 'Nuevo Circuito' con los mismos campos que al crear la propuesta, incluida 'Disponibilidad' ('Disponibilidad para el cliente' = se crea sin caras y el cliente elige; 'Elegir en el mapa' = se reservan las elegidas). El circuito se crea de inmediato. Al editar un circuito el modo de disponibilidad se guarda en el momento.
 
-  'Solicitudes:Cambiar Estado Solicitud': `El usuario tiene abierto el modal 'Estado y Comentarios' de una solicitud.
-Arriba: badge del estatus actual y selector 'Cambiar estado a:' con las opciones Pendiente, Aprobada, Rechazada y Ajustar; botón 'Actualizar' (deshabilitado si no hubo cambio).
-Abajo: comentarios cronológicos con avatar + fecha + texto; caja 'Escribe un comentario...' y botón enviar (avión de papel). Los comentarios NO se pueden editar ni eliminar una vez enviados.
-Quien no tiene permiso de cambiar estatus ve el estado en solo lectura, pero puede comentar. Una solicitud Atendida ya no cambia de estatus. Para convertirla en propuesta se usa el botón Atender cuando está Aprobada.`,
+'Buscar Inventario' (lupa de cada circuito), 4 pestañas:
+- Buscar Disponibles: tabla de caras libres + mapa. Columnas: Código (con 'N×' = veces que otras propuestas la tienen apartada de forma tentativa), Espacio (digitales), Cara, Plaza, Ubicación, Impactos, Alcance, Frec. y Tarifa. Se marcan y se da 'Reservar'. Filtros: Únicos, Únicos Digitales, Spot único, Isla, Filtrar (avanzados), Agrupar (por cercanía de 100 m a 3 km o por listas), Subir CSV, Excluir cat. (competencia) y Audiencia (Impactos mín., Frecuencia mín., Solo caras con dato, Pines por impactos). En el mapa: búsqueda por puntos de interés, dirección, coordenadas o KML.
+- Mis Reservados: lo ya reservado en el circuito, con exportar CSV y eliminar.
+- Historial: reservas que salieron del circuito, con su motivo y botón 'Regresar'.
+- Capas: capas de puntos de interés o KML para la Vista Compartir.
 
-  // ─────────────────────────── PROPUESTAS ───────────────────────────
-  'Propuestas': `El usuario está en el módulo de Propuestas (lista de propuestas comerciales).
-VISTAS DISPONIBLES: selector compacto 'Vista Tabla' / 'Desglose' / 'Tablero' en la barra superior (en pantallas chicas solo iconos). La estrella a su derecha FIJA la vista actual: el módulo abrirá siempre en ella para ese usuario (localStorage; clic de nuevo para quitarla). Desglose agrupa dinámicamente hasta 4 niveles (Asesor, Propuesta, Circuito, Anunciante, ID Cliente, Estatus; default Asesor › Propuesta › Circuito) y recuerda la configuración en localStorage. Si el usuario no ve las columnas típicas probablemente está en Desglose o en Tablero.
-TABLERO: una columna por estatus (Abierto, Atendido, Ajuste Comercial, Ajuste CTO Cliente, Ajuste Inventario, Confirmar venta, Aprobada). Cada tarjeta trae ID, marca, campaña, periodo (fechas), inversión, asesor/asignado, el badge de estatus y la FECHA DE ÚLTIMA EDICIÓN. NO hay drag & drop: para cambiar estatus se da clic en el badge de la tarjeta, que abre el mismo modal de la tabla. Al pie de cada tarjeta hay una fila de iconos de acción (Aprobar, Asignar/Ver inventario, Prueba de color, Compartir): es EXACTAMENTE el mismo componente que la columna Acciones de la tabla, con los mismos permisos y candados. Una propuesta 'Aprobada' ya se fue a Campañas y su tarjeta NO se abre para quien tiene permiso de asignar inventario (igual que el botón de la fila); 'Activa' y, para el Asesor Comercial, 'Abierto' tampoco. Las propuestas con un estatus sin columna (p.ej. Rechazada) no se pintan y el tablero avisa cuántas quedaron fuera.
-MENÚ 'ORDENAR' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja), 'Presupuesto' (Alto / Bajo, por inversión) y 'Último cambio' (Nueva / Vieja; default del tablero: arriba lo que cambió de estatus o se editó más recientemente; dentro se elige qué cambios cuentan). Además el chip 'Solo incompletos' (menos reservas que caras esperadas). Al elegir un orden distinto de 'Fecha de creación · Nueva' la tabla deja de paginar y muestra todo el universo ordenado, porque ordenar solo la página visible daría un orden falso.
-VISTAS GUARDADAS (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Desglose y Tablero): una vista guarda con nombre TODO lo configurado: filtros de la barra (estatus, historial, agrupación, filtros avanzados, búsqueda), orden, 'Solo incompletos' y columnas del tablero (el selector de columnas sigue sobre el tablero). Puede aplicarlas (dejan la barra exactamente así), renombrarlas, actualizarlas y borrarlas, y marcar UNA como FIJA (estrella): esa se aplica sola cada vez que entra al módulo. Se guardan por usuario en localStorage del navegador, así que NO lo siguen si cambia de equipo o navegador.
-Columnas de la tabla: ID (morado), Fecha Creación, Marca, Creador (avatar), Campaña, Asignados (primeros 2 + '+N'), Inversión (ámbar, moneda), Inicio, Fin (fechas del periodo), Estatus (badge clickeable; puede llevar el aviso 'Incompleta' si faltan reservas), Acciones.
-EDITAR CIRCUITO (modal de inventario, también en Campañas): Plazas y Formatos se bloquean cuando el circuito ya tiene inventario reservado, porque las reservas se eligieron con esos filtros. EXCEPCIÓN: los roles de Tráfico SÍ pueden editar FORMATOS con reservas (la etiqueta dice '(con inventario reservado)'); Plazas sigue bloqueado para todos. Cambiar el formato NO libera reservas (cambiar fechas o operación sí las libera).
-
-Estatus de la propuesta:
-- Abierto: recién creada desde una solicitud atendida; Tráfico empieza a asignar inventario.
-- Atendido: Tráfico ya trabajó el inventario.
-- Ajuste Comercial / Ajuste Cto-Cliente: ajustes con el área comercial o con el cliente.
-- Ajuste Inventario y Liberada: los pone el sistema (no se eligen a mano).
-- Confirmar venta: lista para compartir y aprobar.
-- Aprobada: ya generó la campaña.
-- Rechazada / Descartada: no procede; se liberan reservas.
-Cada rol solo ve en el modal de estatus los estatus que tiene permitidos.
-
-Botones de acción (4):
-1. Aprobar (check verde): visible con permiso de aprobar propuestas; solo habilitado en 'Confirmar venta'. Abre el modal 'Aprobar Propuesta': se eligen Asignados y se confirma. Al aprobar se actualizan las reservas, se activan la cotización y la campaña, se crean tareas de seguimiento y se notifica al creador de la solicitud. Si alguna pieza ya se vendió en otra campaña, avisa del conflicto y no aprueba.
-2. Asignar Inventario (pin magenta): con permiso de asignar inventario abre el modal de asignación; en 'Confirmar venta' abre 'Ver Inventario' en solo lectura; sin permiso aparece como ojo ('Ver Propuesta').
-3. Prueba de color (pincel): para solicitar una prueba de color (roles con permiso).
-4. Compartir (Share2 cyan): habilitado en Aprobada, Atendido, Confirmar venta, Ajuste Inventario y Ajuste Cto-Cliente. Abre la pantalla de compartir (/propuestas/compartir/:id), desde donde se copia el link PÚBLICO sin login para el cliente: /cliente/propuesta/:id y /cliente/propuesta/:id/mapa (vista con mapa).
-
-BLOQUEOS:
-- Estatus 'Abierto': bloquea las acciones para el rol Asesor Comercial (todavía no la trabaja Tráfico).
-- En Ajuste Comercial solo Asesores Comerciales pueden reservar o eliminar inventario.
-- Tráfico NO puede editar tarifa pública, costo ni cantidad de caras (candado en el servidor). Si intenta, el backend rechaza.
-- Reservas incompletas solo muestran un aviso informativo; no impiden pasar a 'Confirmar venta' ni a 'Aprobada'.
-
-Flujo: la solicitud Aprobada se atiende > se crea la Propuesta (Abierto) > Tráfico asigna inventario > ajustes si hacen falta > Confirmar venta > se comparte con el cliente > se Aprueba > el sistema crea la Campaña automáticamente.`,
-
-  'Propuestas:Asignar Inventario Propuesta': `El usuario tiene abierto el modal de asignación de inventario de una propuesta.
-Panel de circuitos: lista de circuitos (operación, plaza, formato, tipo, fechas) con totales de caras (Flujo, Contraflujo, Bonificación) e indicador de completitud: check verde (completo), alerta amarilla (parcial), X roja (sin reservas). Botón 'Agregar Circuito' y edición/eliminación por circuito.
-'Buscar Inventario' (por circuito): tabla + mapa del inventario disponible en las fechas del circuito. Filtros: búsqueda, Flujo (con periodos por fechas se reserva como Flujo), Únicos, Únicos Digitales, Spot único, Isla, filtros avanzados, Agrupar (modo Distancia por GPS con radios de 100 m a 3 km, o modo Listado; tamaño de grupo 2-50, default 10), Filtro POI, carga por CSV (con plantilla) y exclusión por categoría de cliente (por distancia o contracara). Botón 'Reservar' para los seleccionados; pestañas Historial y Capas.
-Mapa interactivo: espacios como pins. Verde = disponible, naranja = reservado por esta propuesta, gris = reservado por otra o No Disponible/Inhabilitado.
-
-REGLAS IMPORTANTES DEL MODAL:
-- Las reservas se registran al momento de reservar. Los circuitos nuevos, las ediciones y las eliminaciones se confirman con 'Guardar Cambios' (indica cuántos cambios hay pendientes); si cierra sin guardar, se descartan. 'Conflicto de reserva' significa que otro usuario tomó ese espacio: refrescar.
-- No se puede reservar ni reactivar inventario con estatus 'No Disponible' ni 'Inhabilitado'. El bot NO debe sugerir 'intenta de nuevo'; es candado definitivo.
-- ODC: se asigna MANUALMENTE desde el detalle de la campaña (botón ODC sobre los inventarios seleccionados); en este modal no se asigna.
-- Reservar/eliminar en Ajuste Comercial: solo Asesores Comerciales. Tráfico y demás roles verán los botones grises.
-- Eliminar un circuito es directo; no requiere autorización.
-- No hay autorizaciones por precio ni por descuento: editar tarifas o caras no dispara aprobaciones.
-
-Reservas incompletas: no bloquean pasar a 'Confirmar venta'; solo muestran un aviso ámbar informativo. Las operaciones de Impresión (IM) nunca requieren reservas.`,
+REGLAS:
+- Estatus de reserva: 'Reservado' es TENTATIVA (varias propuestas pueden tener apartada la misma cara); 'Reservado Bloqueado' es apartado EXCLUSIVO que pone Tráfico con 'Bloquear circuito'; 'Vendido' es firme (así quedan al aprobar).
+- Solo se reserva hasta completar las caras del circuito. No se puede reservar lo vendido o bloqueado por OTRA propuesta en fechas encimadas, ni inventario 'No Disponible' / 'Inhabilitado' (candado definitivo: no sugieras 'intenta de nuevo').
+- No se puede quitar una reserva que ya tiene ODC. La ODC se asigna desde el detalle de la campaña, no aquí.
+- Costo del circuito = suma de la tarifa de sus caras reservadas que no son bonificadas × (1 − descuento %). Se recalcula solo al reservar o quitar. No hay tarifa pública capturada.
+- El Asesor Comercial puede agregar y editar circuitos pero no abrir 'Buscar Inventario'. Tráfico reserva y quita, pero no edita el costo ni la cantidad de caras. En 'Ajuste Comercial' solo Asesores Comerciales reservan o eliminan.
+- En 'Confirmar venta' o Aprobada ya no se reserva aquí: se hace desde Campañas.
+- Reservas incompletas no bloquean pasar a 'Confirmar venta'; solo muestran un aviso. Impresión y producción activación nunca requieren reservas.`,
 
   // ─────────────────────────── CAMPAÑAS ───────────────────────────
   'Campanas': `El usuario está en el módulo de Campañas (lista de campañas activas y pasadas).
@@ -166,7 +150,8 @@ Vistas disponibles (selector compacto; la estrella a su derecha FIJA la vista co
 Menú 'Ordenar' (aplica a Tabla y Tablero): un botón abre tres criterios, cada uno con switch de sentido: 'Fecha de creación' (Nueva / Vieja, por fecha de aprobación o de inicio), 'Presupuesto' (Alto / Bajo, por inversión de la campaña) y 'Último cambio' (Nueva / Vieja; default del tablero; dentro se elige qué cambios cuentan). Además el chip 'Solo incompletos'.
 Vistas guardadas (botón 'Vistas' junto a 'Filtros', disponible en Tabla, Versionario y Tablero): una vista guarda con nombre los filtros de la barra (incluidos los rápidos de ODC y Facturado y los años), orden, 'Solo incompletos' y columnas del tablero; se aplica con un clic, se renombra, actualiza y borra; una puede marcarse como FIJA (estrella) y se aplica sola al entrar al módulo. Por usuario en localStorage del navegador; no siguen al usuario a otro equipo.
 
-Bloque desplegable 'Facturado' (arriba de la barra): inversión total del listado, circuitos y monto pendientes por facturar vs facturados, y avance de facturado. Respeta los filtros.
+Bloque desplegable 'Facturado' (arriba de la barra): 'Inversión total' del listado (cifra completa con centavos, suma de la columna Inversión), circuitos y monto 'Pendientes por facturar' vs 'Facturados', y la barra 'Avance de facturado' (circuitos facturados ÷ circuitos totales). Cuenta CIRCUITOS, no campañas; un circuito sin ODC cuenta como pendiente. Respeta los filtros.
+En cada fila hay además el ícono de antena (Disponibilidad: el cliente completa circuitos de la campaña desde un enlace; lo que elige entra como vendido) y el de estadísticas de audiencia (activo si hay inventario vendido).
 
 REGLA CRÍTICA: las campañas NUNCA se eliminan. Para cancelar una campaña se cambia el estatus a 'Rechazada': se liberan todas las ubicaciones reservadas y se eliminan sus circuitos. Es IRREVERSIBLE y no está disponible si la campaña ya tiene ODC asignada.
 La ODC se asigna manualmente desde el detalle de la campaña.`,
@@ -287,7 +272,7 @@ Una sola pestaña 'Base de Datos' con todos los clientes del sistema. Los client
 Columnas: ID Cliente, Cliente, Razón Social, Agencia, Marca, Categoría, Producto, Acciones.
 Herramientas: búsqueda, Filtrar (filtros avanzados con operadores: igual, distinto, contiene, no contiene), Agrupar (Agencia/Marca/Categoría), Ordenar (A-Z / Z-A) y botón 'Nuevo Cliente'.
 Acciones por fila: Ver detalles (ojo) y Eliminar (solo roles con permiso). El Asesor Comercial puede dar de alta clientes pero NO eliminarlos.
-ID Cliente: identificador que el sistema asigna automáticamente al registrar al cliente. Es el que se usa para elegir al cliente en solicitudes, propuestas y campañas, y aparece en tablas y exportaciones.`,
+ID Cliente: identificador que el sistema asigna automáticamente al registrar al cliente. Es el que se usa para elegir al cliente en propuestas y campañas, y aparece en tablas y exportaciones.`,
 
   'Clientes:Registrar Cliente': `El usuario tiene abierto el modal 'Nuevo Cliente' (alta manual).
 Aviso del modal: 'El ID de cliente se asigna automáticamente al guardar.'
@@ -297,7 +282,7 @@ Campos:
 - Marca, Producto, Categoría, Agencia, Asesor y Unidad de Negocio (opcionales).
 Botón 'Crear Cliente': crea el cliente y le asigna su ID Cliente.
 Botón 'Cancelar': cierra sin crear.
-Después el cliente ya aparece en el selector de cliente de 'Nueva Solicitud' (se busca por Marca, Producto, Razón Social o ID Cliente).`,
+Después el cliente ya aparece en el selector de cliente de 'Nueva propuesta' (se busca por Marca, Producto, Razón Social o ID Cliente).`,
 
   'Clientes:Ver Cliente': `El usuario tiene abierto el modal de detalle de un cliente (solo lectura).
 Muestra arriba ID Cliente, Marca, Agencia y Categoría; después Información General (ID Cliente, Cliente, Razón Social, Unidad de Negocio), Asesor Comercial, Agencia, Marca & Producto y Categoría. Botón 'Cerrar'.`,
@@ -384,14 +369,14 @@ RECORDATORIO: al rechazar es OBLIGATORIO escribir motivo y subir archivo o link;
   // ─────────────────────────── HISTORIAL DE ACCIONES ───────────────────────────
   'Historial de Acciones': `El usuario está en /historial-acciones, la pantalla de auditoría del sistema.
 Entran todos los roles: direcciones, gerentes comerciales, Administrador y TI ven todo; el resto solo ve lo que hizo
-o aquello (solicitud/propuesta/campaña) en lo que participa, y la pantalla se lo avisa con una nota arriba de la tabla.
-Filtros: Usuarios, Etapa (Solicitud/Propuesta/Campaña), Módulo (sobre qué: Circuito, Reserva, Arte, ODC, Usuario, Ticket...)
+o aquello (propuesta/campaña) en lo que participa, y la pantalla se lo avisa con una nota arriba de la tabla.
+Filtros: Usuarios, Etapa (Propuesta/Campaña; los registros antiguos pueden decir Solicitud), Módulo (sobre qué: Circuito, Reserva, Arte, ODC, Usuario, Ticket...)
 y Tipo de acción (qué se hizo: Creación, Edición, Eliminación, Rechazo, Cambio de estado...). Se cruzan con AND.
 
 TIPOS DE REGISTRO AUDITADOS:
 1. Campaña: creación, cambio de estatus, edición.
 2. Propuesta: creación, cambio de estatus, aprobación, descarte.
-3. Solicitud: creación, cambio de estatus, atender.
+3. Solicitud: solo registros anteriores (el módulo ya no existe).
 4. Inventario: reserva, liberación, bloqueo.
 5. Nota: creación/edición de notas.
 6. Tarea: creación, resolución, reasignación.

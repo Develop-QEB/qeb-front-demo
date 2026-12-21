@@ -14,7 +14,6 @@ import { escribirBorradorDesdeQEBooh, hayBorradorSolicitud, type AccionQEBooh } 
 // Map of module keywords to routes for inline links
 const MODULE_LINKS: { keyword: RegExp; route: string }[] = [
   { keyword: /\bDashboard\b/gi, route: '/dashboard' },
-  { keyword: /\bSolicitudes\b/gi, route: '/solicitudes' },
   { keyword: /\bPropuestas\b/gi, route: '/propuestas' },
   { keyword: /\bCampa[ñn]as?\b/gi, route: '/campanas' },
   { keyword: /\bInventarios?\b/gi, route: '/inventarios' },
@@ -31,14 +30,10 @@ const SCREEN_SUGGESTIONS: Record<string, string[]> = {
   '/dashboard': [
     'Que significan las metricas del dashboard?',
     'Como accedo rapido a mis campanas activas?',
-    'Donde veo las solicitudes pendientes?',
-  ],
-  '/solicitudes': [
-    'Como creo una nueva solicitud?',
-    'Como edito una solicitud existente?',
-    'Que significan los estados de solicitud?',
+    'Como creo una propuesta?',
   ],
   '/propuestas': [
+    'Como creo una propuesta?',
     'Como asigno inventario a una propuesta?',
     'Como comparto una propuesta con el cliente?',
     'Como apruebo una propuesta?',
@@ -89,7 +84,7 @@ function getScreenName(pathname: string): string {
   if (pathname.includes('/tareas')) return 'Gestion de Artes';
   if (pathname.includes('/campanas/detail')) return 'Detalle de Campana';
   if (pathname.includes('/campanas')) return 'Campanas';
-  if (pathname.includes('/solicitudes')) return 'Solicitudes';
+  if (pathname.includes('/solicitudes')) return 'Propuestas';
   if (pathname.includes('/propuestas')) return 'Propuestas';
   if (pathname.includes('/inventarios')) return 'Inventarios';
   if (pathname.includes('/clientes')) return 'Clientes';
@@ -321,7 +316,7 @@ export function QEBooh() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, user?.id]);
 
-  const formularioSolicitudAbierto = activeModal === 'Nueva Solicitud' || activeModal === 'Editar Solicitud';
+  const formularioSolicitudAbierto = activeModal === 'Nueva Propuesta' || activeModal === 'Editar Propuesta';
 
   // Botones de acción de QEBooh. El chat se queda abierto para seguir ayudando.
   const handleAccion = (accion: AccionQEBooh) => {
