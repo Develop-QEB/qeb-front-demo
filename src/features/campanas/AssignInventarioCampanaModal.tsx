@@ -9175,7 +9175,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/20 text-purple-300 border border-purple-500/40 rounded-lg hover:bg-purple-500/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Agregar Cara
+                        Agregar Circuito
                       </button>
                     )}
                   </div>
@@ -9186,7 +9186,7 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                   <div ref={caraFormRef} className="px-5 py-4 bg-zinc-800/50 border-b border-zinc-700/50">
                     <div className="flex items-center justify-between mb-4">
                       <h4 className="text-sm font-medium text-white">
-                        {editingCaraId ? 'Editar Cara' : 'Nueva Cara'}
+                        {editingCaraId ? 'Editar Circuito' : 'Nuevo Circuito'}
                       </h4>
                       <div className="flex items-center gap-3">
                         {/* Toggle "Aplicar a grupo masivo" — visible al editar cara con grupo_masivo_id */}
@@ -10923,10 +10923,10 @@ export function AssignInventarioCampanaModal({ isOpen, onClose, campana }: Props
                   <div className={`w-3 h-3 rounded-full ${allCarasComplete ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} />
                   <span className={isDark ? 'text-zinc-400' : 'text-gray-500'}>
                     {allCarasComplete ? (
-                      <span className={isDark ? 'text-emerald-400' : 'text-emerald-600'}>Todas las caras completas</span>
+                      <span className={isDark ? 'text-emerald-400' : 'text-emerald-600'}>Todos los circuitos completos</span>
                     ) : (
                       <span className={isDark ? 'text-amber-400' : 'text-amber-600'}>
-                        {caras.filter(c => !getCaraCompletionStatus(c).isComplete).length} cara(s) incompleta(s)
+                        {caras.filter(c => !getCaraCompletionStatus(c).isComplete).length} Circuito(s) incompleto(s)
                       </span>
                     )}
                   </span>

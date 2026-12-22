@@ -11065,7 +11065,7 @@ export function AssignInventarioModal({ isOpen, onClose, propuesta, readOnly = f
                   <div className={`w-3 h-3 rounded-full ${allCarasComplete ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} />
                   <span className={`${isDark ? 'text-zinc-400' : 'text-gray-500'}`}>
                     {allCarasComplete ? (
-                      <span className="text-emerald-400">Todas las caras completas</span>
+                      <span className="text-emerald-400">Todos los circuitos completos</span>
                     ) : (
                       <span className="text-amber-400">
                         {caras.filter(c => { const s = getCaraCompletionStatus(c); return !s.isComplete || s.isOverReserved; }).length} Circuito(s) incompleto(s)
