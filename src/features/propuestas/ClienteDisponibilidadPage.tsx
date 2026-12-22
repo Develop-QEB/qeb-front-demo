@@ -252,7 +252,7 @@ export function ClienteDisponibilidadPage() {
                           ? 'border-transparent bg-white shadow-lg shadow-marca-primario/10 ring-2 ring-marca-primario'
                           : 'border-zinc-200 bg-white/70 hover:bg-white hover:shadow-md'}`}>
                         <div className="flex items-center justify-between gap-2">
-                          <span className={`text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded-md ${activo ? `${DEGRADADO} text-white` : 'bg-zinc-100 text-zinc-500'}`}>C{i + 1}</span>
+                          <span className={`h-2 w-2 rounded-full ${activo ? DEGRADADO : 'bg-zinc-200'}`} />
                           {libres === 0 && v === 0
                             ? <span className="text-[11px] font-semibold text-amber-600">Sin disponibles</span>
                             : ok
