@@ -49,6 +49,9 @@ export function DisponibilidadModal({ isOpen, onClose, propuestaId, titulo }: Pr
     refetchInterval: isOpen ? 20000 : false,
   });
 
+  // Al abrir, siempre traer el panel fresco: un circuito recién creado o editado debe aparecer sin darle refrescar.
+  useEffect(() => { if (isOpen && propuestaId) refetch(); }, [isOpen, propuestaId, refetch]);
+
   const refrescar = useCallback(() => { qc.invalidateQueries({ queryKey: ['propuesta-disponibilidad', propuestaId] }); }, [qc, propuestaId]);
   useSocketDisponibilidad({ propuestaId: isOpen ? propuestaId : null }, refrescar, refrescar);
 
