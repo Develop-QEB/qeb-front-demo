@@ -1152,7 +1152,11 @@ export function CreateSolicitudModal({ isOpen, onClose, editSolicitudId, modo = 
     setPrefillQEBooh(draft.origen === 'qebooh');
     if (draft.caras?.length) setCaras(draft.caras);
     if (draft.imu !== undefined) setImu(draft.imu);
-    if (draft.newCara) setNewCara(draft.newCara);
+    if (draft.newCara) {
+      // Borradores viejos traen modos que ya no existen (p. ej. 'auto'): se toman como disponibilidad.
+      const modo = draft.newCara.modoSeleccion === 'mapa' ? 'mapa' : 'disponibilidad';
+      setNewCara({ ...draft.newCara, modoSeleccion: modo as ModoSeleccion });
+    }
     setRestoredFromDraft(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
